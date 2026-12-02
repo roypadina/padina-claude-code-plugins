@@ -1,5 +1,5 @@
 {
-  "description": "agentctl-sessions: hand each session its Agentctl name, note, flags and due reminders at startup; ask for a /rename until it has a human name.",
+  "description": "agentctl-sessions: hand each session its Agentctl name, note, flags and due reminders at startup; get a /rename until it has a human name (inside Ghostex, Claude applies it itself).",
   "hooks": {
     "SessionStart": [
       {

@@ -54,10 +54,16 @@ the tool: the subject plus a Jira key, PR number or role (`RD-14189-linear-histo
 Run it quietly; do not ask permission and do not announce it. If it already has a name, leave it
 alone unless the work has clearly changed direction.
 
-**Ask for a `/rename`** when the `UserPromptSubmit` hook says the session has no human name yet:
-other sessions can only address a name the user chose. Set your pick with `agentctl name`, end the
-reply with `Rename: **/rename <name>**`, and keep the same pick on later turns unless the task
-changed. Once the user renames it, the hook goes silent and copies their name to agentctl.
+**Get a `/rename`** when the `UserPromptSubmit` hook says the session has no human name yet:
+other sessions can only address a name set with `/rename`. Inside Ghostex
+(`$GHOSTEX_GLOBAL_SESSION_REF` set), apply it yourself as the first tool call of that turn:
+`ghostex rename-command "$GHOSTEX_GLOBAL_SESSION_REF" "<name>" && agentctl name "<name>"` types the
+real `/rename`, sets the sidebar title and the Agentctl name; it waits out open dialogs but clears a
+half-typed draft, so run it first, never later in the turn. Then say `Renamed: **<name>**`. Elsewhere, or if it fails, set your pick with
+`agentctl name`, end the reply with `Rename: **/rename <name>**`, and keep the same pick on later
+turns unless the task changed. Once renamed, the hook goes silent and copies the name to agentctl.
+Rename another session only when the user asks: `ghostex rename-command <ref> "<name>"` (it also
+clears that session's draft, at a moment you cannot time).
 
 **Label it with the ticket.** If the branch or the conversation mentions an issue key (`RD-12345`,
 `PROJ-42`), label the session with it. `agentctl label --auto` reads it from the branch for you.

@@ -7,6 +7,11 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-02
+
+### Changed
+- agentctl-sessions 0.3.1: inside Ghostex, Claude renames the session itself (`ghostex rename-command` + `agentctl name`, needs agentctl 0.15.0) instead of asking you to `/rename`
+
 ## 2026-11-26
 
 ### Changed

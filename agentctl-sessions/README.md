@@ -74,7 +74,9 @@ out any issue key it found in your branch. It also mentions reminders that came 
 A `UserPromptSubmit` hook, running `agentctl hook user-prompt-submit` (agentctl 0.14.0+). Other
 sessions can only @-address a session whose name you chose with `/rename`, so until you do, from
 your second prompt on it asks Claude to propose a short kebab name, set it with `agentctl name`, and
-end each reply with `Rename: **/rename <name>**`. Once you `/rename`, it prints nothing and copies
+end each reply with `Rename: **/rename <name>**`. Inside Ghostex (agentctl 0.15.0+) Claude applies
+the name itself with `ghostex rename-command` (the real `/rename` plus the sidebar title) and
+`agentctl name`. Once you `/rename`, it prints nothing and copies
 that name to agentctl. It reads Claude Code's own session record — no network, no model call. On
 Claude Code builds that track `/rename` this replaces the SessionStart naming nudge.
 
