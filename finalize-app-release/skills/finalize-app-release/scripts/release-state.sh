@@ -117,8 +117,10 @@ if [ -f .claude-plugin/marketplace.json ]; then
     fi
     for C in ${FAR_CLAUDE_DIRS:-$HOME/.claude $HOME/.claude-work2 $HOME/.claude3}; do
       F="$C/plugins/installed_plugins.json"; [ -f "$F" ] || continue
-      IV=$(jq -r --arg k "$P@$MKT" '.plugins[$k][0].version // empty' "$F")
-      [ -n "$IV" ] && [ "$IV" != "$PV" ] && MISS="$MISS installed-$IV-in-${C/#$HOME/~}"
+      # every entry: a project-scope install keeps its old version after a user-scope update
+      for IV in $(jq -r --arg k "$P@$MKT" '.plugins[$k][]?.version // empty' "$F"); do
+        [ "$IV" != "$PV" ] && MISS="$MISS installed-$IV-in-${C/#$HOME/~}"
+      done
     done
     [ -z "$MISS" ] && ok "$P $PV: CHANGELOG, READMEs, wiki, installed" || gap "$P $PV missing:$MISS"
   done

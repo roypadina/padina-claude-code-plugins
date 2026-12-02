@@ -13,6 +13,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 - smart-compact 0.4.0: bare `/compact` — the PreCompact hook hands the saved instruction to the summarizer (no paste; used once, only when fresh and nothing was typed after `/compact`); new `auto-continue` dial resumes the agent's next step right after a manual compaction (SessionStart `asyncRewake` hook)
 
 ### Changed
+- finalize-app-release 0.8.11: the plugin install check covers every install entry, so a project-scope copy left on an old version is flagged; step 8 says how to update it
 - finalize-app-release 0.8.10: plugin install check reads only `~/.claude/plugins/installed_plugins.json` (profiles 2–5 share it; their own copies are stale)
 - agentctl-sessions 0.3.1: inside Ghostex, Claude renames the session itself (`ghostex rename-command` + `agentctl name`, needs agentctl 0.15.0) instead of asking you to `/rename`
 

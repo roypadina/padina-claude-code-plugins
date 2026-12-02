@@ -419,6 +419,9 @@ wiki page describe what the plugin does now?
    with `jq -r '.plugins["<plugin>@padina"][] | "\(.scope) \(.version)"' ~/.claude/plugins/installed_plugins.json`
    (user scope). Profiles 2–5 share `~/.claude/plugins` via `CLAUDE_CODE_PLUGIN_CACHE_DIR` since 2026-11-24:
    the `installed_plugins.json` inside their own dirs is a stale leftover that keeps the old version — ignore it.
+   `plugin update` moves only the user-scope entry: a `scope: project` entry (e.g. `projectPath` `~`) keeps
+   the old version — update it with `zsh -ic 'cd <projectPath> && claude-plugin-all plugin update <plugin>@padina --scope project'`
+   (smart-compact 0.4.0, 2026-12-02).
 9. **Wrap-up.** The `claude-setup-inventory` skill (run it without asking: `sync` + `refresh` and a changelog line
    on each changed plugin's note); the user's memory note for the plugin when it pins a version. Then
    Step 3 G20–21: re-run Step 1, stamp, and report as a table.
