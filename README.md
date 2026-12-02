@@ -34,7 +34,7 @@ Then install whichever you want:
 | [`cmux-control`](cmux-control) | Notifications, progress and a session inventory for Claude inside cmux | macOS, cmux CLI, `jq`, Python 3 | cmux |
 | [`agentctl-sessions`](agentctl-sessions) | Name, label, flag, remind and close out sessions | `agentctl` 0.5.0+ | agentctl |
 | [`session-management`](session-management) | `/session-recap`, `/session-pause`, `/resume-all`, `/finish-session` | nothing (`jq` for the pane close) | cmux, agentctl (optional) |
-| [`smart-compact`](smart-compact) | `/smart-compact`: a steered `/compact` with no questions, a full session backup before every compaction, and a bounded search after it | Python 3 (`pbcopy` for the clipboard) | any OS |
+| [`smart-compact`](smart-compact) | `/smart-compact`: a steered `/compact` with no questions and no paste, a full session backup before every compaction, and a bounded search after it | Python 3 (`pbcopy` optional) | any OS |
 | [`finalize-app-release`](finalize-app-release) | Release checklist for Roy's own Mac apps, not a general tool | macOS, `gh`, Homebrew, the tap checked out | the roypadina tap |
 | [`heeng-keyboard-translator`](heeng-keyboard-translator) | Repairs Hebrew/English wrong-layout typing, per word | Python 3 | any OS |
 | [`espanso-control`](espanso-control) | Teaches Claude the Espanso CLI, plus `/espanso-doctor` | macOS, Espanso | Espanso |
@@ -136,12 +136,14 @@ These commands keep track of it:
 ### [`smart-compact`](smart-compact) — compaction that keeps the reasons, and loses nothing for good
 
 A custom `/compact` instruction replaces the summarizer's prompt, so whatever it doesn't restate
-is gone. `/smart-compact` reads the session — no questions — and copies a tuned instruction to the
-clipboard plus a handoff file (goal, decisions with reasons, do-not-redo, next step). Its hooks
-back up the whole session right before every compaction (manual or auto), re-inject the handoff
-after it, and give the model a bounded `search` over the full session to use instead of guessing.
+is gone. `/smart-compact` reads the session — no questions — and saves a tuned instruction plus a
+handoff file (goal, decisions with reasons, do-not-redo, next step); you type a bare `/compact` and
+its PreCompact hook adds the instruction. Its hooks back up the whole session right before every
+compaction (manual or auto), re-inject the handoff after it, and give the model a bounded `search`
+over the full session to use instead of guessing. Optional `auto-continue`: the agent resumes its
+next step right after the compaction.
 
-**Requires** Python 3. `pbcopy` (macOS) for the clipboard.
+**Requires** Python 3. `pbcopy` (macOS) only for the clipboard fallback.
 
 → [Plugin README](smart-compact/README.md) · [Wiki page](https://github.com/roypadina/padina-claude-code-plugins/wiki/smart-compact)
 

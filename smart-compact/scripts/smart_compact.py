@@ -8,9 +8,12 @@ Subcommands
   snapshot           (re)write the handoff file from the transcript (+ model notes)
   search             search a session's full backup (or live transcript) — bounded, readable hits
   copy               put the /compact prompt on the clipboard, prefixed with the session's name
-  hook-precompact    PreCompact hook: refresh handoff, FULL session backup, warn on auto-compact
+  hook-precompact    PreCompact hook: refresh handoff, FULL session backup, warn on auto-compact,
+                     hand the saved /compact prompt to the summarizer (bare `/compact` works)
   hook-sessionstart  SessionStart hook: re-inject the handoff after a compact/resume
   hook-nag           per-turn hook: one-time nudge when a fill threshold is crossed
+  hook-rewake        SessionStart(compact) asyncRewake hook: exit 2 restarts the agent after a
+                     manual compact armed with `auto-continue`
   demo               assert-based self-check; prints OK
 
 State layout (root overridable with SMART_COMPACT_HOME, used by demo/tests):
@@ -28,6 +31,11 @@ Hook contract notes (verified, see docs/smart-compact-research.md):
     by hook-nag on purpose.)
   * SessionStart stdout IS injected as context — that is the restore path, and the only
     place this script prints prose on purpose.
+  * PreCompact stdout (exit 0) is APPENDED RAW to the compact instructions — JSON included —
+    and echoed to the human as "PreCompact [...] completed successfully: <stdout>". So
+    hook-precompact prints plain text only (Claude Code 2.1.334, verified live 2026-12-02).
+  * asyncRewake + exit 2 on SessionStart(compact) starts a model turn with the hook's stderr
+    (verified live 2026-12-02). SessionStart carries no trigger, so PreCompact arms a marker.
   * Every hook subcommand is wrapped: on any unexpected failure it prints nothing and exits 0.
     A broken hook must never break the session.
 """
@@ -1072,7 +1080,7 @@ def hook_precompact_body(payload: dict) -> str:
     transcript = payload.get("transcript_path")
     trigger = (payload.get("trigger") or "").lower()
     if not claim("precompact", session_id, transcript):
-        return json.dumps({})           # the other installed copy already handled this event
+        return None                     # the other installed copy already handled this event
 
     # A compaction is the definitive context reset: forget which thresholds already nagged,
     # so the next climb toward the wall warns again instead of staying silent forever.
@@ -1093,13 +1101,34 @@ def hook_precompact_body(payload: dict) -> str:
     except Exception as e:              # never let a full disk block the compaction
         backup_msg = f"⚠ Session backup FAILED ({type(e).__name__}: {e}) — compaction goes ahead."
 
+    # The saved prompt rides along: stdout is appended to the compact instructions, so a bare
+    # `/compact` gets it. One prompt per compaction: always consumed; used only when fresh and
+    # when nothing was typed after /compact (a pasted prompt would otherwise go in twice).
+    prompt = ""
+    pp = prompt_path(session_id)
+    try:
+        if _fresh(pp) and not (payload.get("custom_instructions") or "").strip():
+            prompt = pp.read_text(encoding="utf-8").strip()
+        pp.replace(pp.with_suffix(".used.txt"))
+    except OSError:
+        pass
+    # auto-continue: only a manual compact leaves the agent idle; an auto one continues itself.
+    cont = continue_path(session_id)
+    try:
+        if trigger == "manual" and _fresh(cont):
+            cont.replace(continue_path(session_id, armed=True))
+        else:
+            cont.unlink()
+    except OSError:
+        pass
+
     _, bodies = parse_handoff(path.read_text(encoding="utf-8"))
-    steered = has_model_content(bodies)
+    steered = has_model_content(bodies) or bool(prompt)
 
     # `background_tasks` is documented only on Stop/SubagentStop, but read it if it shows up.
     bg = payload.get("background_tasks")
 
-    out: dict = {"systemMessage": backup_msg}
+    msg = backup_msg
     if trigger == "auto" and not steered:
         warn = (
             f"⚠ Unsteered AUTO-compact just fired — you did not run {CMD}, "
@@ -1111,8 +1140,9 @@ def hook_precompact_body(payload: dict) -> str:
         )
         if isinstance(bg, list) and bg:
             warn += f" {len(bg)} background task(s) were in flight — verify their output files."
-        out["systemMessage"] = warn + "\n" + backup_msg
-    return json.dumps(out)
+        msg = warn + "\n" + backup_msg
+    # Plain text, prompt last: past Claude Code's 10,000-char cap the END is cut (copy warns).
+    return f"{msg}\n\n{prompt}" if prompt else msg
 
 
 def hook_sessionstart_body(payload: dict) -> str | None:
@@ -1129,6 +1159,24 @@ def hook_sessionstart_body(payload: dict) -> str | None:
         return None                     # the other installed copy already injected it
     return render_capped(bodies, max_chars_from_env(),
                          _recovered_header(head, has_model_content(bodies)))
+
+
+REWAKE_MSG = (f"Compaction finished; auto-continue was set by {CMD}. Continue the work now: do "
+              "the NEXT step from the handoff. If that step needs the user's answer or "
+              "approval, ask for it instead of acting.")
+
+
+def hook_rewake_body(payload: dict) -> int:
+    """asyncRewake hook: exit 2 + stderr starts a model turn. Unlinking the armed marker is the
+    claim, so two installed copies wake the model once."""
+    if (payload.get("source") or "").lower() != "compact":
+        return 0
+    try:
+        continue_path(payload.get("session_id") or "unknown", armed=True).unlink()
+    except OSError:
+        return 0
+    sys.stderr.write(REWAKE_MSG + "\n")
+    return 2
 
 
 def _age_minutes(stamp: str | None) -> float | None:
@@ -1315,6 +1363,8 @@ def _demo_transcript(path: Path) -> None:
 
 
 def cmd_demo(_args=None) -> int:
+    import contextlib
+    import io
     import tempfile
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -1500,11 +1550,12 @@ def cmd_demo(_args=None) -> int:
             encoding="utf-8")
         pre = {"cwd": str(tmp / "proj"), "session_id": "sess1",
                "transcript_path": str(tpath), "trigger": "auto"}
-        res = json.loads(hook_precompact_body(pre))
-        assert "AUTO-compact" not in res["systemMessage"], res   # steered: notes already exist
-        assert "Full session backup" in res["systemMessage"], res
-        assert "+ 1 subagent/tool-result files" in res["systemMessage"], res
-        assert json.loads(hook_precompact_body(pre)) == {}       # duplicate hook copy: no-op
+        res = hook_precompact_body(pre)
+        assert not res.lstrip().startswith("{"), res             # plain text: stdout is appended raw
+        assert "AUTO-compact" not in res, res                    # steered: notes already exist
+        assert "Full session backup" in res, res
+        assert "+ 1 subagent/tool-result files" in res, res
+        assert hook_precompact_body(pre) is None                 # duplicate hook copy: prints nothing
         bdir = find_backups("sess1")[-1]
         assert bdir.name.endswith("-auto"), bdir
         with gzip.open(bdir / "transcript.jsonl.gz", "rb") as f:
@@ -1519,20 +1570,80 @@ def cmd_demo(_args=None) -> int:
         assert bdir.stat().st_mode & 0o077 == 0
         reset_claims()
         pre2 = dict(pre, session_id="sess2")
-        res2 = json.loads(hook_precompact_body(pre2))
-        assert "AUTO-compact" in res2["systemMessage"] and "backup" in res2["systemMessage"], res2
+        res2 = hook_precompact_body(pre2)
+        assert "AUTO-compact" in res2 and "backup" in res2, res2
         reset_claims()
-        res3 = json.loads(hook_precompact_body(dict(pre2, trigger="manual")))
-        assert "AUTO-compact" not in res3["systemMessage"], res3
+        res3 = hook_precompact_body(dict(pre2, trigger="manual"))
+        assert "AUTO-compact" not in res3, res3
         for _ in range(5):
             reset_claims()
             hook_precompact_body(pre2)
         assert len(find_backups("sess2")) == KEEP_BACKUPS, find_backups("sess2")
         assert not list(state_root().glob("backups/*/*.partial"))
         reset_claims()
-        missing = json.loads(hook_precompact_body(dict(pre, session_id="sess3",
-                                                       transcript_path=str(tmp / "nope"))))
-        assert "No session backup" in missing["systemMessage"], missing
+        missing = hook_precompact_body(dict(pre, session_id="sess3",
+                                            transcript_path=str(tmp / "nope")))
+        assert "No session backup" in missing, missing
+
+        # saved prompt -> compact instructions: fresh + nothing typed only; consumed every time
+        def save_prompt(sid, age_min=0, auto_continue=False):
+            prompt_path(sid).write_text("[n · x · 00:00] Summarize PROMPT-OK", encoding="utf-8")
+            cont = continue_path(sid)
+            cont.touch() if auto_continue else cont.unlink(missing_ok=True)
+            t = time.time() - age_min * 60
+            for f in (prompt_path(sid), cont):
+                if f.exists():
+                    os.utime(f, (t, t))
+        man = dict(pre, session_id="sess6", trigger="manual")
+        save_prompt("sess6", auto_continue=True)
+        reset_claims()
+        out6 = hook_precompact_body(man)
+        assert out6.endswith("Summarize PROMPT-OK") and "backup" in out6, out6
+        assert not prompt_path("sess6").exists()                  # consumed: one prompt per compact
+        reset_claims()
+        assert "PROMPT-OK" not in hook_precompact_body(man)       # …so the next compact is unsteered
+        save_prompt("sess6")
+        reset_claims()
+        assert "PROMPT-OK" not in hook_precompact_body(dict(man, custom_instructions="typed"))
+        assert not prompt_path("sess6").exists()                  # typed text wins, prompt dropped
+        save_prompt("sess6", age_min=STALE_AFTER_MIN + 5)
+        reset_claims()
+        assert "PROMPT-OK" not in hook_precompact_body(man)       # stale prompt never steers
+        save_prompt("sess6")
+        reset_claims()
+        auto6 = hook_precompact_body(dict(man, trigger="auto"))
+        assert "PROMPT-OK" in auto6 and "AUTO-compact" not in auto6, auto6   # auto gets it too
+
+        # auto-continue: armed only by a manual compact; the rewake fires once
+        ss6 = {"source": "compact", "session_id": "sess6"}
+        assert continue_path("sess6", armed=True).exists()        # armed by the first manual run
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            assert hook_rewake_body(ss6) == 2 and hook_rewake_body(ss6) == 0
+        assert "NEXT step" in err.getvalue(), err.getvalue()
+        assert hook_rewake_body(dict(ss6, source="resume")) == 0
+        save_prompt("sess6", auto_continue=True)
+        reset_claims()
+        hook_precompact_body(dict(man, trigger="auto"))           # auto: the agent goes on by itself
+        assert not continue_path("sess6").exists() and hook_rewake_body(ss6) == 0
+        save_prompt("sess6", age_min=STALE_AFTER_MIN + 5, auto_continue=True)
+        reset_claims()
+        hook_precompact_body(man)
+        assert hook_rewake_body(ss6) == 0                         # stale marker never wakes
+
+        # copy --auto-continue sets the marker; a new prompt without it clears it
+        keep = (globals()["MACCYPLUS"], os.environ.get("PATH", ""))
+        globals()["MACCYPLUS"], os.environ["PATH"] = "/nonexistent", ""   # never touch the clipboard
+        try:
+            (tmp / "instr.txt").write_text("Summarize X", encoding="utf-8")
+            ns = argparse.Namespace(session_id="sess7", file=str(tmp / "instr.txt"), name="n7",
+                                    transcript=None, cwd=None, auto_continue=True)
+            with contextlib.redirect_stdout(io.StringIO()):
+                cmd_copy(ns)                                      # no clipboard tool: exit 1, files kept
+                assert continue_path("sess7").exists() and prompt_path("sess7").exists()
+                cmd_copy(argparse.Namespace(**{**vars(ns), "auto_continue": False}))
+            assert not continue_path("sess7").exists()
+        finally:
+            globals()["MACCYPLUS"], os.environ["PATH"] = keep
 
         # sessionstart now points the model at the backup and the search command
         reset_claims()
@@ -1545,10 +1656,10 @@ def cmd_demo(_args=None) -> int:
         globals()["BACKUP_CAP_BYTES"] = 1
         try:
             reset_claims()
-            capped_res = json.loads(hook_precompact_body(dict(pre, session_id="sess5")))
+            capped_res = hook_precompact_body(dict(pre, session_id="sess5"))
         finally:
             globals()["BACKUP_CAP_BYTES"] = cap
-        assert "evicted" in capped_res["systemMessage"], capped_res
+        assert "evicted" in capped_res, capped_res
         assert not find_backups("sess2") and len(find_backups("sess5")) == 1
         reset_claims()
         hook_precompact_body(pre)                                 # sess1 backup again for search
@@ -1666,11 +1777,25 @@ def cmd_demo(_args=None) -> int:
 # ---------------------------------------------------------------- copy
 
 MACCYPLUS = "/Applications/MaccyPlus.app/Contents/MacOS/MaccyPlus"
+PROMPT_BUDGET = 9_500           # + the backup line stays under Claude Code's 10,000-char hook cap
 
 
 def prompt_path(session_id: str) -> Path:
     state_root().mkdir(parents=True, exist_ok=True)
     return state_root() / f"{safe_id(session_id)}.prompt.txt"
+
+
+def continue_path(session_id: str, armed: bool = False) -> Path:
+    state_root().mkdir(parents=True, exist_ok=True)
+    return state_root() / f"{safe_id(session_id)}.{'continue-armed' if armed else 'continue'}"
+
+
+def _fresh(path: Path) -> bool:
+    """Written within STALE_AFTER_MIN: an older prompt/marker would steer a later compaction."""
+    try:
+        return time.time() - path.stat().st_mtime <= STALE_AFTER_MIN * 60
+    except OSError:
+        return False
 
 
 def session_label(session_id: str, transcript: str | None) -> str:
@@ -1723,6 +1848,11 @@ def cmd_copy(args) -> int:
         raw = Path(args.file).read_text(encoding="utf-8")
         out.write_text(labelled_prompt(raw, label, sid, datetime.now().strftime("%H:%M")),
                        encoding="utf-8")
+        cont = continue_path(sid)       # each new prompt sets auto-continue on or off
+        if args.auto_continue:
+            cont.touch()
+        else:
+            cont.unlink(missing_ok=True)
     elif not out.exists():
         print(f"no saved prompt for {sid}: {out}", file=sys.stderr)
         return 1
@@ -1745,6 +1875,10 @@ def cmd_copy(args) -> int:
         return 1
     print(f"prefix: {prefix}")
     print(f"copied: {how}, {len(text)} chars")
+    if len(text) > PROMPT_BUDGET:
+        print(f"WARNING: {len(text)} chars > {PROMPT_BUDGET}: the PreCompact hook output is cut "
+              "at 10,000 and loses the END of the prompt. Shorten it and rerun copy --file.")
+    print(f"auto-continue: {'on' if continue_path(sid).exists() else 'off'}")
     print(f"recopy: ! pbcopy < {out}")
     return 0
 
@@ -1934,6 +2068,8 @@ def main(argv: list[str]) -> int:
     c.add_argument("--name", help="session name for the label (when the session has none)")
     c.add_argument("--transcript")
     c.add_argument("--cwd")
+    c.add_argument("--auto-continue", action="store_true",
+                   help="after the next MANUAL compact, restart the agent on its NEXT step")
 
     fd = sub.add_parser("find", help="resolve a session by /rename name or id prefix (Claude Code files only)")
     fd.add_argument("query")
@@ -1946,7 +2082,7 @@ def main(argv: list[str]) -> int:
     d.add_argument("--cwd")
     d.add_argument("--out", help="default: $TMPDIR/smart-compact-digest-<session_id>.md")
 
-    for name in ("hook-precompact", "hook-sessionstart", "hook-nag", "demo"):
+    for name in ("hook-precompact", "hook-sessionstart", "hook-nag", "hook-rewake", "demo"):
         sub.add_parser(name)
 
     args = p.parse_args(argv)
@@ -1968,6 +2104,13 @@ def main(argv: list[str]) -> int:
         return run_hook(hook_sessionstart_body)
     if args.cmd == "hook-nag":
         return run_hook(hook_nag_body)
+    if args.cmd == "hook-rewake":
+        try:                            # exit 2 is a deliberate wake; anything else stays 0
+            raw = sys.stdin.read()
+            payload = json.loads(raw) if raw.strip() else {}
+            return hook_rewake_body(payload if isinstance(payload, dict) else {})
+        except Exception:
+            return 0
     if args.cmd == "demo":
         return cmd_demo(args)
     p.print_help()

@@ -15,9 +15,9 @@ Condensed, load-bearing facts behind the design. Full raw research reports were 
 | Microcompact | Automatic, every turn, invisible. Drops stale tool results via `cache_edits` without invalidating the prompt cache. Not controllable. |
 | Partial compaction | Via `/rewind` menu: "Summarize from here" (cache-preserving) / "Summarize up to here" (cache-invalidating). |
 | Programmatic trigger | **Not supported.** No command/skill/hook can invoke compaction. Feature request for first-class state-dump was closed "not planned" (anthropics/claude-code#43733). |
-| `PreCompact` hook | stdin: `session_id`, `prompt_id`, `transcript_path`, `cwd`, `hook_event_name`, `permission_mode`, plus `trigger` (`manual`\|`auto`) and `custom_instructions` (string\|null). Can write files, emit `additionalContext` / `systemMessage`, block with exit 2. **Cannot rewrite the compact instructions in flight.** |
+| `PreCompact` hook | stdin: `session_id`, `prompt_id`, `transcript_path`, `cwd`, `hook_event_name`, `permission_mode`, plus `trigger` (`manual`\|`auto`) and `custom_instructions` (string\|null). Can write files, block with exit 2. **stdout (exit 0) is APPENDED raw to the compact instructions** — after the typed `/compact` text, blank-line joined, cut at 10,000 chars, JSON included, and echoed to the human as `PreCompact [...] completed successfully: <stdout>` (code + `/hooks` help on 2.1.334, verified live 2026-12-02). It cannot replace the typed text, only add to it. |
 | `PostCompact` hook | `trigger` + `compact_summary`. Runs in the new small context. |
-| `SessionStart` matcher `compact` | Fires after compaction. **stdout is injected as context** — this is the restore path. Other matchers: `startup`, `resume`, `clear`, `fork`. |
+| `SessionStart` matcher `compact` | Fires after compaction. **stdout is injected as context** — this is the restore path. Other matchers: `startup`, `resume`, `clear`, `fork`. stdin has `source` but no `trigger`. A hook with `asyncRewake: true` that exits 2 starts a model turn with its stderr (shown as "Stop hook feedback"), even after a manual `/compact` with the agent idle (verified live 2026-12-02). |
 | Reserved buffer | ~45K of a 200K window (~22.5%) is reserved for auto-compact + output before any work starts. |
 
 ### What survives compaction
