@@ -10,6 +10,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## 2026-12-02
 
 ### Changed
+- finalize-app-release 0.8.10: plugin install check reads only `~/.claude/plugins/installed_plugins.json` (profiles 2–5 share it; their own copies are stale)
 - agentctl-sessions 0.3.1: inside Ghostex, Claude renames the session itself (`ghostex rename-command` + `agentctl name`, needs agentctl 0.15.0) instead of asking you to `/rename`
 
 ## 2026-11-26
