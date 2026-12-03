@@ -7,6 +7,11 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-03
+
+### Fixed
+- finalize-app-release 0.8.12: the AgentsSessionHopper Linux CLI version check runs in `swift:6.4-slim` (plain Ubuntu lacks libcurl).
+
 ## 2026-12-02
 
 ### Added
