@@ -212,7 +212,7 @@ after `APPROVE`. Skip only when the pass changed nothing (Step 1 clean, no new c
     `gh release create vX.Y.Z <zip> --repo roypadina/<Repo> --verify-tag --title vX.Y.Z --notes-file notes.md`
     (tag pushed first; never type a short or invented `--target` sha). Build and check the file first:
     `{ echo "SHA-256: $SHA"; echo; awk -v v="## [X.Y.Z]" 'index($0,v)==1{f=1;next} /^## \[/{f=0} f' CHANGELOG.md; } > notes.md`
-    (three releases on 2026-11-14 shipped an empty body from a sed one-liner and needed `gh release edit`). Notes in house style: short and
+    (extra assets such as `appcast.xml` go as separate arguments or a bash array, never one string in a variable — zsh does not split it and `gh` fails with "no matches found", ASH 1.22.1; three releases on 2026-11-14 shipped an empty body from a sed one-liner and needed `gh release edit`). Notes in house style: short and
     user-facing — one line for a small release, bullets with bold lead-ins for a bigger one; reuse the
     CHANGELOG section (never empty notes; Step 1 GAPs on them). **First line of the notes: `SHA-256: <zip sha256>`** (`shasum -a 256 <zip>`; the
     site promises it; Step 1 flags a release without it). claude-jam: the tag tarball's hash.
@@ -310,6 +310,9 @@ how-to: its `README.md`, `docs/design.md`, `CLAUDE.md`. Skip when the app has no
          `~/Library/Containers/<bundle id>/Data/Library/Caches/`). This needs silent updates
          (`defaults read <bundle id> SUAutomaticallyUpdate` = 1, set on Roy's Mac per § Sparkle updates).
          Without them the update window opens instead: ask the user to click Install Update.
+         Not staged after ~4 min → still do step 5 once and re-read the version: SmartHiddenBar 1.7.3 (2026-12-05)
+         never showed a staged copy under the Caches path, yet installed on the next quit. Fall back to brew only if
+         `/Applications` still has the old version after that quit.
       5. Quit again: Sparkle installs on quit. Wait until `/Applications/<App>.app` reports X.Y.Z.
       6. Relaunch env-stripped. Check the env count is `0` and `vmmap <pid> | grep -c Sparkle.framework` > 0.
     - brew keeps recording the old version for these casks. That is expected (`brew upgrade` skips

@@ -7,6 +7,11 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-05
+
+### Fixed
+- finalize-app-release 0.8.13: a Sparkle install that never shows a staged copy gets one quit and a version re-check before the brew fallback; release assets are passed as separate arguments.
+
 ## 2026-12-03
 
 ### Fixed
