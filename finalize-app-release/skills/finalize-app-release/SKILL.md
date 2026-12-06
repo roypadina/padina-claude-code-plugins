@@ -142,7 +142,7 @@ Top to bottom. Skip what Step 1 already shows as OK.
    - The popup is not a "what's new" panel: no feature lists in it.
    - Rollout (2026-11-14): shipped in MeetAlert 1.10.0, NtfyBar 1.7.0, Window Organizer 0.5.0, LanGuard 1.4.0,
      OVGW 0.5.0, VaultBar 0.5.0, SmartHiddenBar 1.7.0, MaccyPlus 2.11.0, Agents Monitor 1.10.0,
-     AgentsSessionHopper 1.11.0. PullPing pending; CLIs (agentctl, claude-jam) skipped.
+     AgentsSessionHopper 1.11.0, PullPing 0.7.0; CLIs (agentctl, claude-jam) skipped.
    - Hold every app to these principles:
      - only measured stats; title literally true ("since <date>" when counting starts at the update); zero rows hidden; `.formatted()`
      - never after a stressful moment; skip while the app's own events still arrive; skip while the mic is in use (fade an open card when a call starts)
