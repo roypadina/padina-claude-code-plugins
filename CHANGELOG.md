@@ -7,6 +7,11 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-06
+
+### Fixed
+- finalize-app-release 0.8.14: apps are relaunched with an `env -i` allowlist instead of an `env -u` remove-list, which leaked `GHOSTEX_*` (with the session token) and `ZMX_SESSION` into the app; `release-state.sh` reports a GAP when a running app holds session variables.
+
 ## 2026-12-05
 
 ### Fixed
