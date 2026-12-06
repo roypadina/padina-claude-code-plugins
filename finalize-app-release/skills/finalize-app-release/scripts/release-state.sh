@@ -468,6 +468,8 @@ if [ -n "$APP" ] && [ "$KIND" = Casks ]; then
     PIDS=$(pgrep -x "$EXE" | tr '\n' ' ')
     if [ -z "$PIDS" ]; then warn "$EXE not running"
     else for p in $PIDS; do C=$(ps -o comm= -p "$p"); case $C in "$A"/*) ok "running pid $p from /Applications"
+        LEAK=$(ps eww -o command= -p "$p" | tr ' ' '\n' | grep -oE '^(CLAUDE|SESSIONHOPPER|AGENTCTL|CODEX|GHOSTEX|ZMX|CMUX|AI_AGENT|GITHUB|NPM_CONFIG)[A-Za-z0-9_]*=' | tr -d = | sort -u | tr '\n' ' ')
+        [ -n "$LEAK" ] && gap "pid $p holds session variables ($LEAK) — opened from an agent's shell; relaunch it clean (§ F Both paths)"
         ST=$(LC_ALL=C date -j -f "%a %b %e %T %Y" "$(LC_ALL=C ps -o lstart= -p "$p")" +%s 2>/dev/null)
         [ -n "$ST" ] && [ "$ST" -lt "$(stat -f %m "$A/Contents/MacOS/$EXE")" ] && warn "pid $p started before the installed binary was built — still the old version; relaunch" ;;
       *) warn "pid $p runs from $C (not /Applications)" ;; esac; done

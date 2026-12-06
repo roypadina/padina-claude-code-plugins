@@ -341,14 +341,15 @@ how-to: its `README.md`, `docs/design.md`, `CLAUDE.md`. Skip when the app has no
     - Quit the old copy by exact PID (`pgrep -x <Executable>` → `kill <pid>`, or
       — `pgrep -x` matches the 15-character process name, so a longer executable (`ObsidianVaultGitWatcher`)
       needs `pgrep -f "/Applications/<App>.app/Contents/MacOS/"` —
-      `osascript -e 'quit app id "<bundle id>"'`). Relaunch from `/Applications` with the session
-      environment stripped —
-      `env $(env | grep -oE '^(CLAUDE|SESSIONHOPPER|AGENTCTL|CODEX)[A-Z0-9_]*' | sort -u | sed 's/^/-u /') -u CLAUDECODE open "/Applications/<App>.app"` —
+      `osascript -e 'quit app id "<bundle id>"'`). Relaunch from `/Applications` with a clean environment —
+      `env -i HOME="$HOME" USER="$USER" LOGNAME="$LOGNAME" SHELL="$SHELL" TMPDIR="$TMPDIR" LANG="${LANG:-en_US.UTF-8}" SSH_AUTH_SOCK="$SSH_AUTH_SOCK" PATH=/usr/bin:/bin:/usr/sbin:/sbin open "/Applications/<App>.app"` —
       only if the user's rules allow relaunching apps from a session; otherwise ask them to open it.
-      Stripping only the 4 session vars still leaks ~12 `CLAUDE*` vars (incl. a messaging token) into
-      the app, and a `CLAUDE*`-only filter still leaks `SESSIONHOPPER_SESSION_ID` (an app that starts
-      agents then hands them this session's identity); check
-      `ps eww -o command= -p <pid> | tr ' ' '\n' | grep -cE '^(CLAUDE|SESSIONHOPPER|AGENTCTL|CODEX)'` prints `0`.
+      `open` hands the app its caller's whole environment, so pass an allowlist (`env -i`), never a list of
+      variables to remove (`env -u …`). Every remove-list leaked: ~12 `CLAUDE*` vars with a messaging token, then
+      `SESSIONHOPPER_SESSION_ID`, then `GHOSTEX_*` with the session token and `ZMX_SESSION` (2026-12-06: an app's
+      hook then spoke to Ghostex as the session that had relaunched the app). Use this exact command; do not
+      write a variant. Check
+      `ps eww -o command= -p <pid> | tr ' ' '\n' | grep -cE '^(CLAUDE|SESSIONHOPPER|AGENTCTL|CODEX|GHOSTEX|ZMX|CMUX|AI_AGENT|GITHUB|NPM_CONFIG)'` prints `0`.
       The same applies to every dev-build launch during the session, not only the final install.
     - The release build in the repo (`dist/<App>.app`, `build/…`) is registered with LaunchServices too, and on
       macOS 27 a menu-bar app then runs without a visible status item. After packaging, unregister and delete it:
