@@ -31,7 +31,8 @@ only the account changes.
 | "show the switch log" | `… log -n 20` |
 | "what can I resume here" | `… sessions` (`all`, `--all-dirs` for every folder) |
 | "what are the thresholds" | `… config` (read only) |
-| "warm-up status", "why did my window start early" | `… warmup status` (`--json`: per profile `profile`, `enabled`, `delivery`, `verdict` send\|wait\|skip, `why`, `until`, `scheduled`); sends show in `… log` as type `warmup` |
+| "warm-up status", "why did my window start early" | `… warmup status` (`--json`: per profile `profile`, `enabled`, `delivery`, `verdict` send\|wait\|skip, `why`, `until`, `scheduled`, `cloudJob`, `cloudTime`); sends show in `… log` as type `warmup` |
+| "which cloud jobs does this account have" | `… warmup cloud list <profile>` (read only; costs one small `claude -p` on that account) |
 | "can sessions on other accounts message each other" | `… doctor` (its "cross-account messaging" line; turn on with `… profiles share <profile>`, with no claude running on that profile) |
 
 ## Rules
@@ -62,6 +63,12 @@ only keeps clear of its time), `both`.
 - **Never unasked:** `warmup on|off|default|set`, `warmup now <profile>` and `warmup tick` send requests
   on the user's accounts or change that. `warmup forget` deletes learned data: only when asked.
   `warmup status` is read only.
+- **Cloud jobs** (`warmup cloud create <profile> [time HH:MM] [days …] [delivery scheduled|both] [--replace]`,
+  `warmup cloud off <profile>`): ASH makes or disables a claude.ai scheduled job through Claude Code's own
+  `RemoteTrigger` tool. Never create, turn off or replace one unasked. There is no delete: `off` disables it,
+  and the user deletes it at `https://claude.ai/code/routines/<id>`. `warmup cloud list <profile>` is fine to
+  run when the user asks what jobs exist. If a create says "a cloud job may exist anyway", run `cloud list`
+  before any retry.
 
 ## When a `[sessionhopper]` continue message arrives
 
