@@ -78,6 +78,9 @@ Run it on the shared clone: before the merge for the docs checks, after the merg
 
 ## Step 2 — version
 
+Support popup first: an app with `INFO support popup` gets its B4b review now, before the bump, and its
+result goes to the user before anything else (B4b).
+
 - `WARN … commit(s) on HEAD since vX` with user-visible changes → a release is due. Patch for fixes,
   minor for features, minor for a breaking change before 1.0, major after. Docs- or CI-only changes →
   no release, but README and wiki still get updated.
@@ -132,13 +135,20 @@ Top to bottom. Skip what Step 1 already shows as OK.
 4b. **Support popup** — the in-app Ko-fi tip popup, rolling out to every app one by one (MeetAlert first:
    `Sources/MeetAlert/SupportPrompt.swift`, a "receipt" of what the app did for the user). Step 1 prints it as
    `INFO support popup <file>`, found by a source file named `SupportPrompt*`, so every app keeps that name.
+   **Run it first, before the version bump, CHANGELOG and docs (right after the code is done, Step 2), so
+   approved changes ship in the same version — never in a follow-up release.** Ask the user its result before
+   any other release work; the release waits for their answer (autopilot or "go all the way" included: those
+   cover release steps, not popup wording). Approved changes then go into this version's code, tests and
+   CHANGELOG like any other change.
    On every version, spawn ONE reviewer with `model: "opus"` whose only goal is more tips without annoying
    users. Give it the popup source (text, look, motion, trigger and ask rules), this version's CHANGELOG
    section and what the app does for its users. It replies `NO CHANGE`, or a short list of proposed
    changes, each with why it should bring in more tips.
    - `NO CHANGE` → continue the release; nothing else to do.
-   - Proposed changes → **always ask the user first.** Show each change and its reason, wait for an explicit
-     OK per change, apply only what they approve. Never change the popup on your own, not even a word.
+   - Proposed changes → **always ask the user first, and stop the release until they answer.** Show each
+     change and its reason, wait for an explicit OK per change, apply only what they approve, in this version.
+     Never change the popup on your own, not even a word. Never ship and leave the proposals for afterwards
+     (MeetAlert 1.12.0, 2026-12-07: proposals parked post-release → an extra 1.12.1 release).
    - The popup is not a "what's new" panel: no feature lists in it.
    - Rollout (2026-11-14): shipped in MeetAlert 1.10.0, NtfyBar 1.7.0, Window Organizer 0.5.0, LanGuard 1.4.0,
      OVGW 0.5.0, VaultBar 0.5.0, SmartHiddenBar 1.7.0, MaccyPlus 2.11.0, Agents Monitor 1.10.0,

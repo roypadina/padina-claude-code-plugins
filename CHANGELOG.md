@@ -7,6 +7,11 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-07
+
+### Changed
+- finalize-app-release 0.8.16: the support-popup (Ko-fi) review runs first, before the version bump; proposed changes block the release until the user decides and ship in the same version.
+
 ## 2026-12-06
 
 ### Fixed
