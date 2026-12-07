@@ -1,6 +1,6 @@
 ---
 name: sessionhopper
-description: Steer AgentsSessionHopper, which runs this Claude Code session on one of the user's own Claude accounts (profiles) and continues the same conversation on another one near a usage limit. Use for "switch account", "move to <profile>", "which account am I on", "how much usage is left", "stay on this account", "hold this session", "stop auto switching", "cancel the move", "don't switch after all", "message a session on another account", "resume supervised", and whenever a "[sessionhopper]" message arrives.
+description: Steer AgentsSessionHopper, which runs this Claude Code session on one of the user's own Claude accounts (profiles) and continues the same conversation on another one near a usage limit. Use for "switch account", "move to <profile>", "which account am I on", "how much usage is left", "stay on this account", "hold this session", "stop auto switching", "cancel the move", "don't switch after all", "message a session on another account", "resume supervised", "warm up", "start the 5-hour window", "why did my window start early", and whenever a "[sessionhopper]" message arrives.
 ---
 
 # AgentsSessionHopper: the account this session runs on
@@ -31,6 +31,7 @@ only the account changes.
 | "show the switch log" | `… log -n 20` |
 | "what can I resume here" | `… sessions` (`all`, `--all-dirs` for every folder) |
 | "what are the thresholds" | `… config` (read only) |
+| "warm-up status", "why did my window start early" | `… warmup status` (`--json`: per profile `profile`, `enabled`, `delivery`, `verdict` send\|wait\|skip, `why`, `until`, `scheduled`); sends show in `… log` as type `warmup` |
 | "can sessions on other accounts message each other" | `… doctor` (its "cross-account messaging" line; turn on with `… profiles share <profile>`, with no claude running on that profile) |
 
 ## Rules
@@ -46,6 +47,21 @@ only the account changes.
   SendMessage reach sessions on every profile, and a session keeps its `/rename` name when it moves.
 - **Logins are the user's**: `sessionhopper login <profile>` runs Claude Code's own `claude auth login`.
   Never read, copy or move login or credential files.
+
+## Warm-up (opt-in, experimental)
+
+Per account, ASH can start the 5-hour window early: when the window has ended and the user is expected
+to work (planned start learned per weekday, or a fixed time), or a window resets while they work, it
+sends one tiny `claude -p` (Haiku, no tools, no saved transcript, "reply ok"). Delivery per profile:
+`local` (ASH sends), `scheduled` (a claude.ai scheduled job the user made does the planned start; ASH
+only keeps clear of its time), `both`.
+
+- **Not a bug:** a session's window may already be open before its first message. Warm-up did it.
+  "Why did my window start early?" → explain this, then show `warmup status` and `log`.
+- **Pings are not sessions:** no transcript, nothing to resume; never in `sessionhopper sessions` or /resume.
+- **Never unasked:** `warmup on|off|default|set`, `warmup now <profile>` and `warmup tick` send requests
+  on the user's accounts or change that. `warmup forget` deletes learned data: only when asked.
+  `warmup status` is read only.
 
 ## When a `[sessionhopper]` continue message arrives
 
