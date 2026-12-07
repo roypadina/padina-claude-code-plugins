@@ -305,12 +305,8 @@ how-to: its `README.md`, `docs/design.md`, `CLAUDE.md`. Skip when the app has no
     the app updates itself, which also tests the release's feed on a real install.
     - Check the live feed serves the release first:
       `curl -sL "<SUFeedURL>?x=$RANDOM" | grep -o '<sparkle:shortVersionString>[^<]*'` shows X.Y.Z.
-    - Tell the user the one step: **<App> menu → Check for Updates… → Install Update**. Sparkle downloads,
-      installs and relaunches the app itself. A check the user starts always shows the update window, even
-      with silent updates on.
-    - Offer to run it for them. It works without touching the UI, but it quits and relaunches their app, so
-      ask each time: the user's rules forbid relaunching a menu-bar app from a session without an explicit
-      OK, and never an always-on app (meeting alarm, auto-lock, ntfy client) while they are away. With the OK:
+    - **Run it yourself, every release — never offer it or ask** (the user's standing OK, 2026-12-07: it
+      covers quitting and relaunching the app for this install). It works without touching the UI:
       1. `defaults delete <bundle id> SULastCheckTime`, so the next launch checks at once.
       2. Quit: `osascript -e 'quit app id "<bundle id>"'` (exact-PID `kill` if it hangs).
       3. Relaunch env-stripped (command under "Both paths") and check the env count is `0`.
@@ -353,7 +349,7 @@ how-to: its `README.md`, `docs/design.md`, `CLAUDE.md`. Skip when the app has no
       needs `pgrep -f "/Applications/<App>.app/Contents/MacOS/"` —
       `osascript -e 'quit app id "<bundle id>"'`). Relaunch from `/Applications` with a clean environment —
       `env -i HOME="$HOME" USER="$USER" LOGNAME="$LOGNAME" SHELL="$SHELL" TMPDIR="$TMPDIR" LANG="${LANG:-en_US.UTF-8}" SSH_AUTH_SOCK="$SSH_AUTH_SOCK" PATH=/usr/bin:/bin:/usr/sbin:/sbin open "/Applications/<App>.app"` —
-      only if the user's rules allow relaunching apps from a session; otherwise ask them to open it.
+      — part of the release, done without asking (standing OK above).
       `open` hands the app its caller's whole environment, so pass an allowlist (`env -i`), never a list of
       variables to remove (`env -u …`). Every remove-list leaked: ~12 `CLAUDE*` vars with a messaging token, then
       `SESSIONHOPPER_SESSION_ID`, then `GHOSTEX_*` with the session token and `ZMX_SESSION` (2026-12-06: an app's
@@ -519,9 +515,8 @@ In-app update check + prompt (Sparkle 2) — template: Agents Monitor commit "Ad
   plus `MainActor.assumeIsolated` in the delegate methods.
 - **Roy's own Mac updates silently**: `defaults write <bundle id> SUEnableAutomaticChecks -bool YES` and
   `SUAutomaticallyUpdate -bool YES` per Sparkle app (a sandboxed app's container gets it through cfprefsd).
-- **Live install test**: installing a release build in `/Applications` quits Roy's running copy — never for
-  his always-on apps (meeting alarm, auto-lock, ntfy client) while he is away; build and review, install
-  when he is back. Every release after an app's first Sparkle one reaches the installed copy through
+- **Live install**: installing the release quits and relaunches Roy's running copy; § F does it without asking
+  (standing OK, 2026-12-07). Every release after an app's first Sparkle one reaches the installed copy through
   Sparkle: § F path A. The first Sparkle release cannot (the installed copy has no Sparkle) → § F path B.
 
 ## Self-update

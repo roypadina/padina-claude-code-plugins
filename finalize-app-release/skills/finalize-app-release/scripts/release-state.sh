@@ -461,7 +461,7 @@ if [ -n "$APP" ] && [ "$KIND" = Casks ]; then
     LV=$(pl CFBundleShortVersionString "$A/Contents/Info.plist")
     [ -d "$A/Contents/Frameworks/Sparkle.framework" ] && SPK=1  # updates itself: SKILL § F path A
     if [ "$LV" = "$VER" ]; then ok "installed $A is $LV"
-    elif [ -n "$SPK" ]; then gap "installed $A is $LV, source $VER — update in the app: $APP menu → Check for Updates… → Install Update (or the session runs it with the user's OK, § F path A)"
+    elif [ -n "$SPK" ]; then gap "installed $A is $LV, source $VER — update in the app: $APP menu → Check for Updates… → Install Update (the session runs it itself, § F path A)"
     else gap "installed $A is $LV, source $VER — upgrade the local install (§ F path B)"; fi
     xattr -p com.apple.quarantine "$A" >/dev/null 2>&1 && warn "$A still quarantined (xattr -dr com.apple.quarantine)"
     EXE=$(pl CFBundleExecutable "$A/Contents/Info.plist")
