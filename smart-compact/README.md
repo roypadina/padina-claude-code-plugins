@@ -23,8 +23,9 @@ and it starts guessing.
 | PreCompact hook | Every compaction, manual or auto | Hands the saved instruction to the summarizer (Claude Code appends a PreCompact hook's output to the compact instructions): only when it is under 90 minutes old and nothing was typed after `/compact`, and only once. Refreshes the handoff and takes a **full backup of the session**: the transcript gzip-copied, subagent transcripts and tool results hardlinked (under 1 s even for a 700 MB session). |
 | SessionStart hook | Right after compaction | Re-injects the handoff (capped at 9,000 chars so Claude Code shows it inline, most important sections first) with an honest age: how long and how many messages before the compaction the notes were written. |
 | `search` | When the model misses a detail | `python3 …/smart_compact.py search '<regex>'` — bounded hits (20, short snippets) over the whole session, subagents included; falls back to the backup once the transcript itself is gone. The post-compact context tells the model to use it instead of guessing or grepping tens of MB. |
-| Stop hook | Each turn | One-time nudge at 50 / 70 / 85 % context fill, shown to you only (costs the model nothing). In auto mode inside [Ghostex](https://ghostex.dev), at 70 % it instead stops the model once (then a 30-minute cooldown) so it compacts itself. |
-| `queue-compact` | Auto mode / `self` dial, Ghostex only | Types the literal `/compact` into the session's own Ghostex terminal. Refuses unless a fresh prompt is saved and the Ghostex session belongs to this agent; types only into an empty input box and presses Enter only when the box then reads exactly `/compact` — your half-typed draft is never joined or sent. |
+| Stop hook | Each turn | One-time nudge at 50 / 70 / 85 % context fill, shown to you only (costs the model nothing). |
+| Auto-mode module (`hooks/register.ts`) | Each turn end, auto mode on | A Claude Code hooks module (function hooks), any terminal: between `SMART_COMPACT_AUTO_AT` and `SMART_COMPACT_AUTO_FORCE_AT` it waits until the session is idle (no prompt, empty input box, no background work, up to 4 minutes, before the prompt cache expires); at or above FORCE_AT it acts at the turn end. It runs `/smart-compact minimize <depth> by-plugin`, then compacts the session; after a forced compaction the agent continues by itself. 30-minute cooldown. Does nothing in `claude -p` / SDK runs. |
+| `queue-compact` | `self` dial; auto-mode fallback without module support, Ghostex only | Types the literal `/compact` into the session's own Ghostex terminal. Refuses unless a fresh prompt is saved and the Ghostex session belongs to this agent; types only into an empty input box and presses Enter only when the box then reads exactly `/compact` — your half-typed draft is never joined or sent. |
 
 ### Free-text dials
 
@@ -38,12 +39,13 @@ rest must survive verbatim:
 - **Auto-continue:** `auto-continue` — after your next manual `/compact` the agent picks up its
   next step by itself (a SessionStart hook with `asyncRewake`); it asks instead when that step
   needs you. Off unless you say it.
-- **Auto mode:** `auto long-haul` / `auto mid-work` (`auto off` to stop) — from now on this
-  session compacts itself in Ghostex: at 70 % fill the model runs `/smart-compact self minimize
-  <depth> auto-continue`, the saved prompt steers the compaction and the agent continues on its
-  next step (an open question to you is re-asked, never acted on). Compactions nobody steered
-  (Claude Code's auto compact, Ghostex idle compaction) get a minimized built-in prompt of that
-  depth. Outside Ghostex you get the nudge and type `/compact` yourself.
+- **Auto mode:** `auto long-haul` / `auto mid-work` (`auto off` to stop, which also beats the
+  global default `SMART_COMPACT_AUTO`) — the session compacts itself through the auto-mode module
+  (any terminal, Ghostex chat view included): idle compaction from `SMART_COMPACT_AUTO_AT`, at the
+  next turn end from `SMART_COMPACT_AUTO_FORCE_AT` (70). The saved prompt steers the compaction; an
+  open question to you is re-asked, never acted on. Compactions nobody steered get a minimized
+  built-in prompt of that depth. Without module support (older Claude Code) an explicit `auto`
+  falls back to the Ghostex-only Stop-hook path.
 - **Self:** `self` — compact right after this run (Ghostex only), via `queue-compact`.
 - **In-flight:** background jobs are always recorded by id, since compaction keeps them running
   but loses the model's handle on them.
@@ -64,7 +66,9 @@ Everything lives under `~/.claude/smart-compact/`, owner-only:
 <session-id>.prompt.txt             the saved /compact instruction (.prompt.used.txt once used)
 <session-id>.continue               auto-continue armed for the next manual /compact
 <session-id>.auto                   auto mode depth (long-haul | mid-work)
-<session-id>.auto-fired             last self-compaction stop (30-minute cooldown)
+<session-id>.auto-fired             last auto compaction (30-minute cooldown)
+<session-id>.auto-prep              an auto prep turn in progress
+<session-id>.mod                    the auto-mode module drives this session
 backups/<session-id>/<UTC>-<trigger>/
     transcript.jsonl.gz             the transcript at the compaction boundary
     subagents/, tool-results/       hardlinks: survive Claude Code deleting the originals
@@ -79,6 +83,9 @@ capped at 5 GB, oldest evicted first.
 |---|---|---|
 | `SMART_COMPACT_WINDOW` | `1000000` | Context window, for the fill %. Set `200000` on a 200K model. |
 | `SMART_COMPACT_THRESHOLDS` | `50,70,85` | Nudge thresholds, in %. |
+| `SMART_COMPACT_AUTO` | unset | `mid-work` or `long-haul`: auto mode on in every interactive session. |
+| `SMART_COMPACT_AUTO_AT` | = FORCE_AT | Fill % from which auto mode compacts once the session is idle. |
+| `SMART_COMPACT_AUTO_FORCE_AT` | `70` | Fill % from which it compacts at the next turn end. |
 | `SMART_COMPACT_AUTO_TEMPLATE` | unset | `long-haul` or `mid-work`: every unsteered compaction in every session gets the minimized built-in prompt. Never makes the Stop hook stop the model. |
 | `SMART_COMPACT_MAX_CHARS` | `9000` | Restore cap. Above ~10K chars Claude Code shows the model a 2 KB preview instead. |
 

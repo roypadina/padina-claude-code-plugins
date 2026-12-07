@@ -7,6 +7,11 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-07 (2)
+
+### Added
+- smart-compact 0.6.0: auto mode runs as a Claude Code hooks module (`hooks/register.ts`), in any terminal — Ghostex not needed. Idle window `SMART_COMPACT_AUTO_AT` → `SMART_COMPACT_AUTO_FORCE_AT` (compact only when idle: no prompt, empty input box, no background work, up to 4 min); forced at FORCE_AT (70) at the next turn end, with auto-continue. Global default `SMART_COMPACT_AUTO`; `auto off` beats it. The 0.5.0 Ghostex Stop-hook path stays as the fallback for an explicit `auto` without module support.
+
 ## 2026-12-07
 
 ### Added
