@@ -30,6 +30,7 @@ ok()   { echo "OK    $*"; }
 gap()  { echo "GAP   $*"; GAPS=$((GAPS+1)); }
 warn() { echo "WARN  $*"; WARNS=$((WARNS+1)); }
 info() { echo "INFO  $*"; }
+SELF_DIR=$(cd "$(dirname "$0")" && pwd)  # before any cd into the repo
 # Stamp or compare the 4-field fingerprint $1, print the summary, exit.
 finish() {
   local FP=$1 SF="$STATE_DIR/$(basename "$R")"
@@ -452,6 +453,52 @@ fi
 # ---------- support popup (Ko-fi tip prompt, rolling out app by app; SKILL § B4b) ----------
 SP=$(git ls-files 2>/dev/null | grep -E '(^|/)SupportPrompt[^/]*\.[a-z]+$' | grep -vi test | head -1)
 [ -n "$SP" ] && info "support popup $SP — Opus tip review on this version (§ B4b)"
+
+# ---------- guide + What's New (GuideKit; SKILL § B4c, references/guide-kit) ----------
+GC=$(git ls-files 2>/dev/null | grep -E '(^|/)GuideContent\.swift$' | head -1)
+if [ -z "$GC" ]; then
+  info "no guide yet (GuideKit rollout, references/guide-kit)"
+else
+  PAGE_RE='GuidePage\((tour|news): "[^"]+", introduced: "[^"]+"(, updated: "[^"]+")?'
+  stamp_of() { sed -nE 's/.*introduced: "([^"]+)"(, updated: "([^"]+)")?.*/\1 \3/p' | awk '{print ($2!="")?$2:$1}'; }
+  vgt() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }  # $1 > $2
+  NEXTN=$(grep -cE '(introduced|updated): "NEXT"' "$GC")
+  if [ "$NEXTN" -gt 0 ]; then
+    if [ -n "$LATEST" ] && [ "$VER" = "$LATEST" ]; then info "guide: $NEXTN stamp(s) NEXT wait for the next release"
+    else gap "guide: $NEXTN stamp(s) still NEXT — replace with $VER in $GC (Step 2), re-run the guide tests"; fi
+  fi
+  for s in $(grep -oE '(introduced|updated): "[0-9][^"]*"' "$GC" | cut -d'"' -f2 | sort -uV); do
+    vgt "$s" "$VER" && gap "guide: stamp $s is above the version $VER"
+  done
+  # pages new or re-stamped since the last tag must carry this version (a hand-typed number may be stale)
+  if [ -n "$LATEST" ] && [ "$VER" != "$LATEST" ]; then
+    OLD=$(git show "v$LATEST:$GC" 2>/dev/null | grep -oE "$PAGE_RE" | sort -u)
+    grep -oE "$PAGE_RE" "$GC" | sort -u | comm -13 <(printf '%s\n' "$OLD") - | while read -r line; do
+      s=$(printf '%s\n' "$line" | stamp_of); id=$(printf '%s\n' "$line" | sed -nE 's/.*\((tour|news): "([^"]+)".*/\2/p')
+      [ "$s" = NEXT ] || [ "$s" = "$VER" ] || gap "guide: page $id is new or changed since v$LATEST but stamped $s — users already on $s would never see it; stamp $VER"
+    done
+  fi
+  NEWS=$(grep -oE 'GuidePage\(news: "[^"]+", introduced: "[^"]+"(, updated: "[^"]+")?' "$GC")
+  NN=$(printf '%s' "$NEWS" | grep -c . ); TN=$(grep -cE 'GuidePage\(tour: "' "$GC")
+  NV=$(printf '%s\n' "$NEWS" | stamp_of | grep -cxF "$VER")
+  RF=$(sed -nE 's/.*static let reviewedFor = "([^"]+)".*/\1/p' "$GC" | head -1)
+  if [ -f CHANGELOG.md ]; then
+    SEC=$(awk -v v="## [$VER]" 'index($0,v)==1{f=1;next} /^## \[/{f=0} f' CHANGELOG.md)
+    if printf '%s\n' "$SEC" | grep -qE '^### (Added|Changed)' && [ "$NV" -eq 0 ] && [ "$RF" != "$VER" ]; then
+      gap "guide: CHANGELOG $VER has Added/Changed but no What's New page is stamped $VER — add one (guide-page skill) or set reviewedFor = \"$VER\""
+    fi
+  fi
+  [ "$NN" -gt 12 ] && warn "guide: $NN news pages — prune the oldest (max 12)"
+  KIT="$SELF_DIR/../references/guide-kit/Sources/GuideKit"
+  for f in GuideState.swift GuideWindow.swift; do
+    af=$(git ls-files 2>/dev/null | grep -E "(^|/)$f\$" | grep -v '/references/guide-kit/' | head -1)
+    if [ -z "$af" ]; then gap "guide: $f missing (vendor it from references/guide-kit)"
+    elif ! cmp -s "$af" "$KIT/$f"; then
+      warn "guide: kit drift in $af — app has $(head -1 "$af" | grep -oE 'GuideKit [0-9.]+' || echo '?'), plugin has $(head -1 "$KIT/$f" | grep -oE 'GuideKit [0-9.]+'); copy the canonical file"
+    fi
+  done
+  info "guide $GC: tour $TN, news $NN ($NV stamped $VER, reviewedFor ${RF:-none}) — copy + renders reviewed in C2"
+fi
 
 # ---------- local install ----------
 SPK=""

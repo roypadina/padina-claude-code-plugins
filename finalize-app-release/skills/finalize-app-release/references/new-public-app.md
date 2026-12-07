@@ -80,6 +80,9 @@ window-organizer `Sources/WindowOrganizerApp/WindowOrganizerApp.swift` and `Sett
 - Menu: "About <App>" and "Support on Ko-fi ☕" above Quit.
 - Settings: a compact About row with "About <App>…" and "Support on Ko-fi ☕".
 - CLI-only tool: put "Made by Roy Padina", the bio and the Ko-fi URL in `--help` (as claude-jam does).
+- **Guide + What's New from the first release**: adopt GuideKit ([guide-kit/README.md](guide-kit/README.md)) — a tour
+  of 5–7 pages, `news` empty (`reviewedFor` = the first version), the Guide in the app's menus, About and Settings.
+  Fresh installs get the tour after Welcome. The `guide-page` skill does the adoption.
 - CI runs an older Swift than the local toolchain: push early and read the first CI run (a local
   `typealias State` compiled on 6.4 but shadowed SwiftUI's `@State` on 6.3).
 - Verify by rendering the view standalone — a tiny `main.swift` that shows the window, then

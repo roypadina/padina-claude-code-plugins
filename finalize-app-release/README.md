@@ -46,6 +46,11 @@ forgotten — and a tap push that silently failed still upgrades your own Mac, s
 - **Demo lifecycle** — every public app gets a looping "how it works" GIF (README) and MP4 (site), rendered
   offscreen from the app's real views with a bundled kit (`references/demo.md`, `references/demo-kit/`). A new app gets
   one, a UI change re-renders it for README and site together, a removed feature or replaced clip leaves no orphan files.
+- **Guide + What's New** — the GuideKit kit (`references/guide-kit`, plain vendored Swift, tests in Swift 5 and 6
+  mode): a paged in-app tour for new users and version-stamped What's New pages for upgraders, one window, Skip on
+  every page, quiet on login launches. The state script GAPs on leftover `NEXT` stamps, stamps above the version,
+  pages changed since the last tag with a stale stamp, a CHANGELOG `Added`/`Changed` without a page, and WARNs on kit
+  drift. The `/finalize-app-release:guide-page` skill drafts pages from the CHANGELOG and adopts the kit in a new app.
 - **Review gate** — before anything public, one `fable` reviewer checks the whole diff (code, CHANGELOG, notes, README,
   wiki, images and demo, site files) for correctness, look, privacy, links and version consistency; only `APPROVE` unlocks the push.
 - **The checklist** Claude works through for the gaps: docs, Ko-fi and About window, release, tap,

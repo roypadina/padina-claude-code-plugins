@@ -1,0 +1,55 @@
+# GuideKit 1.1.2 — Welcome Guide + What's New for menu-bar apps
+
+A paged guide for new users (`tour`) and version-stamped What's New pages for upgraders (`news`), vendored into each
+app as plain source. No package dependency: two kit files are copied byte-for-byte, one content file is the app's own.
+
+| File | In the app | Rule |
+|---|---|---|
+| `Sources/GuideKit/GuideState.swift` | app target | identical everywhere (`cmp` drift check), pure Foundation |
+| `Sources/GuideKit/GuideWindow.swift` | app target | identical everywhere; names only kit types + the app's `GuideApp`, `GuideArt`, `GuidePicture` |
+| `Sources/GuideKit/GuideContent.swift` | app target | template: copy once, then the app owns it (adapter, pages, pictures) |
+| `Tests/GuideKitTests/GuideStateTests.swift` | a test target that can `@testable import` the app | identical except the import line |
+| `Tests/GuideKitTests/GuideTests.swift` | same | identical except the import line |
+| `Tests/GuideKitTests/GuideContentTests.swift` | same | template: fix the import and the source path |
+
+Builds and tests by itself: `swift test` (Swift 5 mode) and `swift test -Xswiftc -swift-version -Xswiftc 6`.
+Apps without a test target (`swiftc` builds) rely on this run, which is valid because their kit files are identical.
+
+## Adopt in 6 steps
+
+1. Copy the two kit files into the app target unchanged. Copy `GuideContent.swift` beside them and fill in `GuideApp`
+   (name, release-notes URL, version, `isBusy`, `present`), the tour pages and their `GuidePicture` views (the app's
+   real views with made-up, fixed data). Released apps start `news` with the adoption page
+   `GuidePage(news: "guide", …, title: "New: the <App> Guide", …, guide: "<first tour id>")`.
+2. In `applicationDidFinishLaunching`, after Welcome was decided, never in test runs:
+   `GuideLauncher.start(existingInstall: <the app's "ran before" flag, read before the app writes it>, quietLaunch: GuideLauncher.launchedAtLogin)`.
+   Apps started by their own LaunchAgent pass their own quiet-launch signal. In `applicationShouldHandleReopen`:
+   `GuideLauncher.userOpenedApp()`.
+3. Menus: Help › `<App> Guide` → `GuideWindow.showTour()`; Help › `What's New in <App>` (only when
+   `GuideLauncher.hasNews`) → `GuideWindow.showNews()`; the same item in the status menu with
+   `NSMenuItemBadge(string: "New")` while `GuideLauncher.hasPendingNews`; ⌥ item "Show All What's New Pages" →
+   `GuideWindow.showAllNews()`. Never a tooltip on the status item.
+4. Settings › General: a Guide button and `GuideSettingsToggle()`.
+5. SupportPrompt guard: add `!GuideWindow.isShowing, !GuideLauncher.quietForSupport(now: now)` (quiet for a day after
+   the guide opened by itself; apps run for weeks and the usual relaunch is the update that opens What's New).
+6. Tests: the three test files; render every tour and news page light + dark into
+   `$RENDER_GUIDE` (default `$TMPDIR/guide-renders/<App>`) with the app's offscreen render harness.
+
+## Content rules (short)
+
+- Each page opens with its list label, id and stamps on one line: `GuidePage(news: "x", introduced: "NEXT",` —
+  `release-state.sh` greps it. `reviewedFor = "X.Y.Z"` on its own line.
+- Unreleased pages are stamped `"NEXT"`; Step 2 of the release replaces them with the version.
+- Title ≤ 40 chars, sentence case, no full stop, never "New:" (except the adoption page). Text ≤ 240 chars, ≤ 3
+  sentences, second person, present tense, no "we", no "!", no version numbers. `changed` ≤ 90 chars.
+- One page per feature; a later change sets `updated` + `changed`; a page that became untrue is edited or deleted.
+- `news` ≤ 12 pages; prune the oldest.
+
+## Behaviour (what users see)
+
+- Fresh install: the tour once, after Welcome. Existing install adopting the kit: What's New with "New: the <App> Guide".
+- Update with pages: What's New 3 s after a launch the user made; a login-item launch opens nothing and the menus show
+  a "New" badge. Waits while Welcome, the Ko-fi card, a Sparkle window or the app's own busy state is up.
+- Skip on every page, Esc, ✕, ⌘W: everything counts as seen. A close at quit does not.
+- Settings › General › Show What's New after updates (on by default).
+- State: five `UserDefaults` keys `guide.*` owned by the kit.

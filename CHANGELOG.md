@@ -15,6 +15,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## 2026-12-07
 
 ### Added
+- finalize-app-release 0.9.0: GuideKit 1.1.2 in `references/guide-kit` (in-app Guide + version-stamped What's New for the Mac apps; MaccyPlus 2.12.0 and Agents Monitor 1.16.0 ship it), a `guide` block in `release-state.sh` (leftover NEXT, stamps above the version, stale stamps since the last tag, Added/Changed without a page, kit drift), SKILL step B4c + C2 guide checks + the LaunchServices second-copy gotcha, and the new `/finalize-app-release:guide-page` skill.
 - agents-session-hopper 0.4.0: warm-up cloud jobs — `warmup cloud list` (read only), never `warmup cloud create|off` or `--replace` unasked, no delete (claude.ai only), run `cloud list` before retrying a create (AgentsSessionHopper 1.24.0).
 - session-management 0.10.0: `/finish-session` in Ghostex asks all open items in ONE Ghostex form (`Run picks`; Run / Skip / Ignore forever per item, clean items not preselected, last question closes the session after the picks). Outside Ghostex, or when reporting to a parent session, the text report is unchanged.
 - agents-session-hopper 0.3.0: warm-up — what it is, `warmup status [--json]` to read the plan, never change it or send unasked, pings are not sessions (AgentsSessionHopper 1.23.0).

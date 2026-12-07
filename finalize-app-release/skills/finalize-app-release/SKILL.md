@@ -89,6 +89,9 @@ result goes to the user before anything else (B4b).
 - Bump the build number too (CFBundleVersion / `BUILD_NUMBER` / `CURRENT_PROJECT_VERSION` — wherever the repo
   keeps it): Sparkle compares `sparkle:version` (the build), never the version string. Same build as the
   previous release = no update offered (ASH 1.8.1–1.11.0 all shipped build 10). Step 1 GAPs on it.
+- **Guide stamps** (apps with `GuideContent.swift`, § B4c): `sed -i '' 's/"NEXT"/"X.Y.Z"/g' <GuideContent.swift>`, then
+  re-run the guide tests. Step 1 GAPs on a leftover `NEXT`. Never write a quoted NEXT stamp in a comment there: this
+  `sed` rewrites it (MaccyPlus 2.12.0).
 
 ## Step 3 — checklist
 
@@ -160,6 +163,17 @@ Top to bottom. Skip what Step 1 already shows as OK.
      - unanswered 5 min or 2 min without input = snooze; app UI, update window, sleep or lock = snooze
    - Approved changes: run the app's popup tests. A preview needs the user (MeetAlert: `MEETALERT_TEST=1`
      + ⌥-click "Show support prompt now") unless the app renders it offscreen in a screenshot test.
+4c. **Guide + What's New** — the in-app tour and version-stamped What's New pages (GuideKit, rolling out app by app:
+   MaccyPlus 2.12.0 first). Kit, adoption steps and content rules: [references/guide-kit/README.md](references/guide-kit/README.md).
+   Step 1 prints the `guide` block. For every `### Added` / `### Changed` entry of this version decide: a new news
+   page, `updated` + `changed` on an existing page, or no page (the `guide-page` skill drafts them); fix every tour page
+   the release made untrue; nothing gets a page → set `reviewedFor = "X.Y.Z"`. Run the guide content + render tests and
+   view the renders (light + dark). Fixes get no page. The What's New window is not the support popup and never asks
+   for anything.
+   - Kit drift WARN → copy the two canonical kit files into the app unchanged (they are byte-identical everywhere).
+   - App-hosted test runs and demo renders register a second copy of the app with LaunchServices; on macOS 27 the
+     installed menu-bar app then has no icon. After every test run or render: `lsregister -u` each non-`/Applications`
+     copy (see § F "Both paths") — MaccyPlus 2.12.0 hit it twice.
 5. **Wiki** — update every page that touches the change. A new page goes into `_Sidebar.md` too (the
    custom sidebar replaces GitHub's page list). The clone sits next to the repo as `<Repo>.wiki`,
    branch `master` (MeetAlert: nested `MeetAlert/wiki`). Commit now; after § C2 push by URL:
@@ -201,6 +215,10 @@ after `APPROVE`. Skip only when the pass changed nothing (Step 1 clean, no new c
     - **Links and paths**: every image and link target exists; no orphan files (Step 1).
     - **Version consistency**: source, CHANGELOG, notes, `apps.json` (tag and cask come later; G20's Step 1
       re-run checks them).
+    - **Guide** (B4c): `GuideContent.swift` and its diff since the last tag, plus the guide renders (light + dark).
+      Copy rules (README of the kit); every claim, label, key and action name in the pages matches the code (mock
+      pictures too — MaccyPlus 2.12.0 shipped invented action names until C2 caught them); pictures show only made-up,
+      public-clean data (no employer ticket keys); stamps equal this version; no page describes something removed.
 
     It replies `APPROVE` or a numbered list `file:line — problem — fix`. Fix, then send the same reviewer
     back to re-check. Only `APPROVE` unlocks the first public push (A2, the wiki B5, D, E, E2). Tell it:

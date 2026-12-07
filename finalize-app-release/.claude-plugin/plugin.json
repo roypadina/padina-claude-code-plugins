@@ -1,7 +1,7 @@
 {
   "name": "finalize-app-release",
-  "version": "0.8.17",
-  "description": "End-of-dev release checklist for roypadina's Mac apps — version, CHANGELOG, README, wiki, Ko-fi, GitHub release, Homebrew tap and the local install, checked by a script and fixed by Claude, so no step is missed.",
+  "version": "0.9.0",
+  "description": "End-of-dev release checklist for roypadina's Mac apps \u2014 version, CHANGELOG, README, wiki, Ko-fi, GitHub release, Homebrew tap and the local install, checked by a script and fixed by Claude, so no step is missed.",
   "author": {
     "name": "Roy Padina",
     "url": "https://github.com/roypadina"
