@@ -151,6 +151,31 @@ Run which? (all / 1,3 / none / ignore 2) — or "close" to close the session
 
 If nothing is open: the `Disk:` lines, one line saying nothing is open + `Say "close" to close the session.`
 
+### 3g. In Ghostex — open items as ONE form
+
+Use this instead of the `Open:` list only when all hold: a `GHOSTEX_*` env var is set,
+`ghostex visual --help` mentions ```questions, at least one item is open, and the report goes to
+the user — not to a parent session (the `/finish-session` request came in a message from another
+agent/session, or this session reports to a parent → keep the text report above, unchanged).
+
+- `Done:` and `Disk:` stay short text above the form, as above. No `Open:` list, no `Run which?` line.
+- Then ONE ```questions block (one form = one ping, never one block per item), read
+  `ghostex visual guide forms` once first:
+  - `"title": "Close-out <session name>: open items"`, `"submit": "Run picks"`.
+  - One question per open item (merged as above), `tag` from `ghostex coordinator next-tag`
+    (count up from it). Title names the item in ~10 words, no "it"/"this".
+  - `detail` ≥ 120 chars: what it is, what the action does, why you recommend it, with a link to
+    the ticket / PR / file / folder. A `!` item says what closing would kill or orphan.
+  - Choices, max 4: the action (`Run` / `Do it` / `Delete` / a specific verb, `"recommended": true`
+    when sure), `Skip`, `Ignore forever` (detail: never raised again), plus item-specific
+    variants where useful (e.g. `Build, Reeco scope` / `Build, user scope`). Mark exactly one
+    recommended. `clean` / delete items get `"preselect": false`.
+  - Last question: `Close the <session name> session after running the picks?` — choices
+    `Close after picks` (recommended) and `Keep open`; detail says closing re-checks the items,
+    marks the session done and closes it, and the work folder stays.
+- Write only the fenced block (no `Done:`/`Disk:` text — the check fails on it) to a file and run `ghostex visual check <file>` until clean, then paste the same
+  block and end the turn. If nothing is open, no form: text as above.
+
 ## 4. Act on the user's picks
 
 Execute only the approved items, then one line per item: done / skipped / failed. A `clean` item
@@ -166,6 +191,12 @@ said so (`release gaps, any repo`). Then one line `ignored: <what>`.
 End with: `Say "close" to close the session.` A reply like `1,3 then close` runs those items, then
 step 5.
 
+Form answers (step 3g) arrive as a `<ghostex-page-answers>` envelope, keyed by question title (or
+`name`): the action choice → run that item (with the picked variant); `Skip`, `Keep`,
+`"skipped"` or `null` → skipped; `Ignore forever` → ignore list as above; a `(note)` key or
+`Additional notes` refines the pick. `Close after picks` → after the picks, go to step 5 (it
+counts as the user saying `close`); `Keep open` → end with the one-line results, no close.
+
 ## 5. Close — when the user says `close`
 
 **Trigger.** The user's reply, ignoring `ok`/`yes`/`please`/`then`/`and` and punctuation, is
@@ -177,7 +208,7 @@ report or the result of acting on its picks; otherwise ask one line — `Close t
 only in a compact summary, or new work happened since it, re-run steps 2–3 first; never close
 from a summary.
 
-1. **Check what's left.** Re-check every item from the latest "Open:" list with a real check (git,
+1. **Check what's left.** Re-check every item from the latest "Open:" list (or form) with a real check (git,
    gh, the issue tracker, files, processes) — done or not. Items the user didn't pick count as
    skipped: they saw the list and chose to close. Ask only when a `!` item is still open:
    `Closing kills/orphans: <a>; <b>. Close anyway? yes/no` — on no, stop. Otherwise ask nothing.
