@@ -80,7 +80,7 @@
     {
       "name": "smart-compact",
       "source": "./smart-compact",
-      "description": "Steered /compact without questions or paste — a tuned instruction a PreCompact hook hands to a bare /compact, optional auto-continue after it, a handoff file re-injected after compaction, a full session backup right before it, and a bounded search the model uses instead of guessing.",
+      "description": "Steered /compact without questions or paste — a tuned instruction a PreCompact hook hands to a bare /compact, optional auto-continue after it, an auto mode that compacts the session itself in Ghostex, a handoff file re-injected after compaction, a full session backup right before it, and a bounded search the model uses instead of guessing.",
       "category": "productivity",
       "keywords": [
         "compact",

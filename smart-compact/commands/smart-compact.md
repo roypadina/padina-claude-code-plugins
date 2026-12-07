@@ -1,6 +1,6 @@
 ---
 description: Read the session (no questions asked), then copy a complete, mode-tuned /compact instruction to the clipboard plus write an on-disk handoff file — and a full session backup is taken right before the compaction — so compaction keeps the decisions, reasons and paths the default summarizer throws away.
-argument-hint: "[free text] — optional dials (long haul, minimize, a mode name, auto-continue) plus anything that must survive. Empty is fine; everything is inferred."
+argument-hint: "[free text] — optional dials (long haul, minimize, a mode name, auto-continue, auto long-haul|mid-work|off, self) plus anything that must survive. Empty is fine; everything is inferred."
 ---
 
 # /smart-compact
@@ -10,7 +10,7 @@ Custom `/compact` instructions **replace** the default summarizer prompt — the
 **Announce at start:** "Running smart-compact — checking real context fill first."
 
 <HARD-GATE>
-You CANNOT run `/compact` yourself. No tool, hook, or command can trigger compaction. Never claim you compacted, never pretend to. Your job ends at saving the instruction; the human then types `/compact`. Say so plainly if asked.
+You CANNOT run `/compact` yourself. No tool can trigger compaction. Never claim you compacted, never pretend to. Your job ends at saving the instruction; the human then types `/compact`. Say so plainly if asked. **One exception:** with the `self` dial, inside Ghostex, Step 8 asks Ghostex to type the literal `/compact` into THIS session through `smart_compact.py queue-compact` — the only allowed way, never `ghostex send-text`/`send-key` by hand, never any other text, never another session.
 </HARD-GATE>
 
 <HARD-GATE>
@@ -27,6 +27,8 @@ Keep this cheap. The whole point is context health — do not read files, do not
 - **Size:** `minimize` / `short` / `small` → target ~3K tokens whatever the depth. Long haul + minimize = the long-haul keep-list with no narrative and no chronology. Default: ~3–4K tokens; ~6–8K only for long haul without minimize.
 - **In-flight:** any mention of background jobs / monitors / "ongoing" → every in-flight id + purpose goes into NEXT. That is the default anyway; acknowledge it in the inference line.
 - **Auto-continue:** `auto-continue` → pass `--auto-continue` to `copy` (Step 7): after the human's next MANUAL `/compact` the agent restarts on its NEXT step by itself (an asyncRewake hook). Off by default; each run sets it on or off.
+- **Auto mode:** `auto long-haul` / `auto mid-work` → this session self-compacts from now on: at the auto threshold (70 % by default) the Stop hook stops the model once (then a 30-minute cooldown) and asks it to run this command with `self minimize <depth> auto-continue`; compactions nobody steered get a minimized built-in prompt of that depth. `auto off` turns it off (with no other dial or text, run only that and stop — no prompt). Self-compaction needs Ghostex; elsewhere it falls back to the nag. Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/smart_compact.py" auto <long-haul|mid-work|off> --session-id "<session id>"` (Step 7), and otherwise produce the prompt as usual. `mid-work` = the mid-dev keep-list. An auto dial alone also implies `minimize`.
+- **Self:** `self` → after Step 7, Step 8 queues `/compact` into this session (Ghostex only). Never with the `/clear` or "don't compact" outcome of Step 4. The Stop hook passes it in auto mode; a human may pass it too.
 - **Target:** `session <name|id>` / `for <name|id>` / a bare session id or `/rename` name of ANOTHER session → cross-session mode (below). None → this session.
 
 ### Cross-session mode — compacting a session you are not running inside
@@ -211,13 +213,29 @@ The script joins the string into one line and **prefixes it with `[<session name
 
 **Exit 3 = `NO SESSION NAME`.** Do not ask. Pick a 2–5 word kebab name from the GOAL that tells this session apart from the human's other sessions at a glance — the Jira key / PR number first when there is one (`RD-14189-linear-history`, `pr-412-review`, `ash-peer-messaging`), never a generic word like `session` or `work`. Rerun the same `copy` command with `--name "<name>"` added.
 
-Then your **entire** closing response is at most seven short lines:
+With an `auto` dial, also run (same session id): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/smart_compact.py" auto <long-haul|mid-work|off> --session-id "<session id>"` and keep its one-line output for the closing response.
+
+## Step 8 — `self` dial only: queue `/compact` into this session
+
+Skip unless the `self` dial is set and Step 4 did not end on `/clear` / "don't compact". Not in cross-session mode.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/smart_compact.py" queue-compact --session-id "<session id from Step 1>"
+```
+
+It refuses unless this is a Ghostex session whose agent is this session, a fresh prompt was saved in Step 7, and the input box is empty (a human draft is never joined or sent); it types the literal `/compact` and presses Enter only after re-reading the box. Exit 0 (`queued: …`) → give the closing response below and end your turn: the compaction runs when the turn ends, the PreCompact hook adds the saved prompt and auto-continue wakes you on NEXT. Exit 1 → one line: the script's reason, and "type `/compact` when ready — the saved prompt is used".
+
+## Closing response (always)
+
+Your **entire** closing response is at most nine short lines:
 
 - mode + dials you picked and the Step 3 inferences, one line
 - handoff path
 - the boundary warning, only if it applies
 - **`Compact prompt saved as `<prefix>`. Type `/compact` and hit enter — the hook adds it.`** — `<prefix>` is the script's `prefix:` value, verbatim (e.g. `[RD-14189-linear-history · 08db150a · 18:37]`)
 - only with auto-continue: `Auto-continue on: after the compact I resume with NEXT by myself.`
+- only with an auto dial: the `auto:` line the script printed
+- only with `self`: `queued: /compact typed into this session` — or the refusal reason; then replace the "Type `/compact`" line with nothing when queued
 - `Also on the clipboard (paste after `/compact ` works too; recopy: ! pbcopy < <prompt path>)` — the script's `recopy` path, verbatim
 - only if you named the session (exit 3): `Session had no name — named it <name>. Make it yours: /rename <name>`
 

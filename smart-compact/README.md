@@ -23,7 +23,8 @@ and it starts guessing.
 | PreCompact hook | Every compaction, manual or auto | Hands the saved instruction to the summarizer (Claude Code appends a PreCompact hook's output to the compact instructions): only when it is under 90 minutes old and nothing was typed after `/compact`, and only once. Refreshes the handoff and takes a **full backup of the session**: the transcript gzip-copied, subagent transcripts and tool results hardlinked (under 1 s even for a 700 MB session). |
 | SessionStart hook | Right after compaction | Re-injects the handoff (capped at 9,000 chars so Claude Code shows it inline, most important sections first) with an honest age: how long and how many messages before the compaction the notes were written. |
 | `search` | When the model misses a detail | `python3 …/smart_compact.py search '<regex>'` — bounded hits (20, short snippets) over the whole session, subagents included; falls back to the backup once the transcript itself is gone. The post-compact context tells the model to use it instead of guessing or grepping tens of MB. |
-| Stop hook | Each turn | One-time nudge at 50 / 70 / 85 % context fill, shown to you only (costs the model nothing). |
+| Stop hook | Each turn | One-time nudge at 50 / 70 / 85 % context fill, shown to you only (costs the model nothing). In auto mode inside [Ghostex](https://ghostex.dev), at 70 % it instead stops the model once (then a 30-minute cooldown) so it compacts itself. |
+| `queue-compact` | Auto mode / `self` dial, Ghostex only | Types the literal `/compact` into the session's own Ghostex terminal. Refuses unless a fresh prompt is saved and the Ghostex session belongs to this agent; types only into an empty input box and presses Enter only when the box then reads exactly `/compact` — your half-typed draft is never joined or sent. |
 
 ### Free-text dials
 
@@ -37,6 +38,13 @@ rest must survive verbatim:
 - **Auto-continue:** `auto-continue` — after your next manual `/compact` the agent picks up its
   next step by itself (a SessionStart hook with `asyncRewake`); it asks instead when that step
   needs you. Off unless you say it.
+- **Auto mode:** `auto long-haul` / `auto mid-work` (`auto off` to stop) — from now on this
+  session compacts itself in Ghostex: at 70 % fill the model runs `/smart-compact self minimize
+  <depth> auto-continue`, the saved prompt steers the compaction and the agent continues on its
+  next step (an open question to you is re-asked, never acted on). Compactions nobody steered
+  (Claude Code's auto compact, Ghostex idle compaction) get a minimized built-in prompt of that
+  depth. Outside Ghostex you get the nudge and type `/compact` yourself.
+- **Self:** `self` — compact right after this run (Ghostex only), via `queue-compact`.
 - **In-flight:** background jobs are always recorded by id, since compaction keeps them running
   but loses the model's handle on them.
 - **Target:** `session <name|id>` runs it for ANOTHER session — one already too full to run
@@ -55,6 +63,8 @@ Everything lives under `~/.claude/smart-compact/`, owner-only:
 <session-id>.nag                    thresholds already nudged
 <session-id>.prompt.txt             the saved /compact instruction (.prompt.used.txt once used)
 <session-id>.continue               auto-continue armed for the next manual /compact
+<session-id>.auto                   auto mode depth (long-haul | mid-work)
+<session-id>.auto-fired             last self-compaction stop (30-minute cooldown)
 backups/<session-id>/<UTC>-<trigger>/
     transcript.jsonl.gz             the transcript at the compaction boundary
     subagents/, tool-results/       hardlinks: survive Claude Code deleting the originals
@@ -69,6 +79,7 @@ capped at 5 GB, oldest evicted first.
 |---|---|---|
 | `SMART_COMPACT_WINDOW` | `1000000` | Context window, for the fill %. Set `200000` on a 200K model. |
 | `SMART_COMPACT_THRESHOLDS` | `50,70,85` | Nudge thresholds, in %. |
+| `SMART_COMPACT_AUTO_TEMPLATE` | unset | `long-haul` or `mid-work`: every unsteered compaction in every session gets the minimized built-in prompt. Never makes the Stop hook stop the model. |
 | `SMART_COMPACT_MAX_CHARS` | `9000` | Restore cap. Above ~10K chars Claude Code shows the model a 2 KB preview instead. |
 
 ## Requirements
@@ -81,7 +92,8 @@ sessions are easy to tell apart, and the command prints a `! pbcopy < …` line 
 
 ## Notes
 
-- Claude cannot run `/compact` itself; you type it (bare — the hook adds the instruction).
+- Claude cannot run `/compact` itself; you type it (bare — the hook adds the instruction). In
+  Ghostex, auto mode and the `self` dial have Ghostex type it into the session's own terminal.
 - The prompt file is keyed on the session id, so parallel sessions in one folder never mix.
 - Self-check: `python3 scripts/smart_compact.py demo` prints `OK`.
 - A second copy of this tool ships in another marketplace under a different command name. Both

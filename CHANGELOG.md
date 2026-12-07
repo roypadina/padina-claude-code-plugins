@@ -9,6 +9,9 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## 2026-12-07
 
+### Added
+- smart-compact 0.5.0: auto mode (`auto long-haul|mid-work|off`) — in Ghostex the session compacts itself at 70 % fill (a once-per-30-minute Stop-hook stop, then `/smart-compact self minimize <depth> auto-continue`), `queue-compact` types the literal `/compact` into its own Ghostex terminal (identity-checked, never over a human draft), and unsteered compactions get a minimized built-in prompt (also opt-in for every session with `SMART_COMPACT_AUTO_TEMPLATE`).
+
 ### Changed
 - finalize-app-release 0.8.16: the support-popup (Ko-fi) review runs first, before the version bump; proposed changes block the release until the user decides and ship in the same version.
 
