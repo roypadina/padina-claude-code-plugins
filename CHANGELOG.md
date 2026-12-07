@@ -7,6 +7,11 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-07 (3)
+
+### Added
+- smart-compact 0.7.0: 80 % mid-turn pause (`SMART_COMPACT_AUTO_HARD_AT`) — the module puts a message into the running turn (finish the atomic step, prepare, end the turn), then compacts and the agent resumes; status line (idle countdown, pausing / preparing / compacting) and toasts (start, tokens saved).
+
 ## 2026-12-07 (2)
 
 ### Added

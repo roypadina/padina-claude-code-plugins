@@ -1905,6 +1905,31 @@ def cmd_demo(_args=None) -> int:
             assert auto_depth("d2") == "long-haul"
             mod_path("d2").touch()
             assert auto_block("d2", str(tr), 99.0) is None                       # mod alive → v1 out
+            # 80 % mid-turn pause: once per 10 min, ignores the 30-min cooldown, falls back to a prep
+            os.environ[ENV + "AUTO"] = "mid-work"
+            sid = "h1"
+            fresh_claims()
+            assert auto_hard_threshold() == 80
+            assert auto_decide(sid, str(tr), 79, "mid-turn")["action"] == "none"
+            d = auto_decide(sid, str(tr), 81, "mid-turn")
+            assert d["action"] == "pause" and "by-plugin auto-continue" in d["message"], d
+            assert auto_decide(sid, str(tr), 85, "mid-turn")["why"] == "prep running"
+            fresh_claims()
+            assert auto_decide(sid, str(tr), 85, "turn-end")["why"] == "prep running"  # grace
+            os.utime(prep_path(sid), (time.time() - PAUSE_GRACE_S - 5,) * 2)
+            fresh_claims()
+            d = auto_decide(sid, str(tr), 85, "turn-end")                       # agent ignored it
+            assert d["action"] == "prep" and d["path"] == "now", d
+            prompt_path(sid).write_text("Summarize", encoding="utf-8")
+            os.utime(prep_path(sid), (time.time() - 5,) * 2)
+            fresh_claims()
+            assert auto_decide(sid, str(tr), 85, "mid-turn")["why"] == "compact waits for the turn end"
+            assert auto_decide(sid, str(tr), 85, "turn-end")["action"] == "compact"
+            hook_precompact_body({"session_id": sid, "transcript_path": str(tr), "trigger": "manual"})
+            fresh_claims()
+            assert auto_decide(sid, str(tr), 90, "mid-turn")["action"] == "none"     # paused recently
+            os.utime(fired_path(sid), (time.time() - 11 * 60,) * 2)
+            assert auto_decide(sid, str(tr), 90, "mid-turn")["action"] == "pause"    # inside 30-min cooldown
             for k in ("AUTO", "AUTO_AT"):
                 os.environ.pop(ENV + k, None)
 
@@ -2017,6 +2042,16 @@ def auto_idle_threshold() -> int:
     return min(_env_pct("AUTO_AT", auto_threshold()), auto_threshold())
 
 
+def auto_hard_threshold() -> int:
+    """Fill at which the module pauses the agent MID-TURN to compact (ENV+AUTO_HARD_AT, default 80;
+    never below the force threshold)."""
+    return max(_env_pct("AUTO_HARD_AT", 80), auto_threshold())
+
+
+PAUSE_COOLDOWN_MIN = 10         # one mid-turn pause per this many minutes, compacted or not
+PAUSE_GRACE_S = 180             # a pause on the turn's last tool call starts its own turn: wait
+
+
 def mod_path(session_id: str) -> Path:
     state_root().mkdir(parents=True, exist_ok=True)
     return state_root() / f"{safe_id(session_id)}.mod"
@@ -2089,6 +2124,16 @@ def auto_template(session_id: str, depth: str) -> str:
         f"Missing a detail? Run `python3 {script} search '<regex>'` (bounded; covers the whole "
         "session incl. subagents, plus a full backup taken right before compaction) — never "
         "cat/grep the raw transcript, and never guess or reconstruct a detail.\""
+    )
+
+
+def auto_pause_msg(pct: float, depth: str) -> str:
+    return (
+        f"[{CMD[1:]} auto mode] Context is {pct}% full — pause for a compaction now. Finish only the "
+        "atomic step you are in (never leave a half-applied edit or a half-run multi-step command); "
+        "start nothing new. If you are waiting on the user's answer, write that as NEXT. Then run "
+        f"{CMD} with the arguments `minimize {depth} by-plugin auto-continue` (Skill tool) and end "
+        "your turn. The plugin compacts right after, and you resume on NEXT by yourself."
     )
 
 
@@ -2221,6 +2266,7 @@ def auto_decide(session_id: str, transcript: str | None, pct: float, phase: str)
     depth = auto_depth(session_id)
     if not depth:
         return {"action": "none", "why": "auto off"}
+    hard = {"hard_at": auto_hard_threshold()}
     try:
         prep = json.loads(pp.read_text(encoding="utf-8"))
         prep_age = time.time() - pp.stat().st_mtime
@@ -2234,16 +2280,36 @@ def auto_decide(session_id: str, transcript: str | None, pct: float, phase: str)
                 ready = prompt_path(session_id).stat().st_mtime >= pp.stat().st_mtime
             except OSError:
                 ready = False
+            if (not ready and phase == "turn-end" and prep.get("path") == "pause"
+                    and prep_age > PAUSE_GRACE_S):
+                # the agent ended its turn without running the command (the pause message did not
+                # start a turn of its own that runs it): run it as a prep turn
+                # the agent ended its turn without running the command: run it as a prep turn
+                if not claim("autoprep-turn-end", session_id, transcript):
+                    return {"action": "none", "why": "other copy", **hard}
+                pp.write_text(json.dumps({"path": "now", "at": _now(), "pct": pct}), encoding="utf-8")
+                return {"action": "prep", "path": "now", "pct": pct,
+                        "args": f"minimize {depth} by-plugin auto-continue", **hard}
             if not ready:
-                return {"action": "none", "why": "prep running"}
+                return {"action": "none", "why": "prep running", **hard}
+            if phase == "mid-turn":
+                return {"action": "none", "why": "compact waits for the turn end", **hard}
             if not claim("autocompact", session_id, transcript):
-                return {"action": "none", "why": "other copy"}
-            return {"action": "compact", "path": prep.get("path")}
+                return {"action": "none", "why": "other copy", **hard}
+            return {"action": "compact", "path": prep.get("path"), **hard}
     try:
-        if time.time() - fired_path(session_id).stat().st_mtime < AUTO_COOLDOWN_MIN * 60:
-            return {"action": "none", "why": "cooldown"}
+        since_fired = time.time() - fired_path(session_id).stat().st_mtime
     except OSError:
-        pass
+        since_fired = None
+    if phase == "mid-turn":             # the 80 % pause skips the 30-min cooldown, not its own
+        if pct < hard["hard_at"] or (since_fired is not None and since_fired < PAUSE_COOLDOWN_MIN * 60):
+            return {"action": "none", "why": "under hard threshold or paused recently", **hard}
+        if not claim("autopause", session_id, transcript):
+            return {"action": "none", "why": "other copy", **hard}
+        pp.write_text(json.dumps({"path": "pause", "at": _now(), "pct": pct}), encoding="utf-8")
+        return {"action": "pause", "pct": pct, "message": auto_pause_msg(pct, depth), **hard}
+    if since_fired is not None and since_fired < AUTO_COOLDOWN_MIN * 60:
+        return {"action": "none", "why": "cooldown", **hard}
     force, idle_at = auto_threshold(), auto_idle_threshold()
     if pct >= force:
         path = "now"
@@ -2257,7 +2323,7 @@ def auto_decide(session_id: str, transcript: str | None, pct: float, phase: str)
         return {"action": "none", "why": "other copy"}
     pp.write_text(json.dumps({"path": path, "at": _now(), "pct": pct}), encoding="utf-8")
     args = f"minimize {depth} by-plugin" + (" auto-continue" if path == "now" else "")
-    return {"action": "prep", "path": path, "args": args, "pct": pct}
+    return {"action": "prep", "path": path, "args": args, "pct": pct, **hard}
 
 
 def cmd_auto_decide(args) -> int:
@@ -2575,7 +2641,8 @@ def main(argv: list[str]) -> int:
     ad.add_argument("--session-id")
     ad.add_argument("--transcript")
     ad.add_argument("--pct", required=True)
-    ad.add_argument("--phase", choices=["turn-end", "idle", "giveup", "vetoed"], default="turn-end")
+    ad.add_argument("--phase", choices=["turn-end", "idle", "mid-turn", "giveup", "vetoed"],
+                    default="turn-end")
 
     qc = sub.add_parser("queue-compact", help="type /compact into this session's own Ghostex terminal")
     qc.add_argument("--session-id", help="default: $CLAUDE_CODE_SESSION_ID")
