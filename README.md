@@ -143,7 +143,7 @@ compaction (manual or auto), re-inject the handoff after it, and give the model 
 over the full session to use instead of guessing. Optional `auto-continue`: the agent resumes its
 next step right after the compaction.
 
-**Requires** Python 3. `pbcopy` (macOS) only for the clipboard fallback.
+**Requires** Python 3.
 
 → [Plugin README](smart-compact/README.md) · [Wiki page](https://github.com/roypadina/padina-claude-code-plugins/wiki/smart-compact)
 

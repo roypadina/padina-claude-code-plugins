@@ -7,6 +7,17 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-09 (3)
+
+### Changed
+- smart-compact 0.9.0 (= reeco-dev-workflow 0.24.0): a hand run of `/smart-compact` compacts by
+  itself when its turn ends — `copy --compact-after` arms a `manual` prep marker and the
+  auto-compact module's turn-end path compacts with the saved prompt, auto mode on or off (this
+  session only, module loaded; an unused marker expires after 15 minutes; starts the 30-minute
+  auto-mode cooldown). `/auto-compact cancel` stops it; the new `hold` dial skips it. No clipboard
+  any more: `copy` only saves the prompt and prints `saved:` + `compact-after:`; when not armed the
+  closing line is `Run: /compact`.
+
 ## 2026-12-09 (2)
 
 ### Fixed
