@@ -1,0 +1,21 @@
+{
+  "name": "maccabi-health",
+  "version": "0.1.0",
+  "description": "Read and manage a family's Maccabi Healthcare Services (Kupat Holim) records from Maccabi Online: Form 17 commitments, approvals, referrals, visit summaries, prescriptions, lab results, appointments. Every change (book, move, cancel, visit without a card, doctor message, Form 17 request) waits for the user's explicit OK. Unofficial; not affiliated with Maccabi.",
+  "author": {
+    "name": "Roy Padina",
+    "url": "https://github.com/roypadina"
+  },
+  "homepage": "https://github.com/roypadina/padina-claude-code-plugins",
+  "repository": "https://github.com/roypadina/padina-claude-code-plugins",
+  "license": "MIT",
+  "keywords": [
+    "maccabi",
+    "health",
+    "israel",
+    "kupat-holim",
+    "medical-records",
+    "lab-results",
+    "appointments"
+  ]
+}

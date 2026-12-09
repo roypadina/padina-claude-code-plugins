@@ -172,6 +172,19 @@
         "sessions",
         "macos"
       ]
+    },
+    {
+      "name": "maccabi-health",
+      "source": "./maccabi-health",
+      "description": "Read and manage a family's Maccabi (Kupat Holim) records from Maccabi Online: Form 17s, referrals, visit summaries, prescriptions, lab results explained, appointments; every change waits for your OK. Unofficial.",
+      "category": "productivity",
+      "keywords": [
+        "maccabi",
+        "health",
+        "israel",
+        "medical-records",
+        "appointments"
+      ]
     }
   ]
 }
