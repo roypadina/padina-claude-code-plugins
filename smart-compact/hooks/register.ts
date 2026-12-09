@@ -142,14 +142,27 @@ async function act($: any, d: any) {
     $.ui.status('🗜 auto-compact: compacting…')
     try {
       c = await $.session.compact()
-    } catch {
+    } catch (err) {
       $.ui.status(undefined)
-      return // a turn started meanwhile: the prep stays, the next turn end compacts
+      let busy = false
+      try {
+        busy = (await $.session.info()).state?.status === 'busy'
+      } catch {
+        // unknown: treat as a failure
+      }
+      if (busy) return // a turn started meanwhile: the prep stays, the next turn end compacts
+      // a real failure (e.g. the account's usage limit): say so, cooldown, no re-prep loop
+      prepActive = false
+      await decide($, 'vetoed')
+      const why = String((err as any)?.message ?? err).slice(0, 120)
+      $.ui.toast(`Auto-compact failed: ${why} — retry: /auto-compact now`)
+      return
     }
     prepActive = false
     $.ui.status(undefined)
     if (c && 'skip' in c && c.skip) {
       await decide($, 'vetoed') // a veto: cooldown, no re-prep
+      $.ui.toast(`Auto-compact skipped: ${String(c.skip).slice(0, 120)} — retry: /auto-compact now`)
       return
     }
     const k = (n?: number) => (n ? `${Math.round(n / 1000)}K` : '?')

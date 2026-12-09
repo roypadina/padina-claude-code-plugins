@@ -7,6 +7,11 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-09 (2)
+
+### Fixed
+- smart-compact 0.8.1: a failed auto compaction is no longer silent — when the compaction fails while idle (e.g. the account at its usage limit) the module toasts `Auto-compact failed: <reason> — retry: /auto-compact now` and starts the cooldown; a hook veto toasts too.
+
 ## 2026-12-09
 
 ### Fixed

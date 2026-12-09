@@ -8,7 +8,8 @@ type Answer = Record<string, unknown>
 function world($: any, on: any, answers: Record<string, Answer> = {}, surfaces = ['terminal']) {
   const clock = mock.clock(on)
   const ctx = { percent: 75, tokens: 750_000 }
-  const seen = { runs: [] as string[][], phases: [] as string[], skill: [] as string[], compacts: 0, toasts: [] as string[], registered: [] as any[], submits: [] as string[] }
+  const seen = { runs: [] as string[][], phases: [] as string[], skill: [] as string[], compacts: 0, toasts: [] as string[], registered: [] as any[], submits: [] as string[],
+    compactAnswer: (): any => ({ messages: [{ role: 'user', text: 'summary', toolUses: [] }] }) }
   on('process.run', (_: any, e: any) => {
     const argv = [...e.argv] as string[]
     seen.runs.push(argv)
@@ -29,7 +30,7 @@ function world($: any, on: any, answers: Record<string, Answer> = {}, surfaces =
   })
   on('session.compact', () => {
     seen.compacts++
-    return { messages: [{ role: 'user', text: 'summary', toolUses: [] }] }
+    return seen.compactAnswer()
   })
   on('ui.toast', (_: any, e: any) => {
     seen.toasts.push(e.text)
@@ -117,6 +118,25 @@ test('a compact answer compacts at once, with no wait', async ($, on) => {
   expect(seen.compacts).toBe(1)
   await clock.advance(60_000)
   expect(seen.compacts).toBe(1)
+})
+
+test('a compaction that fails while idle says so and starts the cooldown', async ($, on) => {
+  const { seen, stop } = world($, on, { 'turn-end': { action: 'compact' } })
+  seen.compactAnswer = () => {
+    throw new Error('usage limit reached')
+  }
+  await stop()
+  expect(seen.phases).toContain('vetoed')
+  // the kit rewrites a hook's throw into its own message: check the toast, not the text
+  expect(seen.toasts.some((t) => t.startsWith('Auto-compact failed:') && t.includes('/auto-compact now'))).toBe(true)
+})
+
+test('a vetoed compaction toasts the reason', async ($, on) => {
+  const { seen, stop } = world($, on, { 'turn-end': { action: 'compact' } })
+  seen.compactAnswer = () => ({ skip: 'blocked by a hook' })
+  await stop()
+  expect(seen.phases).toContain('vetoed')
+  expect(seen.toasts.some((t) => t.includes('Auto-compact skipped: blocked by a hook'))).toBe(true)
 })
 
 test('cancel stops the idle wait and tells python, which starts the cooldown', async ($, on) => {
