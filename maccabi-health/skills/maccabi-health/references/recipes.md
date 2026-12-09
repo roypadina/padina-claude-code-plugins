@@ -50,6 +50,7 @@ Gender in bodies: `"ז"` male / `"נ"` female (`logged_user_gender` = the signed
 - PDF: `pdf <p> 'TestResultsAPI/v1/members/0/{mid}/getresultsbyid/report?request_id=<id>&t=<time_stamp>&hash=<hash>&irregular_only=false&is_attachment=false&is_partial=false&date=<execute_date>' <out.pdf>` (site code; unverified). Don't Read it whole (header has ID/phone).
 - Latest labs: `get <p> 'TestResultsAPI/v1/members/0/{mid}/getlatestlabresults'`. One test over time: `get <p> 'TestResultsAPI/v1/compare/0/{mid}/compare?test_id=<test_id>&date_of_result=<date>'` (site code; unverified).
 - Not enabled: `followed/toggletest` (PUT, follow a test).
+- The `tests` list carries doctor names, IDs and file blobs: capture it into a private scratch folder (`umask 077; W=$(mktemp -d)`, `> $W/f.json 2> $W/f.err`), print only jq-picked fields, delete the folder after. Never `> f | sed`: zsh MULTIOS copies stdout into the pipe too.
 - Explaining results: values, units and the lab's own range; say which are outside it and what that usually means in plain words, and that only the doctor diagnoses. Anything far out of range → tell the user to contact the doctor today.
 
 ## Doctor / office inquiries (פניות לרופא ולמשרד)

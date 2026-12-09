@@ -8,7 +8,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## [Unreleased]
 
 ### Added
-- maccabi-health 0.1.0: read and manage Maccabi Online records (Form 17s, approvals, referrals, visit summaries, prescriptions, lab results, appointments) through a dependency-free Node CLI; password or SMS-relay sign-in with no retries; every change (book, move, cancel, visit without a card, doctor message, Form 17 request) is allow-listed and needs a one-time confirm code after the user's OK.
+- maccabi-health 0.1.0: read and manage Maccabi Online records (Form 17s, approvals, referrals, visit summaries, prescriptions, lab results, appointments) through a dependency-free Node CLI; password or SMS-relay sign-in with no retries; every change (book, move, cancel, visit without a card, doctor message, Form 17 request) is allow-listed and needs a one-time confirm code after the user's OK. Also vaccinations, lab trends, medicines bought and letters; new areas are learned as asked (`sitecode` reads the site's own code, the recipe lands in `references/learned.md` after the user confirms).
 
 ## 2026-12-09 (2)
 

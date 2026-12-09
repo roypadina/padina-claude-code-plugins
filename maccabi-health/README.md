@@ -17,9 +17,13 @@ your own sign-in. Medical answers it gives are explanations, not diagnoses: only
 | Prescriptions (מרשמים) | Message a doctor or the office (quota shown first) |
 | Lab and test results (תוצאות בדיקות), explained in plain words | Request a Form 17 |
 | Doctor inquiries, future appointments, free slots | |
+| Vaccinations (חיסונים), lab trends over time, medicines bought, letters from Maccabi | |
 
 Status: reads, booking, moving, cancelling and the visit without a card were verified on a live account. The
 doctor message and the Form 17 request are mapped from the site's own code but have no verified real send yet.
+
+Asked for something it doesn't know yet, the skill finds it in the site's own code (`sitecode`, reads only), tries it
+with your OK, and saves the recipe in `references/learned.md`.
 
 ## Setup
 
