@@ -19,6 +19,8 @@ views; not its render.sh, which still passes the shifting `${MP4:+"$MP4"}` form)
   `// File.swift:line` comment. Status words follow the app's own state machine after every action; rows
   that cannot be clicked are `enabled: false`. Prefer the main flow (status item, menu, panel, welcome); a
   toolbar-tab Settings window only when essential (its look is unverified).
+- **Menus are copies**: a scene types the app's menus out by hand, so a release that changes a menu (a new item,
+  a renamed one, a Guide or What's New entry) updates `scene.swift` and re-renders the demo in the same release.
 - **Public-clean**: no names, employer, emails, hostnames, topics or home paths. Grep before committing.
 
 ## Storyboard (write `docs/demo/storyboard.md` first)

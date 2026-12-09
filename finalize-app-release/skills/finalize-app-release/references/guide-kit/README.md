@@ -1,4 +1,4 @@
-# GuideKit 1.1.2 — Welcome Guide + What's New for menu-bar apps
+# GuideKit 1.1.3 — Welcome Guide + What's New for menu-bar apps
 
 A paged guide for new users (`tour`) and version-stamped What's New pages for upgraders (`news`), vendored into each
 app as plain source. No package dependency: two kit files are copied byte-for-byte, one content file is the app's own.
@@ -21,6 +21,8 @@ Apps without a test target (`swiftc` builds) rely on this run, which is valid be
    (name, release-notes URL, version, `isBusy`, `present`), the tour pages and their `GuidePicture` views (the app's
    real views with made-up, fixed data). Released apps start `news` with the adoption page
    `GuidePage(news: "guide", …, title: "New: the <App> Guide", …, guide: "<first tour id>")`.
+   Kit in a library module (Swift package target) and menus in the app target: add a small public bridge in the
+   module (`public enum AppGuide { public static func showTour() … }`); the kit types stay internal.
 2. In `applicationDidFinishLaunching`, after Welcome was decided, never in test runs:
    `GuideLauncher.start(existingInstall: <the app's "ran before" flag, read before the app writes it>, quietLaunch: GuideLauncher.launchedAtLogin)`.
    Apps started by their own LaunchAgent pass their own quiet-launch signal. In `applicationShouldHandleReopen`:
@@ -52,4 +54,4 @@ Apps without a test target (`swiftc` builds) rely on this run, which is valid be
   a "New" badge. Waits while Welcome, the Ko-fi card, a Sparkle window or the app's own busy state is up.
 - Skip on every page, Esc, ✕, ⌘W: everything counts as seen. A close at quit does not.
 - Settings › General › Show What's New after updates (on by default).
-- State: five `UserDefaults` keys `guide.*` owned by the kit.
+- State: six `UserDefaults` keys `guide.*` owned by the kit (`guide.autoOpenedAt` since 1.1.3: the support card's quiet day survives a relaunch).

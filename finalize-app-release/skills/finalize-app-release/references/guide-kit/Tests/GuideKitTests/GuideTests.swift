@@ -32,4 +32,18 @@ final class GuideTests: XCTestCase {
         commandW.performClose(nil)  // ✕ and ⌘W
         XCTAssertTrue(commandW.closedByUser)
     }
+
+    /// The support card's quiet day is persisted (survives a relaunch or a hand-off to another copy).
+    func test_quietForSupport_persisted() {
+        let saved = GuideLauncher.store
+        let store = GuideStore(UserDefaults(suiteName: "guide-quiet-\(UUID().uuidString)")!)
+        GuideLauncher.store = store
+        defer { GuideLauncher.store = saved }
+        let now = Date()
+        XCTAssertFalse(GuideLauncher.quietForSupport(now: now))
+        store.autoOpenedAt = now.addingTimeInterval(-23 * 3600)
+        XCTAssertTrue(GuideLauncher.quietForSupport(now: now))
+        store.autoOpenedAt = now.addingTimeInterval(-25 * 3600)
+        XCTAssertFalse(GuideLauncher.quietForSupport(now: now))
+    }
 }

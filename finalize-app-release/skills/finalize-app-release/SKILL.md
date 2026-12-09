@@ -101,6 +101,8 @@ Top to bottom. Skip what Step 1 already shows as OK.
 
 1. Build and tests green with the repo's own commands. Protected `main` → commit on a branch now; push
    it, open the PR, wait for CI and `gh pr merge --squash --admin` only after the review gate (§ C2).
+   No CI run on the PR after a few minutes (GitHub Actions sometimes never triggers): run the workflow's
+   commands locally, say so in the PR, then admin-merge.
    A PR for a user's issue that asks them to test the release: write `Refs #N`, not `Closes #N`, in the PR body;
    `Closes` shuts the issue at merge, before they have tried the build (ASH #43 had to be reopened).
    Right after `gh pr create`, `gh pr checks --watch` prints "no checks reported" and exits non-zero:
@@ -240,6 +242,7 @@ after `APPROVE`. Skip only when the pass changed nothing (Step 1 clean, no new c
     `gh release create vX.Y.Z <zip> --repo roypadina/<Repo> --verify-tag --title vX.Y.Z --notes-file notes.md`
     (tag pushed first; never type a short or invented `--target` sha). Build and check the file first:
     `{ echo "SHA-256: $SHA"; echo; awk -v v="## [X.Y.Z]" 'index($0,v)==1{f=1;next} /^## \[/{f=0} f' CHANGELOG.md; } > notes.md`
+    An HTTP 408 on the asset upload deletes the release but leaves the tag: rerun the same `gh release create` once.
     (extra assets such as `appcast.xml` go as separate arguments or a bash array, never one string in a variable — zsh does not split it and `gh` fails with "no matches found", ASH 1.22.1; three releases on 2026-11-14 shipped an empty body from a sed one-liner and needed `gh release edit`). Notes in house style: short and
     user-facing — one line for a small release, bullets with bold lead-ins for a bigger one; reuse the
     CHANGELOG section (never empty notes; Step 1 GAPs on them). **First line of the notes: `SHA-256: <zip sha256>`** (`shasum -a 256 <zip>`; the
