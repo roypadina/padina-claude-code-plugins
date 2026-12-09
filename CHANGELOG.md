@@ -10,6 +10,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## 2026-12-09
 
 ### Fixed
+- finalize-app-release 0.9.2: Sparkle local install — when the first check stages nothing, run the check cycle once more before falling back to brew; poll the Caches path with `find`, not a zsh glob.
 - finalize-app-release 0.9.1: GuideKit 1.1.3 keeps the support card's quiet day after the guide opened by itself across a relaunch (`guide.autoOpenedAt`); new gotchas — no Actions run on a PR (run CI locally, then admin-merge), `gh release create` HTTP 408 (rerun once), demo scenes copy menus (update + re-render when a menu changes), a kit inside a library module needs a public bridge.
 
 ## 2026-12-07 (3)

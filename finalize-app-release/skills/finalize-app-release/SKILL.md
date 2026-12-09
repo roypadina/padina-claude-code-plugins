@@ -340,6 +340,10 @@ how-to: its `README.md`, `docs/design.md`, `CLAUDE.md`. Skip when the app has no
          Not staged after ~4 min → still do step 5 once and re-read the version: SmartHiddenBar 1.7.3 (2026-12-05)
          never showed a staged copy under the Caches path, yet installed on the next quit. Fall back to brew only if
          `/Applications` still has the old version after that quit.
+         Still the old version after that quit → run steps 1–3 once more before brew: MeetAlert 1.14.1 (2026-12-09)
+         checked the feed on the first launch (`SULastCheckTime` set) but staged nothing, minutes after the upload;
+         the second check staged it within 10 s. In zsh, `ls <glob>` on the not-yet-existing Caches path prints
+         "no matches found" on every poll: use `find ~/Library/Caches/<bundle id> -name <App>.app` instead.
       5. Quit again: Sparkle installs on quit. Wait until `/Applications/<App>.app` reports X.Y.Z.
       6. Relaunch env-stripped. Check the env count is `0` and `vmmap <pid> | grep -c Sparkle.framework` > 0.
     - brew keeps recording the old version for these casks. That is expected (`brew upgrade` skips
