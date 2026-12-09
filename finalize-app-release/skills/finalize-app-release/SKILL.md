@@ -316,6 +316,8 @@ how-to: its `README.md`, `docs/design.md`, `CLAUDE.md`. Skip when the app has no
     A clone `ahead 1` that `ls-remote` shows is NOT on the server is another session's unpushed release commit
     (e.g. `agentctl 0.14.0`): never push it with yours. Prepare your edit, `git fetch` again right before the push
     (it usually lands within minutes); still unpushed → commit yours in a worktree at `origin/main` and push that.
+    The shared site clone may sit on another session's branch (`comeback-page`), so Step 1 reads a stale `apps.json` and GAPs
+    though the live page is current. Never switch it: re-run Step 1 (and `--stamp`) with `SITE_WORK=<your site worktree at origin/main>`.
 
 ### F. Local install — part of the release, not optional
 

@@ -7,6 +7,11 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-10
+
+### Fixed
+- finalize-app-release 0.9.3: Step 1 on a release whose shared site clone sits on another session's branch — run it with `SITE_WORK=<own site worktree>` instead of switching that clone.
+
 ## 2026-12-09 (4)
 
 ### Fixed
