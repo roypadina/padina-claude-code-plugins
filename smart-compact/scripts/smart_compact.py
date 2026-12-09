@@ -1710,6 +1710,10 @@ def cmd_demo(_args=None) -> int:
             prep = json.loads(prep_path("ca1").read_text(encoding="utf-8"))
             assert prep["path"] == "manual" and "wait" not in prep, prep
             assert copy_after("ca1") == "armed (auto-compact prep under way)"     # rerun: no re-arm
+            old = time.time() - (PREP_STALE_MIN + 1) * 60
+            os.utime(prep_path("ca1"), (old, old))
+            assert copy_after("ca1") == "armed"                                   # stale prep: re-armed
+            assert time.time() - prep_path("ca1").stat().st_mtime < 60
             mod_path("ca2").touch()
             assert copy_after("ca2").startswith("off (not this session")          # cross-session
             assert not prep_path("ca2").exists()
@@ -2582,7 +2586,12 @@ def arm_compact_after(sid: str) -> str:
     pp = prep_path(sid)
     if sid != os.environ.get("CLAUDE_CODE_SESSION_ID"):
         return "off (not this session: type /compact there)"
-    if pp.exists():                     # the module's own prep: it compacts at this turn end anyway
+    try:                                # a stale prep (no `wait`) is dropped at the next turn end
+        prep = json.loads(pp.read_text(encoding="utf-8"))
+        live = prep.get("wait") or time.time() - pp.stat().st_mtime <= PREP_STALE_MIN * 60
+    except (OSError, ValueError):
+        live = False
+    if live:                            # the module's own prep: it compacts at this turn end anyway
         return "armed (auto-compact prep under way)"
     if not mod_alive(sid):
         return "off (no auto-compact module in this session)"

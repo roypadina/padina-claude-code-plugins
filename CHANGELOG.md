@@ -7,6 +7,12 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-09 (4)
+
+### Fixed
+- smart-compact 0.9.1 (= reeco-dev-workflow 0.24.1): `copy --compact-after` re-arms a stale prep
+  marker instead of reporting `armed`; closing-line rules for `by-plugin` and `self` fixed.
+
 ## 2026-12-09 (3)
 
 ### Changed
