@@ -10,6 +10,14 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## 2026-12-09
 
 ### Fixed
+- smart-compact 0.8.0: auto mode's turn-end path runs on managed (Team/Enterprise) machines — the module listened on `classic.Stop`, which Claude Code's `cc-plugin-sec-default` skips there, so idle and turn-end compactions never fired (0.6.0–0.7.0). It now uses `turn.complete`.
+
+### Added
+- smart-compact 0.8.0: auto mode in `/config` (`autoMode` env|on|off + threshold rows) and `/auto-compact on|off|env|status|now|cancel`.
+
+## 2026-12-09
+
+### Fixed
 - finalize-app-release 0.9.2: Sparkle local install — when the first check stages nothing, run the check cycle once more before falling back to brew; poll the Caches path with `find`, not a zsh glob.
 - finalize-app-release 0.9.1: GuideKit 1.1.3 keeps the support card's quiet day after the guide opened by itself across a relaunch (`guide.autoOpenedAt`); new gotchas — no Actions run on a PR (run CI locally, then admin-merge), `gh release create` HTTP 408 (rerun once), demo scenes copy menus (update + re-render when a menu changes), a kit inside a library module needs a public bridge.
 

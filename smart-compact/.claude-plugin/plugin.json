@@ -1,6 +1,6 @@
 {
   "name": "smart-compact",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Steered /compact without questions: reads the session, copies a tuned /compact instruction to the clipboard and writes a handoff file; hooks back up the whole session right before every compaction, re-inject the handoff after it, give the model a bounded search over the full session, and nudge at context-fill thresholds.",
   "author": {
     "name": "Roy Padina",
@@ -15,5 +15,57 @@
     "handoff",
     "backup",
     "sessions"
-  ]
+  ],
+  "userConfig": {
+    "autoMode": {
+      "type": "string",
+      "title": "Smart compact auto mode",
+      "description": "env: auto mode follows the SMART_COMPACT_AUTO* env vars, as before; the rows below are not used. on / off: auto mode is on or off, with the thresholds in the rows below (on: depth mid-work, or the one in SMART_COMPACT_AUTO). A session's own /smart-compact auto still wins. Also: /auto-compact on|off|env.",
+      "default": "env",
+      "options": [
+        "env",
+        "on",
+        "off"
+      ]
+    },
+    "autoForceAt": {
+      "type": "number",
+      "title": "Smart compact auto: turn-end %",
+      "description": "Compact at the next turn end from this context %. Not used while the mode is env.",
+      "default": 70,
+      "min": 1,
+      "max": 100
+    },
+    "autoAt": {
+      "type": "number",
+      "title": "Smart compact auto: idle %",
+      "description": "Compact once the session is idle from this context %. Not used while the mode is env.",
+      "default": 50,
+      "min": 1,
+      "max": 100
+    },
+    "autoHardAt": {
+      "type": "number",
+      "title": "Smart compact auto: mid-turn pause %",
+      "description": "Pause the agent mid-turn to compact from this context %. Not used while the mode is env.",
+      "default": 80,
+      "min": 1,
+      "max": 100
+    },
+    "autoIdleMinutes": {
+      "type": "number",
+      "title": "Smart compact auto: idle minutes",
+      "description": "Minutes idle before the idle compaction. 0: a cache-aware wait of up to 4 minutes. Not used while the mode is env.",
+      "default": 0,
+      "min": 0,
+      "max": 1440
+    },
+    "autoIdleTokens": {
+      "type": "number",
+      "title": "Smart compact auto: idle tokens",
+      "description": "The idle compaction also starts from this many context tokens, below the idle %. 0: off. Not used while the mode is env.",
+      "default": 0,
+      "min": 0
+    }
+  }
 }

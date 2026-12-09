@@ -1126,6 +1126,7 @@ def hook_precompact_body(payload: dict) -> str:
     # hands the summarizer the minimized built-in prompt instead of the generic one. No trigger
     # check on purpose: Ghostex's carry-on/worker compactions type a bare /compact (= manual).
     if not prompt and not (payload.get("custom_instructions") or "").strip():
+        use_rows(session_id)            # the /config rows the module last sent: auto mode on there?
         depth = template_depth(session_id)
         if depth:
             prompt = auto_template(session_id, depth)
@@ -1816,10 +1817,10 @@ def cmd_demo(_args=None) -> int:
         tmp = Path(tmp)
         saved = {k: os.environ.get(k) for k in
                  (ENV + "HOME", ENV + "AUTO_TEMPLATE", "GHOSTEX_GLOBAL_SESSION_REF", ENV + "THRESHOLDS",
-                  ENV + "AUTO", ENV + "AUTO_AT", ENV + "AUTO_FORCE_AT")}
+                  ENV + "AUTO", ENV + "AUTO_AT", ENV + "AUTO_FORCE_AT", ENV + "AUTO_HARD_AT")}
         try:
             os.environ[ENV + "HOME"] = str(tmp / "state")
-            for k in ("AUTO_TEMPLATE", "THRESHOLDS", "AUTO", "AUTO_AT", "AUTO_FORCE_AT"):
+            for k in ("AUTO_TEMPLATE", "THRESHOLDS", "AUTO", "AUTO_AT", "AUTO_FORCE_AT", "AUTO_HARD_AT"):
                 os.environ.pop(ENV + k, None)
             tr = tmp / "t.jsonl"
             tr.write_text("x\n", encoding="utf-8")
@@ -1933,6 +1934,84 @@ def cmd_demo(_args=None) -> int:
             for k in ("AUTO", "AUTO_AT"):
                 os.environ.pop(ENV + k, None)
 
+            # /config rows: the module sends them with every call; its `autoMode` row picks the source
+            os.environ[ENV + "AUTO"] = "long-haul"
+            os.environ[ENV + "AUTO_FORCE_AT"] = "65"
+            use_rows("r1", {})                                                   # env: as 0.22.0
+            st = auto_status("r1")
+            assert (st["force_at"], st["source"], st["thresholds"], st["prep"]) == (65, "env", "env", False)
+            use_rows("r1", {"AUTO": "on", "AUTO_FORCE_AT": 75, "AUTO_AT": 50, "AUTO_HARD_AT": 85,
+                            "AUTO_IDLE_MINUTES": 5, "AUTO_IDLE_TOKENS": 300000})
+            st = auto_decide("r1", str(tr), 0, "status")                         # on: the rows, not env
+            assert (st["force_at"], st["idle_at"], st["hard_at"]) == (75, 50, 85), st
+            assert (st["depth"], st["source"], st["thresholds"]) == ("long-haul", "config", "config"), st
+            assert (st["idle_min"], st["idle_tokens"], st["cooldown_min"]) == (5, 300000, 0), st
+            for k in ("AUTO", "AUTO_FORCE_AT"):
+                os.environ.pop(ENV + k)
+            assert auto_depth("r1") == "mid-work"                                # on, no env depth
+            # token floor: the idle trigger fires below AUTO_AT too; the idle answer carries the minutes
+            assert auto_decide("r1", str(tr), 30, "turn-end", 299999)["action"] == "none"
+            d = auto_decide("r1", str(tr), 30, "turn-end", 300000)
+            assert d["action"] == "idle" and d["idle_min"] == 5, d
+            # the hooks and the other installed copy read the rows the module last sent (<sid>.mod)
+            ROWS.clear()
+            use_rows("r1")
+            assert ROWS["AUTO"] == "on" and ROWS["_by"] == ENV and template_depth("r1") == "mid-work"
+            mod_path("r1").write_text(json.dumps({"AUTO": "off", "AUTO_FORCE_AT": 60, "_by": "OTHER_"}),
+                                      encoding="utf-8")
+            os.environ[ENV + "AUTO"] = "long-haul"
+            use_rows("r1", {})                                                   # ours at env: the other's stay
+            st = auto_status("r1")                                               # off beats env AUTO
+            assert (st["depth"], st["source"], st["thresholds"], st["force_at"]) == ("off", "config", "config", 60)
+            auto_path("r1").write_text("mid-work", encoding="utf-8")             # the session marker beats the row
+            st = auto_status("r1")                                               # ... with the rows' thresholds
+            assert (st["depth"], st["source"], st["force_at"]) == ("mid-work", "session", 60), st
+            auto_path("r1").unlink()
+            use_rows("r1", {"AUTO": "on"})                                       # ours set: ours replace them
+            assert auto_depth("r1") == "long-haul" and ROWS["_by"] == ENV
+            os.utime(mod_path("r1"), (1, 1))
+            use_rows("r1", {"AUTO": "on"})                                       # unchanged: no rewrite
+            assert mod_path("r1").stat().st_mtime == 1
+            use_rows("r1", {})                                                   # ours back at env: cleared
+            assert ROWS == {} and mod_path("r1").read_text(encoding="utf-8") == "{}"
+            os.environ.pop(ENV + "AUTO")
+            with contextlib.redirect_stdout(io.StringIO()) as buf:               # the module's argv
+                cmd_auto_decide(argparse.Namespace(session_id="r1", transcript=str(tr), pct="0", tokens="0",
+                                                   phase="status", rows='{"AUTO": "off"}'))
+            assert json.loads(buf.getvalue())["source"] == "config", buf.getvalue()
+            # now: auto off, inside the cooldown, under every threshold; no auto-continue (the person's turn)
+            use_rows("r3", {"AUTO": "off"})
+            fired_path("r3").write_text(_now(), encoding="utf-8")
+            fresh_claims()
+            d = auto_decide("r3", str(tr), 10, "now")
+            assert d["action"] == "prep" and d["path"] == "manual" and d["args"] == "minimize mid-work by-plugin", d
+            assert auto_decide("r3", str(tr), 10, "now")["why"] == "prep running"
+            # typed mid-turn it waits for that turn's end, however long; its 15 minutes start there
+            os.utime(prep_path("r3"), (time.time() - (PREP_STALE_MIN + 1) * 60,) * 2)
+            assert auto_decide("r3", str(tr), 10, "mid-turn")["why"] == "prep running"
+            assert auto_decide("r3", str(tr), 10, "turn-end")["why"] == "prep running"
+            assert json.loads(prep_path("r3").read_text(encoding="utf-8"))["wait"] is False
+            prompt_path("r3").write_text("Summarize", encoding="utf-8")
+            os.utime(prep_path("r3"), (time.time() - 5,) * 2)
+            assert auto_decide("r3", str(tr), 10, "turn-end")["action"] == "compact"     # with auto mode off
+            os.utime(prep_path("r3"), (time.time() - (PREP_STALE_MIN + 1) * 60,) * 2)
+            assert auto_decide("r3", str(tr), 10, "turn-end")["why"] == "auto off" and not prep_path("r3").exists()
+            # cancel: the prep goes and the cooldown starts (the pause: its own 10 minutes); now still runs
+            sid = "k1"
+            use_rows(sid, {"AUTO": "on", "AUTO_FORCE_AT": 70, "AUTO_AT": 50, "AUTO_HARD_AT": 80})
+            fresh_claims()
+            assert auto_decide(sid, str(tr), 75, "turn-end")["action"] == "prep"
+            d = auto_decide(sid, str(tr), 75, "cancel")
+            assert d["why"] == "cancel" and not prep_path(sid).exists(), d
+            assert (d["cooldown_min"], d["pause_min"]) == (AUTO_COOLDOWN_MIN, PAUSE_COOLDOWN_MIN), d
+            assert auto_status(sid)["cooldown_min"] == AUTO_COOLDOWN_MIN
+            fresh_claims()
+            assert auto_decide(sid, str(tr), 75, "turn-end")["why"] == "cooldown"
+            assert auto_decide(sid, str(tr), 60, "idle")["why"] == "cooldown"
+            assert auto_decide(sid, str(tr), 85, "mid-turn")["action"] == "none"
+            assert auto_decide(sid, str(tr), 75, "now")["action"] == "prep" and auto_status(sid)["prep"]
+            ROWS.clear()
+
             # template: auto or global switch, both depths fit the hook cap with the backup line
             assert template_depth("t1") is None
             os.environ[ENV + "AUTO_TEMPLATE"] = "long-haul"
@@ -2021,9 +2100,56 @@ DEPTH_KEEP = {
 }
 
 
+ROWS: dict = {}                 # the /config rows in force for this run: use_rows() fills it
+
+
+def use_rows(session_id: str, sent: dict | None = None) -> None:
+    """Fill ROWS with the /config rows that apply to this session.
+
+    The module sends its rows with every call: {} while its `autoMode` row is `env`, else AUTO
+    (on|off) and every number row. They are kept in `<sid>.mod` (whose mtime stays the module's
+    heartbeat), tagged with the sender's ENV, so that the other installed copy and the hooks
+    (which run without the module: `sent` is None) decide by the same rows. Only the copy that
+    wrote them clears them; a copy with none of its own keeps the other's."""
+    mp = mod_path(session_id)
+    try:
+        cur = json.loads(mp.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cur = {}
+    if not isinstance(cur, dict):
+        cur = {}
+    if sent is not None and (sent or cur.get("_by") == ENV):
+        new = {**sent, "_by": ENV} if sent else {}
+        if new != cur:                  # unchanged: no write
+            try:
+                tmp = mp.with_suffix(".mod.tmp")
+                tmp.write_text(json.dumps(new), encoding="utf-8")
+                tmp.replace(mp)         # atomic: the other copy never reads half a file
+            except OSError:
+                pass
+        cur = new
+    ROWS.clear()
+    ROWS.update(cur)
+
+
+def _setting(name: str) -> str:
+    """The /config row of that name (the module sends none while its `autoMode` row is `env`),
+    else the env var."""
+    v = ROWS.get(name)
+    return os.environ.get(ENV + name, "") if v is None else str(v)
+
+
+def _row_count(name: str) -> int:
+    """A whole number >= 0 from the /config rows; 0 without the row. No env var stands behind it."""
+    try:
+        return max(int(float(ROWS.get(name) or 0)), 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 def _env_pct(name: str, default: int) -> int:
     try:
-        v = int(float(os.environ.get(ENV + name, "")))
+        v = int(float(_setting(name)))
         return v if 0 < v <= 100 else default
     except ValueError:
         return default
@@ -2083,14 +2209,18 @@ def fired_path(session_id: str) -> Path:
 
 def auto_depth(session_id: str) -> str | None:
     """Depth of this session's auto mode: its `<sid>.auto` marker (a depth, or `off`, which beats
-    the global default), else the global default ENV+AUTO, else None."""
+    the global default), else the /config row `autoMode` (off, or on at ENV+AUTO's depth, else
+    mid-work), else the global default ENV+AUTO, else None."""
     try:
         d = auto_path(session_id).read_text(encoding="utf-8").strip()
         return d if d in AUTO_DEPTHS else None
     except OSError:
         pass
+    mode = ROWS.get("AUTO")
     g = os.environ.get(ENV + "AUTO", "").strip().lower()
-    return g if g in AUTO_DEPTHS else None
+    if mode == "off":
+        return None
+    return g if g in AUTO_DEPTHS else ("mid-work" if mode == "on" else None)
 
 
 def template_depth(session_id: str) -> str | None:
@@ -2177,6 +2307,7 @@ def cmd_auto(args) -> int:
         print("auto: off (this session)")
         return 0
     auto_path(sid).write_text(args.depth, encoding="utf-8")
+    use_rows(sid)                       # the threshold below may come from the /config rows
     where = "the plugin's module compacts it (any terminal; without the module only in Ghostex)"
     print(f"auto: {args.depth} — at {auto_threshold()}% fill ({where}); unsteered compactions "
           f"get the minimized {args.depth} prompt")
@@ -2247,56 +2378,89 @@ def cmd_queue_compact(args) -> int:
 PREP_STALE_MIN = 15             # a prep that has not produced a prompt by then is dropped
 
 
-def auto_decide(session_id: str, transcript: str | None, pct: float, phase: str) -> dict:
-    """The mod's brain. phase `turn-end` (a main-thread turn just ended) or `idle` (its idle timer
-    fired). Returns {"action": none|compact|prep|idle, ...}; `prep` and `compact` are claimed, so
-    of two installed copies exactly one acts."""
+def auto_status(session_id: str) -> dict:
+    """The module's `status`: the mode and who set it (`session`: this session's `auto` marker,
+    else `config`: the /config rows, else `env`), where the thresholds come from, the thresholds,
+    whether a prep is under way, the minutes of cooldown left."""
+    rows = "config" if ROWS.get("AUTO") in ("on", "off") else "env"
+    try:
+        left = AUTO_COOLDOWN_MIN * 60 - (time.time() - fired_path(session_id).stat().st_mtime)
+    except OSError:
+        left = 0
+    return {"action": "none", "depth": auto_depth(session_id) or "off",
+            "source": "session" if auto_path(session_id).exists() else rows, "thresholds": rows,
+            "force_at": auto_threshold(), "idle_at": auto_idle_threshold(),
+            "hard_at": auto_hard_threshold(), "idle_tokens": _row_count("AUTO_IDLE_TOKENS"),
+            "idle_min": _row_count("AUTO_IDLE_MINUTES"), "prep": prep_path(session_id).exists(),
+            "cooldown_min": int(max(left, 0) + 59) // 60}
+
+
+def auto_decide(session_id: str, transcript: str | None, pct: float, phase: str,
+                tokens: int = 0) -> dict:
+    """The mod's brain. phase `turn-end` (a main-thread turn just ended), `idle` (its idle timer
+    fired), `mid-turn` (after a tool call), `now` (the person's own run: auto mode on or off, no
+    cooldown, no thresholds), `giveup`, `vetoed`, `cancel` (the person's cancel: as a veto) or
+    `status`. Returns {"action": none|compact|prep|idle|pause, ...}; `prep` and `compact` are
+    claimed, so of two installed copies exactly one acts."""
     try:
         mod_path(session_id).touch()
     except OSError:
         pass
     pp = prep_path(session_id)
+    if phase == "status":
+        return auto_status(session_id)
     if phase == "giveup":               # the mod's prep could not start: drop it
         pp.unlink(missing_ok=True)
         return {"action": "none", "why": "gave up"}
-    if phase == "vetoed":               # a hook vetoed the compaction: cooldown, no re-prep loop
+    if phase in ("vetoed", "cancel"):   # a hook's veto or the person's cancel: cooldown, no re-prep loop
         pp.unlink(missing_ok=True)
         fired_path(session_id).write_text(_now(), encoding="utf-8")
-        return {"action": "none", "why": "vetoed"}
+        return {"action": "none", "why": phase, "cooldown_min": AUTO_COOLDOWN_MIN,
+                "pause_min": PAUSE_COOLDOWN_MIN}
     depth = auto_depth(session_id)
-    if not depth:
-        return {"action": "none", "why": "auto off"}
-    hard = {"hard_at": auto_hard_threshold()}
     try:
         prep = json.loads(pp.read_text(encoding="utf-8"))
         prep_age = time.time() - pp.stat().st_mtime
     except (OSError, ValueError):
         prep, prep_age = None, None
+    # a `now` prep typed mid-turn starts when that turn ends: it does not go stale before then
+    if prep is not None and prep_age > PREP_STALE_MIN * 60 and not prep.get("wait"):
+        pp.unlink(missing_ok=True)
+        prep = None
+    try:
+        ready = prep is not None and prompt_path(session_id).stat().st_mtime >= pp.stat().st_mtime
+    except OSError:
+        ready = False
+    if phase == "now":                  # the person's own run; no auto-continue: it is their turn
+        if prep is not None and not ready:
+            return {"action": "none", "why": "prep running"}
+        pp.write_text(json.dumps({"path": "manual", "at": _now(), "pct": pct, "wait": True}),
+                      encoding="utf-8")
+        return {"action": "prep", "path": "manual", "pct": pct,
+                "args": f"minimize {depth or 'mid-work'} by-plugin"}
+    if not depth and (prep or {}).get("path") != "manual":
+        return {"action": "none", "why": "auto off"}
+    hard = {"hard_at": auto_hard_threshold()}
     if prep is not None:
-        if prep_age > PREP_STALE_MIN * 60:
-            pp.unlink(missing_ok=True)
-        else:
-            try:
-                ready = prompt_path(session_id).stat().st_mtime >= pp.stat().st_mtime
-            except OSError:
-                ready = False
-            if (not ready and phase == "turn-end" and prep.get("path") == "pause"
-                    and prep_age > PAUSE_GRACE_S):
-                # the agent ended its turn without running the command (the pause message did not
-                # start a turn of its own that runs it): run it as a prep turn
-                # the agent ended its turn without running the command: run it as a prep turn
-                if not claim("autoprep-turn-end", session_id, transcript):
-                    return {"action": "none", "why": "other copy", **hard}
-                pp.write_text(json.dumps({"path": "now", "at": _now(), "pct": pct}), encoding="utf-8")
-                return {"action": "prep", "path": "now", "pct": pct,
-                        "args": f"minimize {depth} by-plugin auto-continue", **hard}
-            if not ready:
-                return {"action": "none", "why": "prep running", **hard}
-            if phase == "mid-turn":
-                return {"action": "none", "why": "compact waits for the turn end", **hard}
-            if not claim("autocompact", session_id, transcript):
+        if (not ready and phase == "turn-end" and prep.get("path") == "pause"
+                and prep_age > PAUSE_GRACE_S):
+            # the agent ended its turn without running the command (the pause message did not
+            # start a turn of its own that runs it): run it as a prep turn
+            # the agent ended its turn without running the command: run it as a prep turn
+            if not claim("autoprep-turn-end", session_id, transcript):
                 return {"action": "none", "why": "other copy", **hard}
-            return {"action": "compact", "path": prep.get("path"), **hard}
+            pp.write_text(json.dumps({"path": "now", "at": _now(), "pct": pct}), encoding="utf-8")
+            return {"action": "prep", "path": "now", "pct": pct,
+                    "args": f"minimize {depth} by-plugin auto-continue", **hard}
+        if not ready:
+            if prep.get("wait") and phase == "turn-end":   # its 15 minutes start at this turn end
+                pp.write_text(json.dumps({**prep, "wait": False}), encoding="utf-8")
+            return {"action": "none", "why": "prep running", **hard}
+        if phase == "mid-turn":
+            return {"action": "none", "why": "compact waits for the turn end", **hard}
+        if not claim("autocompact", session_id, transcript):
+            return {"action": "none", "why": "other copy", **hard}
+        return {"action": "compact", "path": prep.get("path"), **hard}
     try:
         since_fired = time.time() - fired_path(session_id).stat().st_mtime
     except OSError:
@@ -2313,9 +2477,9 @@ def auto_decide(session_id: str, transcript: str | None, pct: float, phase: str)
     force, idle_at = auto_threshold(), auto_idle_threshold()
     if pct >= force:
         path = "now"
-    elif pct >= idle_at:
+    elif pct >= idle_at or 0 < _row_count("AUTO_IDLE_TOKENS") <= tokens:
         if phase != "idle":
-            return {"action": "idle", "pct": pct}
+            return {"action": "idle", "pct": pct, "idle_min": _row_count("AUTO_IDLE_MINUTES")}
         path = "idle"
     else:
         return {"action": "none", "why": f"{pct}% < {idle_at}%"}
@@ -2332,7 +2496,9 @@ def cmd_auto_decide(args) -> int:
         print(json.dumps({"action": "none", "why": "no session id"}))
         return 0
     try:
-        out = auto_decide(sid, args.transcript, float(args.pct), args.phase)
+        rows = json.loads(args.rows) if args.rows else None
+        use_rows(sid, rows if isinstance(rows, dict) else None)
+        out = auto_decide(sid, args.transcript, float(args.pct), args.phase, int(float(args.tokens)))
     except Exception as e:              # the mod must never break the session
         out = {"action": "none", "why": f"error {type(e).__name__}"}
     print(json.dumps(out))
@@ -2641,8 +2807,10 @@ def main(argv: list[str]) -> int:
     ad.add_argument("--session-id")
     ad.add_argument("--transcript")
     ad.add_argument("--pct", required=True)
-    ad.add_argument("--phase", choices=["turn-end", "idle", "mid-turn", "giveup", "vetoed"],
-                    default="turn-end")
+    ad.add_argument("--tokens", default="0")
+    ad.add_argument("--phase", choices=["turn-end", "idle", "mid-turn", "now", "giveup", "vetoed",
+                                        "cancel", "status"], default="turn-end")
+    ad.add_argument("--rows", help="the module's /config rows as JSON ({}: its autoMode row is env)")
 
     qc = sub.add_parser("queue-compact", help="type /compact into this session's own Ghostex terminal")
     qc.add_argument("--session-id", help="default: $CLAUDE_CODE_SESSION_ID")

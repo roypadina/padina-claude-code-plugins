@@ -8,9 +8,24 @@ import type { Register } from 'claude-code'
 //   prep turn ended with a fresh saved prompt    -> $.session.compact() (PreCompact adds the prompt)
 //   mid-turn, after a tool call, fill >= AUTO_HARD_AT (80) -> a message into the running turn: finish
 //   the atomic step, run the command (by-plugin auto-continue), end the turn -> compact -> resume
+// /config rows (userConfig): `autoMode` picks the source. env (the default, or no such row): the env
+// vars, as before. on / off: on or off, with the number rows as the thresholds. Every python call
+// carries the rows (--rows); python keeps them for the hooks and the other installed copy.
+// /auto-compact on|off|env|status|now|cancel.
 const CMD = 'smart-compact'
 const IDLE_FALLBACK_MS = 4 * 60_000
+const USAGE = '/auto-compact on | off | env | status | now | cancel — thresholds: /config'
+const ROW = 'the /config row "Smart compact auto mode"'
+const SCOPE =
+  'It holds for this session and for new ones; sessions that are already open follow when they reload or restart. ' +
+  'A session that set its own /smart-compact auto keeps that.'
+const SET: Record<string, string> = {
+  on: `Auto-compact: on, with the thresholds of /config (${ROW}). ${SCOPE}`,
+  off: `Auto-compact: off (${ROW}). ${SCOPE}`,
+  env: `Auto-compact: follows the SMART_COMPACT_AUTO env vars again (${ROW} is back on env). ${SCOPE}`,
+}
 
+let rows = '{}' // toRows(options): sent with every python call
 let idleTimer: { cancel: () => void } | undefined
 let ticker: { cancel: () => void } | undefined // the idle countdown in the status line
 let hardAt = 80 // refreshed from every auto-decide answer
@@ -38,12 +53,23 @@ async function interactive($: any) {
   }
 }
 
-async function decide($: any, phase: 'turn-end' | 'idle' | 'mid-turn' | 'giveup' | 'vetoed', pct = 0) {
+async function fill($: any): Promise<[number, number]> {
+  const c = (await $.session.usage()).context
+  return [c?.percent ?? 0, c?.tokens ?? 0]
+}
+
+async function decide(
+  $: any,
+  phase: 'turn-end' | 'idle' | 'mid-turn' | 'now' | 'giveup' | 'vetoed' | 'cancel' | 'status',
+  pct = 0,
+  tokens = 0,
+) {
   const sid = await $.session.id()
   const info = await $.session.info()
   const r = await $.process.run([
     'python3', `${$.plugin.root}/scripts/smart_compact.py`, 'auto-decide',
-    '--session-id', sid, '--transcript', info.transcriptPath || '', '--pct', String(pct), '--phase', phase,
+    '--session-id', sid, '--transcript', info.transcriptPath || '', '--pct', String(pct),
+    '--tokens', String(tokens), '--phase', phase, '--rows', rows,
   ])
   try {
     const d = JSON.parse(String(r.stdout).trim().split('\n').pop() || '{}')
@@ -52,17 +78,6 @@ async function decide($: any, phase: 'turn-end' | 'idle' | 'mid-turn' | 'giveup'
   } catch {
     return { action: 'none' }
   }
-}
-
-function pctOr(raw: string | undefined, dflt: number) {
-  const v = Number(raw)
-  return v > 0 && v <= 100 ? v : dflt
-}
-
-async function initHardAt($: any) {
-  const hard = pctOr(await $.env.get('SMART_COMPACT_AUTO_HARD_AT'), 80)
-  const force = pctOr(await $.env.get('SMART_COMPACT_AUTO_FORCE_AT'), 70)
-  hardAt = Math.max(hard, force)
 }
 
 async function afterTool($: any) {
@@ -100,8 +115,8 @@ async function onIdleTimer($: any) {
   $.ui.status(undefined)
   try {
     if (!(await isIdle($))) return
-    const pct = (await $.session.usage()).context?.percent ?? 0
-    await act($, await decide($, 'idle', pct))
+    const [pct, tokens] = await fill($)
+    await act($, await decide($, 'idle', pct, tokens))
   } catch {
     // never break the session
   }
@@ -114,7 +129,7 @@ async function act($: any, d: any) {
     const name = names.includes(own) ? own : names.includes(CMD) ? CMD : own
     prepActive = true
     $.ui.status(`🗜 auto-compact: preparing (${Math.round(d.pct ?? 0)}%)`)
-    $.ui.toast(`Auto-compact: preparing at ${Math.round(d.pct ?? 0)}%`)
+    $.ui.toast(`Auto-compact: preparing at ${Math.round(d.pct ?? 0)}% — /auto-compact cancel stops it`)
     try {
       await $.command.run({ command: name, args: d.args })
     } catch {
@@ -143,7 +158,10 @@ async function act($: any, d: any) {
     cancelIdle()
     const exp = (await $.session.usage()).promptCache?.expiresAt
     const now = await $.clock.now()
-    const ms = exp ? Math.min(Math.max(exp - now - 60_000, 30_000), IDLE_FALLBACK_MS) : IDLE_FALLBACK_MS
+    const ms =
+      d.idle_min > 0 ? d.idle_min * 60_000 // the autoIdleMinutes row
+      : exp ? Math.min(Math.max(exp - now - 60_000, 30_000), IDLE_FALLBACK_MS)
+      : IDLE_FALLBACK_MS
     const due = now + ms
     idleTimer = $.clock.after(ms, () => onIdleTimer($))
     const show = async () => {
@@ -155,32 +173,127 @@ async function act($: any, d: any) {
   }
 }
 
-async function afterStop($: any, bg: number) {
+async function afterStop($: any) {
   try {
     if (!(await interactive($))) return
-    const pct = (await $.session.usage()).context?.percent ?? 0
-    const d = await decide($, 'turn-end', pct)
+    const [pct, tokens] = await fill($)
+    const d = await decide($, 'turn-end', pct, tokens)
     if (d.action === 'none' && d.why !== 'prep running') {
       prepActive = false
       $.ui.status(undefined) // no stale line
     }
-    if (d.action === 'idle' && bg > 0) return // not idle: background work will wake it
     await act($, d)
   } catch {
     // never break the session
   }
 }
 
-export const register: Register = (on) => {
-  // The 80 % threshold before the first decision refreshes it (python stays the judge).
+// What `status` prints: python's view (mode, who set it, thresholds, prep, cooldown) + our idle timer.
+async function status($: any) {
+  const s = await decide($, 'status')
+  const by =
+    s.source === 'session' ? '/smart-compact auto, this session only'
+    : s.source === 'config' ? '/config'
+    : 'env'
+  const from =
+    s.thresholds === 'config' ? '/config' : 'env; the /config number rows are not used while the mode there is env'
+  const tokens = s.idle_tokens ? ` or ≥ ${Number(s.idle_tokens).toLocaleString('en-US')} tokens` : ''
+  const wait = s.idle_min ? `${s.idle_min} min` : 'a cache-aware wait'
+  const now = s.prep ? 'a prep is under way' : idleTimer ? 'waiting for the session to be idle' : 'nothing pending'
+  const left = s.cooldown_min ? `; cooldown, ${s.cooldown_min} min left (/auto-compact now still compacts)` : ''
+  return (
+    `auto-compact: ${s.depth ?? '?'} (set by ${by})\n` +
+    `thresholds (${from}): turn end ≥ ${s.force_at ?? '?'}%, idle ≥ ${s.idle_at ?? '?'}%${tokens} after ${wait}, ` +
+    `mid-turn pause ≥ ${s.hard_at ?? '?'}%\n` +
+    `now: ${now}${left}`
+  )
+}
+
+// The rows as python takes them: none while `autoMode` is env (python then reads the env vars).
+function toRows(o: Record<string, unknown>) {
+  if (o.autoMode !== 'on' && o.autoMode !== 'off') return '{}'
+  return JSON.stringify({
+    AUTO: o.autoMode,
+    AUTO_FORCE_AT: o.autoForceAt,
+    AUTO_AT: o.autoAt,
+    AUTO_HARD_AT: o.autoHardAt,
+    AUTO_IDLE_MINUTES: o.autoIdleMinutes,
+    AUTO_IDLE_TOKENS: o.autoIdleTokens,
+  })
+}
+
+export const register: Register = (on, options) => {
+  const o = (options ?? {}) as Record<string, unknown>
+  rows = toRows(o)
+
+  // Each load (a /config change reloads the module): the command, then one python call that gives
+  // the 80 % threshold before the first decision and puts the rows on disk before it.
   on('session.start', async ($, e, next) => {
     const r = await next(e)
     try {
-      await initHardAt($)
+      await $.command.register({
+        name: 'auto-compact',
+        immediate: true,
+        isTerminalOnly: true,
+        argumentHint: 'on|off|env|status|now|cancel',
+        description: 'smart-compact auto mode: on, off, env, status, now, cancel',
+      })
+    } catch {
+      // no command; auto mode itself still runs
+    }
+    try {
+      if (await interactive($)) await decide($, 'status') // interactive only: it marks the session as module-driven
     } catch {
       // keep the default
     }
     return r
+  })
+
+  on('command.run', { command: 'auto-compact' }, async ($, e: any) => {
+    const verb = String(e.args ?? '').trim().split(/\s+/)[0]?.toLowerCase() || 'status'
+    try {
+      if (verb === 'on' || verb === 'off' || verb === 'env') {
+        let deny: string | undefined
+        try {
+          deny = (await $.config.set({ key: `${$.plugin.name}.autoMode`, value: verb })).deny
+        } catch {
+          return { text: `Could not change the setting here. Set it in /config: ${ROW}.` }
+        }
+        if (deny) return { text: deny }
+        rows = toRows({ ...o, autoMode: verb }) // in force at once, whenever the module reloads
+        await decide($, 'status').catch(() => {}) // and on disk, for the hooks and the other copy
+        return { text: SET[verb] }
+      }
+      if (verb === 'cancel') {
+        cancelIdle()
+        prepActive = false
+        $.ui.status(undefined)
+        const d = await decide($, 'cancel') // always: the pending run may be the other installed copy's
+        return {
+          text:
+            `Auto-compact cancelled. Auto mode tries again in ${d.cooldown_min ?? 30} min ` +
+            `(the mid-turn pause in ${d.pause_min ?? 10}). /auto-compact now compacts anyway; ` +
+            '/smart-compact auto off turns it off for this session. A prep turn that already started ' +
+            'still ends, and nothing compacts; if the agent stopped to compact, tell it to continue.',
+        }
+      }
+      if (verb === 'now') {
+        const [pct] = await fill($)
+        const d = await decide($, 'now', pct)
+        if (d.action !== 'prep') return { text: `Auto-compact not started: ${d.why ?? 'no answer'}.` }
+        cancelIdle()
+        $.clock.after(500, () => act($, d).catch(() => {})) // off this dispatch, as after a Stop
+        return {
+          text:
+            'Auto-compact: preparing now (after the running turn, if there is one); ' +
+            'it compacts when the prep turn ends.',
+        }
+      }
+      if (verb === 'status') return { text: `${await status($)}\n${USAGE}` }
+    } catch {
+      return { text: 'Auto-compact: that failed; nothing changed.' }
+    }
+    return { text: USAGE }
   })
 
   // A new main-thread turn (a prompt, a task notification, a cron, a peer message) ends idleness.
@@ -203,17 +316,15 @@ export const register: Register = (on) => {
     return result
   })
 
-  // classic.Stop: main thread only, and it says whether background work or crons are pending.
-  on('classic.Stop', async ($, e: any, next) => {
+  // turn.complete, not classic.Stop: on managed (Team/Enterprise) machines cc-plugin-sec-default
+  // skips every classic.* hook, so a Stop hook never runs. Background work: the idle timer re-checks.
+  on('turn.complete', async ($, e: any, next) => {
     const result = await next(e)
     try {
-      if (!e.stop_hook_active) {
-        const bg = (e.background_tasks?.length ?? 0) + (e.session_crons?.length ?? 0)
-        // after this dispatch settles: compact/command calls are refused inside a Stop hook
-        $.clock.after(500, () => afterStop($, bg))
-      }
+      // main loop only; after this dispatch settles: compact/command calls are refused inside it
+      if (!e.agentId) $.clock.after(500, () => afterStop($))
     } catch {
-      // never affect the Stop
+      // never affect the turn end
     }
     return result
   })
