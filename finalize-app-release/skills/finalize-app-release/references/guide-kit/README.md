@@ -1,4 +1,4 @@
-# GuideKit 1.1.3 — Welcome Guide + What's New for menu-bar apps
+# GuideKit 1.1.4 — Welcome Guide + What's New for menu-bar apps
 
 A paged guide for new users (`tour`) and version-stamped What's New pages for upgraders (`news`), vendored into each
 app as plain source. No package dependency: two kit files are copied byte-for-byte, one content file is the app's own.
@@ -31,7 +31,7 @@ Apps without a test target (`swiftc` builds) rely on this run, which is valid be
    `GuideLauncher.hasNews`) → `GuideWindow.showNews()`; the same item in the status menu with
    `NSMenuItemBadge(string: "New")` while `GuideLauncher.hasPendingNews`; ⌥ item "Show All What's New Pages" →
    `GuideWindow.showAllNews()`. Never a tooltip on the status item.
-4. Settings › General: a Guide button and `GuideSettingsToggle()`.
+4. Settings › General: a Guide button (What's New after updates is always on: no switch, since 1.1.4).
 5. SupportPrompt guard: add `!GuideWindow.isShowing, !GuideLauncher.quietForSupport(now: now)` (quiet for a day after
    the guide opened by itself; apps run for weeks and the usual relaunch is the update that opens What's New).
 6. Tests: the three test files; render every tour and news page light + dark into
@@ -53,5 +53,5 @@ Apps without a test target (`swiftc` builds) rely on this run, which is valid be
 - Update with pages: What's New 3 s after a launch the user made; a login-item launch opens nothing and the menus show
   a "New" badge. Waits while Welcome, the Ko-fi card, a Sparkle window or the app's own busy state is up.
 - Skip on every page, Esc, ✕, ⌘W: everything counts as seen. A close at quit does not.
-- Settings › General › Show What's New after updates (on by default).
-- State: six `UserDefaults` keys `guide.*` owned by the kit (`guide.autoOpenedAt` since 1.1.3: the support card's quiet day survives a relaunch).
+- What's New after updates is always on; there is no Settings switch (removed in 1.1.4; a stored `guide.autoShowNews = false` is ignored).
+- State: five `UserDefaults` keys `guide.*` owned by the kit (`guide.autoOpenedAt` since 1.1.3: the support card's quiet day survives a relaunch).

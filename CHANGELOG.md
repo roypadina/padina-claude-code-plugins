@@ -9,6 +9,9 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## 2026-12-10
 
+### Changed
+- finalize-app-release 0.9.4: GuideKit 1.1.4 — What's New after updates is always on; the Settings switch (`GuideSettingsToggle`) is gone and an old stored "off" is ignored.
+
 ### Fixed
 - finalize-app-release 0.9.3: Step 1 on a release whose shared site clone sits on another session's branch — run it with `SITE_WORK=<own site worktree>` instead of switching that clone.
 
