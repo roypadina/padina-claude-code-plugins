@@ -110,6 +110,10 @@ Top to bottom. Skip what Step 1 already shows as OK.
    be edited while that run is open (bash reads the file as it goes) — run a copy.
    CI may run an older Swift than the Mac: mirror `.github/workflows/*` locally. An app that defines its
    own `State` (or another SwiftUI name) must qualify `@SwiftUI.State` (OVGW 0.5.0 failed CI on this).
+   `gh pr create` ends with a gh notice line, so `| tail -1` hides the PR URL: read it back with
+   `gh pr list --repo <r> --head <branch> --json url -q '.[0].url'`. Run `gh pr merge --delete-branch` outside the
+   app's worktree: inside one it also deletes that local branch. MaccyPlus `xcodebuild test` is app-hosted (it
+   launches the app on Roy's Mac): run `build-for-testing` unless Roy OKs a test run (2026-12-10 batch).
 2. Commit now; push to the `roypadina/*` remote (MaccyPlus: remote `padina`; `origin` is upstream
    Maccy — never push there) only after the review gate (§ C2).
 
@@ -173,6 +177,8 @@ Top to bottom. Skip what Step 1 already shows as OK.
    view the renders (light + dark). Fixes get no page. The What's New window is not the support popup and never asks
    for anything.
    - Kit drift WARN → copy the two canonical kit files into the app unchanged (they are byte-identical everywhere).
+     Exception: KeyCut still runs the pilot kit 1.0.0 (own `guide.json` migration): port a kit change by hand there.
+   - What's New after updates is always on (GuideKit 1.1.4, Roy 2026-12-10): never add a Settings switch or opt-out.
    - App-hosted test runs and demo renders register a second copy of the app with LaunchServices; on macOS 27 the
      installed menu-bar app then has no icon. After every test run or render: `lsregister -u` each non-`/Applications`
      copy (see § F "Both paths") — MaccyPlus 2.12.0 hit it twice.
