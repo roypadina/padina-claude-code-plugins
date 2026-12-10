@@ -1,6 +1,6 @@
 # Ghostex CLI reference
 
-Every command in `ghostex --help` of Ghostex 10.40.0 (agent rows and new verbs re-checked on 12.0.0, 2026-11-25), grouped, with a risk class. `gx` is the same
+Every command in `ghostex --help` of Ghostex 10.40.0 (agent rows and new verbs re-checked on 12.0.0, 2026-11-25, and on 13.0.0, 2026-12-10), grouped, with a risk class. `gx` is the same
 binary. `ghostex <command> --help` prints that command's usage and runs nothing (help gate in
 `server/src/ghostex_cli/mod.rs`); the commands with their own help pages are listed at the end.
 
@@ -20,9 +20,9 @@ printed `gx sessions` list.
 | `state \| dump-state` | R | Sidebar state JSON: `projects`, `sessions`, `product` |
 | `session-groups [--project-id id] [--json]` | R | `groups[] {groupId,projectId,title,sessionIds}` |
 | `previous-sessions [--query t] [--limit n] [--cursor c] [--project-id id] [--json]` | R | Closed sessions, newest first |
-| `create-session [title] [--input text] [--start] [--project-id id] [--group-id id] [--cwd path]` | W | Terminal session. `--input` runs once, after `.zshrc`, from the first precmd — **refused from an agent session since 12.0.0** (`Only your own devices can supply a raw launch plan or startup command.`). `--start` makes the pty live. Result `{ok, session{projectId,sessionId,…}, provider}` |
-| `terminal \| t [--cwd path] [--title t] [-- command...]` | W | Quick terminal record, **not started**; registers a project for an unknown `--cwd` |
-| `create-agent <agentId> --project-id id [--group-id id] [--model m] [--effort e] [--first-input-draft t] [--run-on loc] [--account n\|email] [--defer-start] [--replace-empty-sessions] [--allow-hidden]` | W | Agent session with a per-session model/effort |
+| `create-session [title] [--input text] [--start] [--project-id id \| --no-project] [--group-id id] [--cwd path]` | W | Terminal session (`--no-project`: No project, home folder). `--input` runs once, after `.zshrc`, from the first precmd — **refused from an agent session since 12.0.0** (`Only your own devices can supply a raw launch plan or startup command.`). `--start` makes the pty live. Result `{ok, session{projectId,sessionId,…}, provider}` |
+| `terminal \| t [--cwd path] [--title t] [-- command...]` | W | Quick terminal record, **not started** (13.0.0: `status: unknown`, the command never runs, the user sees nothing); registers a project for an unknown `--cwd` |
+| `create-agent <agentId> (--project-id id \| --no-project) [--group-id id] [--model m] [--effort e] [--first-input-draft t] [--run-on loc] [--account n\|email] [--defer-start] [--replace-empty-sessions] [--allow-hidden]` | W | Agent session with a per-session model/effort |
 | `run-agent <agentId> [--allow-hidden]` | UI | Clicks a configured agent button |
 | `rename-session <sessionId> <title> [--json]` | W | Sidebar title |
 | `rename-command <sel> <title>` | W | The agent's own rename command; wakes a sleeping session to deliver it |
@@ -33,8 +33,11 @@ printed `gx sessions` list.
 | `kill \| k <sel\|all> [--json]` | X | Ends the process and any unfinished agent turn. Never `all` |
 | `close-session\|restart-session\|fork-session\|reload-session <id>` | X / W | Lifecycle by raw id |
 | `restore-previous-session --project-id id --session-id id [--json]` | W | Brings a closed session back as a new one |
-| `close-after-done <id>` | W | Toggle: close the pane when its command exits |
-| `delayed-send <id> (--delay-ms n \| --when-agent-finishes \| --when-all-agents-finish) \| --cancel` | W | Arms an Enter trigger |
+| `close-after-done <id>` | W | Toggle: close the pane when its command exits. Staff pick extension since 12.x, off by default (`closeAfterDoneEnabled`), refused while off, not in `--help` |
+| `delayed-send <id> (--delay-ms n \| --when-agent-finishes \| --when-all-agents-finish) \| --cancel` | W | Arms an Enter trigger. Staff pick extension, off by default (`delayedSendEnabled`) |
+| `move-session-to-project <sel> --to <project> --json` | W | Moves a No project chat into a project |
+| `bring-back-fork <sel> [--json]` | W | Sends a fork's new turns back into its parent conversation |
+| `mark-session-unread <sel>` | W | |
 | `acknowledge-session-attention <sel>` | W | Marks the attention event seen |
 | `export-transcript <sel> [--project-id id] [--json]` | R | Writes a Markdown file, prints its path |
 
@@ -84,24 +87,29 @@ Group edits go through the running app (Ghostex 10.36+).
 |---|---|---|
 | `agents whoami [--json]` | R | The calling session, from the environment |
 | `agents types [--json]`, `agents list [--all] [--json]` | R | |
-| `agents create <agentId> [--title t] [--project-id id \| --path dir] [--task t \| --body-file p\|-] [--model m] [--effort e] [--role line] [--allow-hidden] [--standalone] [--computer name]` | W | Returns `globalRef`; `--path` adds the folder as a project (net-new). The agent-session launcher from an agent since 12.0.0 |
+| `agents create <agentId> [--title t] [--project-id id \| --path dir] [--task t \| --body-file p\|-] [--model m] [--effort e] [--chrome] [--role line] [--lead ref\|self] [--allow-hidden] [--standalone] [--computer name]` | W | Returns `globalRef`; `--path` adds the folder as a project (net-new). The agent-session launcher from an agent since 12.0.0 |
 | `agents send <ref> <text> \| --body-file p\|- [--interrupt \| --queue \| --with-next] [--request-id id]` | W | Signed; states `delivered/accepted/pending/queued/held`. `--with-next` holds an FYI until the recipient's next message. `--as-user` is refused inside a Ghostex session |
 | `agents send --main-coordinator (--project-id id \| --path dir) [--computer n] [--if-none create\|session] …` | W | Reach another project's main coordinator |
 | `agents wait-reply <ref> [--contains t] [--timeout s] [--after id\|now] [--json]` | R | Blocks until the next reply; exit 1 on timeout (default 600 s) |
 | `agents held [<ref>]`, `agents unhold <ref> (<req-id>… \| --all)` | R / W | `--with-next` notes |
 | `agents role set\|show\|clear [--session ref]` | W | Standing role line re-injected after `/clear` or compaction |
 | `agents close <ref>` | X | One agent session; no bulk mode |
-| `agents switch-account <ref> --account n\|email [--force] [--json]`, `agents reload <ref> [--json]` | X | `--force` and `reload` lose the current turn |
-| `accounts [--all] [--refresh] [--json]` | R | Claude and Codex accounts, usage, resets |
+| `agents switch-account <ref> --account n\|email [--force] [--user-named] [--json]`, `agents reload <ref> [--json]` | X | `--force` and `reload` lose the current turn; `--user-named` only when the user named a manual-only account |
+| `accounts [--all] [--refresh] [--json]`, `accounts status` | R | Claude and Codex accounts, usage, resets |
+| `accounts use-reset <number\|email> [--agent claude\|codex] [--reset n] [--json]` | N | Spends a limit reset: only when the user asks |
 | `coordinator create\|promote\|list\|status\|start-thread\|link\|unlink\|rename-self\|rename\|resolve\|reopen\|…` | W | See `ghostex coordinator --help` and `ghostex coordinator guide`. Also `item`, `board`, `remember`, `set-goal`, `playbook`, `make-main` |
 | `computers [--json]` | R | Connected computers; `--computer <name>` on sessions/agents/coordinator verbs |
 
-## User-facing helpers (12.0.0)
+## User-facing helpers (12.0.0, 13.0.0)
 
 | Command | Risk | Notes |
 |---|---|---|
-| `needs-you add "<what>" [--detail t] [--command t] [--answer label]… \| list [--all] \| done Q<n> \| drop Q<n>` | W | A step only the user can do, above the chat box; answer arrives as `Q<n>: Done` |
-| `secret request --label t --reason t [--placeholder t] [--timeout-minutes N]` | W | Private card (chat view only); returns `{status:"saved", file}` — read the file only inside the command; `secret guide` |
+| `needs-you add "<what>" [--detail t] [--command t] [--answer label]… [--recommended label] [--free-text] \| list [--all] \| done Q<n> \| drop Q<n>\|S<n>` | W | A step only the user can do, above the chat box; answer arrives as `Q<n>: Done`. Titles that start with run/type/paste… need a ``` block, link or `code` in `--detail`; questions need `--answer` (`needs-you --help`) |
+| `needs-you status "<what happened>" [--detail markdown]` | W | A short report that asks nothing, under Statuses in the Inbox (`S<n>`) |
+| `reminder add "<message>" (--in 2h \| --at "<time>") \| list [--all] \| cancel R<n>` | W | The message arrives in this chat at that time (wakes or reopens the session) |
+| `question show <Q12\|G….Q12> [--json]` | R | One question whole by its tag |
+| `shown-command open <id>` | UI | Opens a No project terminal with a fixed Ghostex command typed in, not run (ids: `ghAuthLogin`, `claudeSwapInstall`, …; `shown-command --help`) |
+| `secret request --label t --reason t [--placeholder t] [--timeout-minutes N]` | W | Private card (chat view only); returns `{status:"saved", file, keep}` — read the file only inside the command; kept with no expiry unless the user picks 1 week / 1 month; at most 4 waiting per session; `secret guide` |
 | `secret providers list\|add\|remove\|check` | R / N | 1Password accounts |
 | `message show <M12\|G….M12> \| list [--last N] [--grep t]` | R | The user's numbered messages |
 | `work item …`, `work topic`, `work next-tag` | W | Work panel items (`ghostex work --help`) |
@@ -135,7 +143,7 @@ Group edits go through the running app (Ghostex 10.36+).
 | `attach \| a \| resume \| r [sel]` | UI | Attaches the current terminal to the session |
 | `floating-editor \| fe -- <editor> [args]`, `floating-monaco-editor \| fme <file>`, `toggle-sidebar` | UI | |
 | `notify --title t [--body b] [--session-id id]` | W | Bell row; defaults to the calling session |
-| `show <file.html> [--title t] [--json] [--no-check]`, `visual check …` | W / R | Chat cards: `ghostex visual guide visuals\|forms\|pages`. `page retire <page>…` retires published pages |
+| `show <file.html> [--title t] [--replaces page]… [--json] [--allow-broken --reason t]`, `visual check …`, `visual build <spec.json> [--out page.html]` | W / R | Chat cards: `ghostex visual guide visuals\|forms\|pages`. `show` checks six sizes and refuses a broken page (`--no-check` is refused); `page retire <page>…` retires published pages |
 | `screenshot [out.png]`, `bundle [dir]` | R | Capture the Ghostex window |
 | `logs [--file f] [--lines n] [--grep t] [--json]` | R | |
 
@@ -147,6 +155,7 @@ Group edits go through the running app (Ghostex 10.36+).
 | `settings list [--json] [--writable] [--tab id]`, `settings get <key> [--json]` | R | |
 | `settings set\|reset <key> …`, `settings hotkeys set\|reset …` | W | Through the running app; only on request |
 | `settings open [<key>]` | UI | |
+| `theme [read\|set k=v …\|undo\|redo\|history]` | R / W | Look settings as one change; only on request |
 | `extensions list\|catalog [--json]`, `extensions state <id> [--json]` | R | |
 | `extensions install\|install-local\|uninstall <id>`, `extensions state <id> --set k=v` | N / W | |
 | `server status [--json]`, `server version`, `ports [--json]`, `resources [--json]` | R | |
@@ -170,7 +179,8 @@ deleting, posting to Slack, creating tickets and `team deploy` are **W/N**. Rout
 automations bd beads board browser browser-use computer-use spaceo cli editor-daemon extensions
 feedback find f agents-orchestration generate-title guide manage-beads notify visual history h
 move-codex-session paired-device-seen ports resources quick-actions previous-sessions
-restore-previous-session saved-prompts session-chat-rpc server settings tailcat voice web`
+restore-previous-session saved-prompts session-chat-rpc server settings tailcat voice web
+needs-you reminder secret shown-command`
 
 For these, `--help` is handled by the command itself, not by the global gate. Pass a bare
 `<command> --help`, never `--help` mixed into a real invocation.
