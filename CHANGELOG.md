@@ -10,6 +10,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## 2026-12-10
 
 ### Changed
+- finalize-app-release 0.9.5: MeetAlert per-app note — `RELEASE=1 ./build.sh` builds the zip and signed appcast, the second wiki clone, and the demo build's source list.
 - finalize-app-release 0.9.4: GuideKit 1.1.4 — What's New after updates is always on; the Settings switch (`GuideSettingsToggle`) is gone and an old stored "off" is ignored.
 
 ### Fixed
