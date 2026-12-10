@@ -53,7 +53,10 @@ Since Ghostex 12.0.0, `create-session --input '<cmd>'` run from an agent session
 your own devices can supply a raw launch plan or startup command."). The skill launches agents with
 Ghostex's own `ghostex agents create` (configured launcher, account, approvals and hooks, folder
 pre-trusted) and uses a bare `create-session --start` plus a prompt wait and `send-text` only for plain
-shell work, never to type an agent launcher around the refusal.
+shell work, never to type an agent launcher around the refusal. Ghostex 13.0.0 keeps the refusal, and
+`ghostex terminal -- <cmd>` still never starts its terminal, so a command that needs the user's sudo
+password goes through `ghostex secret request` or a `create-session --start` terminal the user types
+into (recipe 5.8).
 
 ### Works with Ghostex's own guides
 
@@ -66,12 +69,14 @@ browsers, secrets).
 
 ## Verified vs unverified
 
-Checked against Ghostex 12.0.0 (2026-11-25; first written against 10.40.0): the CLI help, the built-in
-guides, read-only commands and an `agents create` → `agents close` round trip on a live install, and the gxserver source on GitHub. Behaviour that would need a mutating live run is marked
+Checked against Ghostex 13.0.0 (2026-12-10; first written against 10.40.0): the CLI help, the built-in
+guides, read-only commands, terminal and session-group round trips on a live install (an `agents create` →
+`agents close` round trip on 12.0.0), and the gxserver source on GitHub (tag `v13.0.0`). Behaviour that would need a mutating live run is marked
 **[unverified]** in the skill:
 
 - whether `agents create` leaves the user's focus where it was (`create-session --start` does);
-- how multi-line `send-text` lands in a shell.
+- whether the user notices a password terminal made with `create-session --start` without the
+  `needs-you` to-do the recipe adds.
 
 ## Prerequisites
 
