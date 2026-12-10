@@ -44,6 +44,7 @@ Then install whichever you want:
 | [`obsidian-vault-manager`](obsidian-vault-manager) | Structure note, index, safe restructuring and reference updates for any Obsidian vault | Python 3 (git optional) | Obsidian |
 | [`mac-design`](mac-design) | Design, build and review native macOS UI (SwiftUI + AppKit) to Apple quality, with a ranked-fix audit mode | nothing (`curl`, `jq`, `rg` for live checks and audits) | macOS 14–27 apps |
 | [`ghostex-control`](ghostex-control) | Teaches Claude the Ghostex CLI: own session, new terminal and agent sessions, send, read, wait, close — safely | macOS, Ghostex, `jq` | Ghostex |
+| [`maccabi-health`](maccabi-health) | Maccabi (Kupat Holim) records, lab results explained, appointments; every change waits for your OK | Node 20+, macOS or Linux | Maccabi Online |
 
 Minimum Claude Code version: not pinned. The plugins use only commands, skills, hooks and agents, so any
 release with plugin marketplaces works.
@@ -275,6 +276,16 @@ from the live hotkey list, and routing to the guides Ghostex prints.
 
 → [Plugin README](ghostex-control/README.md)
 
+### [`maccabi-health`](maccabi-health) — your Maccabi records, in plain words
+
+Claude reads Maccabi Online for you and your family: Form 17 commitments and their PDFs, referrals, visit summaries,
+prescriptions, lab results (each value against the lab's range, explained in plain words), and free appointment slots.
+It books, moves and cancels appointments, gets a visit-without-card approval, messages a doctor or requests a Form 17,
+but only after you say OK to the exact request it shows you. One dependency-free Node CLI; passwords stay in your
+Keychain; a refused sign-in is never retried. Unofficial, not affiliated with Maccabi.
+
+→ [Plugin README](maccabi-health/README.md)
+
 ---
 
 ## Repository layout
@@ -294,6 +305,7 @@ agents-session-hopper/            plugin: skills/
 obsidian-vault-manager/           plugin: scripts/, skills/
 mac-design/                       plugin: skills/ (with references and a HIG fetch script)
 ghostex-control/                  plugin: skills/ (with a CLI reference)
+maccabi-health/                   plugin: scripts/ (Node CLI + vendored sign-in module), skills/
 ```
 
 Each plugin directory is self-contained and follows the standard Claude Code plugin layout —
