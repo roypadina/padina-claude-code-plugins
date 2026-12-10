@@ -20,7 +20,9 @@ commit or save them anywhere). Unknown person → ask the user.
 
 ## Privacy rules (always)
 - Never print or log cookies, tokens, passwords, codes, ID numbers or member ids. Bound every output with `jq`, and mask
-  runs of 7+ digits (`sed -E 's/[0-9]{7,}/<n>/g'`): some fields embed the ID (a lab result's `doc_id`).
+  runs of 5+ digits (`sed -E 's/[0-9]{5,}/<n>/g'`): some fields embed the ID (a lab result's `doc_id`).
+  Mask the final printed text, not single jq fields: IDs are often JSON numbers (`member_id`, `provider_id`), so end
+  every print with `| sed -E 's/[0-9]{5,}/<n>/g'`.
 - **Never read a Maccabi PDF whole** (visit summary, Form 17, referral, lab report): its header carries the ID number,
   phone and address. Use the JSON (visit detail `drugs[]`, `referrals[]`; lab `getresultsbyid`) or extract only the body.
 - Build values like the contact phone or a lab result's `doc_id` (it holds the ID number) in shell variables, so they
