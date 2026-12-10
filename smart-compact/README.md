@@ -19,7 +19,7 @@ and it starts guessing.
 
 | Piece | When | What it does |
 |---|---|---|
-| `/smart-compact [free text]` | At a task boundary | Reads the session (no questions), shows the real context fill, writes a handoff file (goal, decisions with reasons, do-not-redo, next step) and saves a tuned `/compact` instruction (also on the clipboard). Type `/compact`, enter — no paste. |
+| `/smart-compact [free text]` | At a task boundary | Reads the session (no questions), shows the real context fill, writes a handoff file (goal, decisions with reasons, do-not-redo, next step) and saves a tuned `/compact` instruction. When its turn ends the auto-compact module compacts the session with it (`/auto-compact cancel` stops it, the `hold` dial skips it); without the module, type `/compact` — no paste. |
 | PreCompact hook | Every compaction, manual or auto | Hands the saved instruction to the summarizer (Claude Code appends a PreCompact hook's output to the compact instructions): only when it is under 90 minutes old and nothing was typed after `/compact`, and only once. Refreshes the handoff and takes a **full backup of the session**: the transcript gzip-copied, subagent transcripts and tool results hardlinked (under 1 s even for a 700 MB session). |
 | SessionStart hook | Right after compaction | Re-injects the handoff (capped at 9,000 chars so Claude Code shows it inline, most important sections first) with an honest age: how long and how many messages before the compaction the notes were written. |
 | `search` | When the model misses a detail | `python3 …/smart_compact.py search '<regex>'` — bounded hits (20, short snippets) over the whole session, subagents included; falls back to the backup once the transcript itself is gone. The post-compact context tells the model to use it instead of guessing or grepping tens of MB. |
@@ -93,11 +93,10 @@ capped at 5 GB, oldest evicted first.
 
 ## Requirements
 
-Python 3 (standard library only). The clipboard copy is a fallback (`pbcopy`, macOS): a bare
-`/compact` works without it. With [MaccyPlus](https://github.com/roypadina/maccyplus)
-installed the prompt lands as a history row labelled with the session name. Either way the
-prompt starts with `[<session name> · <session id prefix> · <HH:MM>]`, so prompts from parallel
-sessions are easy to tell apart, and the command prints a `! pbcopy < …` line to copy it again.
+Python 3 (standard library only). The saved prompt starts with
+`[<session name> · <session id prefix> · <HH:MM>]`, so prompts from parallel sessions are easy to
+tell apart. Nothing goes on the clipboard: the PreCompact hook hands the prompt to a bare
+`/compact`.
 
 ## Notes
 

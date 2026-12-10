@@ -7,7 +7,8 @@ Subcommands
   health             context-health report for a session transcript
   snapshot           (re)write the handoff file from the transcript (+ model notes)
   search             search a session's full backup (or live transcript) — bounded, readable hits
-  copy               put the /compact prompt on the clipboard, prefixed with the session's name
+  copy               save the /compact prompt, prefixed with the session's name; with
+                     --compact-after the auto-compact module compacts at this turn's end
   hook-precompact    PreCompact hook: refresh handoff, FULL session backup, warn on auto-compact,
                      hand the saved /compact prompt to the summarizer (bare `/compact` works)
   hook-sessionstart  SessionStart hook: re-inject the handoff after a compact/resume
@@ -1683,19 +1684,49 @@ def cmd_demo(_args=None) -> int:
         assert hook_rewake_body(ss6) == 0                         # stale marker never wakes
 
         # copy --auto-continue sets the marker; a new prompt without it clears it
-        keep = (globals()["MACCYPLUS"], os.environ.get("PATH", ""))
-        globals()["MACCYPLUS"], os.environ["PATH"] = "/nonexistent", ""   # never touch the clipboard
+        (tmp / "instr.txt").write_text("Summarize X", encoding="utf-8")
+        ns = argparse.Namespace(session_id="sess7", file=str(tmp / "instr.txt"), name="n7",
+                                transcript=None, cwd=None, auto_continue=True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert cmd_copy(ns) == 0
+            assert continue_path("sess7").exists() and prompt_path("sess7").exists()
+            cmd_copy(argparse.Namespace(**{**vars(ns), "auto_continue": False}))
+        assert not continue_path("sess7").exists()
+
+        # copy --compact-after: arms a ready `manual` prep only for this live, module-driven session
+        keep_sid = os.environ.get("CLAUDE_CODE_SESSION_ID")
         try:
-            (tmp / "instr.txt").write_text("Summarize X", encoding="utf-8")
-            ns = argparse.Namespace(session_id="sess7", file=str(tmp / "instr.txt"), name="n7",
-                                    transcript=None, cwd=None, auto_continue=True)
-            with contextlib.redirect_stdout(io.StringIO()):
-                cmd_copy(ns)                                      # no clipboard tool: exit 1, files kept
-                assert continue_path("sess7").exists() and prompt_path("sess7").exists()
-                cmd_copy(argparse.Namespace(**{**vars(ns), "auto_continue": False}))
-            assert not continue_path("sess7").exists()
+            def copy_after(sid, file=True):
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    cmd_copy(argparse.Namespace(**{**vars(ns), "session_id": sid, "compact_after": True,
+                                                   "file": str(tmp / "instr.txt") if file else None}))
+                return buf.getvalue().split("compact-after: ")[1].strip()
+            os.environ["CLAUDE_CODE_SESSION_ID"] = "ca1"
+            assert copy_after("ca1").startswith("off (no auto-compact module")       # no module
+            assert not prep_path("ca1").exists()
+            mod_path("ca1").touch()
+            assert copy_after("ca1") == "armed"
+            prep = json.loads(prep_path("ca1").read_text(encoding="utf-8"))
+            assert prep["path"] == "manual" and "wait" not in prep, prep
+            assert copy_after("ca1") == "armed (auto-compact prep under way)"     # rerun: no re-arm
+            old = time.time() - (PREP_STALE_MIN + 1) * 60
+            os.utime(prep_path("ca1"), (old, old))
+            assert copy_after("ca1") == "armed"                                   # stale prep: re-armed
+            assert time.time() - prep_path("ca1").stat().st_mtime < 60
+            mod_path("ca2").touch()
+            assert copy_after("ca2").startswith("off (not this session")          # cross-session
+            assert not prep_path("ca2").exists()
+            os.environ["CLAUDE_CODE_SESSION_ID"] = "ca2"
+            assert copy_after("ca2", file=False) == "off" and not prep_path("ca2").exists()
+            shutil.rmtree(state_root() / ".claims", ignore_errors=True)
+            d = auto_decide("ca1", None, 20, "turn-end")                          # auto mode off too
+            assert d["action"] == "compact" and d["path"] == "manual", d
         finally:
-            globals()["MACCYPLUS"], os.environ["PATH"] = keep
+            if keep_sid is None:
+                os.environ.pop("CLAUDE_CODE_SESSION_ID", None)
+            else:
+                os.environ["CLAUDE_CODE_SESSION_ID"] = keep_sid
 
         # sessionstart now points the model at the backup and the search command
         reset_claims()
@@ -2061,7 +2092,6 @@ def cmd_demo(_args=None) -> int:
 
 # ---------------------------------------------------------------- copy
 
-MACCYPLUS = "/Applications/MaccyPlus.app/Contents/MacOS/MaccyPlus"
 PROMPT_BUDGET = 9_500           # + the backup line stays under Claude Code's 10,000-char hook cap
 
 
@@ -2544,9 +2574,29 @@ def session_label(session_id: str, transcript: str | None) -> str:
 
 def labelled_prompt(raw: str, label: str, session_id: str, stamp: str) -> str:
     """One physical line (as `sed 's/^ *//' | tr -d '\\n'` did), led by `[label · sid8 · HH:MM]`
-    so parallel sessions' prompts differ at the start of a clipboard-history row."""
+    so parallel sessions' prompts differ at a glance."""
     body = "".join(line.lstrip() for line in raw.splitlines())
     return f"[{label} · {session_id[:8]} · {stamp}] {body}"
+
+
+def arm_compact_after(sid: str) -> str:
+    """A hand run's `--compact-after`: a `manual` prep marker, so the module's turn-end path compacts
+    once this turn ends (the prompt is written after it, so it reads as ready). No `wait` on purpose:
+    a marker the module never acts on expires after PREP_STALE_MIN instead of firing later."""
+    pp = prep_path(sid)
+    if sid != os.environ.get("CLAUDE_CODE_SESSION_ID"):
+        return "off (not this session: type /compact there)"
+    try:                                # a stale prep (no `wait`) is dropped at the next turn end
+        prep = json.loads(pp.read_text(encoding="utf-8"))
+        live = prep.get("wait") or time.time() - pp.stat().st_mtime <= PREP_STALE_MIN * 60
+    except (OSError, ValueError):
+        live = False
+    if live:                            # the module's own prep: it compacts at this turn end anyway
+        return "armed (auto-compact prep under way)"
+    if not mod_alive(sid):
+        return "off (no auto-compact module in this session)"
+    pp.write_text(json.dumps({"path": "manual", "at": _now()}), encoding="utf-8")
+    return "armed"
 
 
 def cmd_copy(args) -> int:
@@ -2555,6 +2605,7 @@ def cmd_copy(args) -> int:
         print("no session id (pass --session-id)", file=sys.stderr)
         return 1
     out = prompt_path(sid)
+    armed = "off"
     if args.file:
         label = " ".join((args.name or "").split())[:60] \
             or session_label(sid, resolve_transcript(args.transcript, args.cwd, sid))
@@ -2562,6 +2613,8 @@ def cmd_copy(args) -> int:
             print("NO SESSION NAME: pick a short kebab name for this session and rerun with "
                   "--name <name>", file=sys.stderr)
             return 3
+        if getattr(args, "compact_after", False):
+            armed = arm_compact_after(sid)  # before the prompt: ready = prompt mtime >= prep mtime
         raw = Path(args.file).read_text(encoding="utf-8")
         out.write_text(labelled_prompt(raw, label, sid, datetime.now().strftime("%H:%M")),
                        encoding="utf-8")
@@ -2575,28 +2628,13 @@ def cmd_copy(args) -> int:
         return 1
     text = out.read_text(encoding="utf-8")
     prefix = text[:text.find("] ") + 1] if text.startswith("[") else ""
-    label = prefix[1:].split(" · ")[0] or sid[:8]
-
-    how = None
-    if os.access(MACCYPLUS, os.X_OK):           # labelled row in MaccyPlus history + live clipboard
-        r = subprocess.run([MACCYPLUS, "history", "add", "--copy", "--label", label,
-                            "--note", f"/compact prompt · session {sid}"],
-                           input=text, text=True, capture_output=True, timeout=10)
-        if r.returncode == 0:
-            how = f'MaccyPlus, label "{label}"'
-    if how is None and shutil.which("pbcopy"):
-        subprocess.run(["pbcopy"], input=text, text=True, check=True, timeout=10)
-        how = "pbcopy"
-    if how is None:
-        print(f"no clipboard tool; copy it yourself from: {out}")
-        return 1
     print(f"prefix: {prefix}")
-    print(f"copied: {how}, {len(text)} chars")
+    print(f"saved: {out}, {len(text)} chars")
     if len(text) > PROMPT_BUDGET:
         print(f"WARNING: {len(text)} chars > {PROMPT_BUDGET}: the PreCompact hook output is cut "
               "at 10,000 and loses the END of the prompt. Shorten it and rerun copy --file.")
     print(f"auto-continue: {'on' if continue_path(sid).exists() else 'off'}")
-    print(f"recopy: ! pbcopy < {out}")
+    print(f"compact-after: {armed}")
     return 0
 
 
@@ -2779,14 +2817,16 @@ def main(argv: list[str]) -> int:
     q.add_argument("--cwd", help="for the live-transcript fallback")
     q.add_argument("--max", type=int, default=20, help="hits to print (default 20)")
 
-    c = sub.add_parser("copy", help="copy the /compact prompt, labelled with the session name")
+    c = sub.add_parser("copy", help="save the /compact prompt, labelled with the session name")
     c.add_argument("--session-id", help="default: $CLAUDE_CODE_SESSION_ID")
-    c.add_argument("--file", help="bare prompt to label + save; omit to recopy the saved one")
+    c.add_argument("--file", help="bare prompt to label + save; omit to show the saved one")
     c.add_argument("--name", help="session name for the label (when the session has none)")
     c.add_argument("--transcript")
     c.add_argument("--cwd")
     c.add_argument("--auto-continue", action="store_true",
                    help="after the next MANUAL compact, restart the agent on its NEXT step")
+    c.add_argument("--compact-after", action="store_true",
+                   help="this session only: the auto-compact module compacts when this turn ends")
 
     fd = sub.add_parser("find", help="resolve a session by /rename name or id prefix (Claude Code files only)")
     fd.add_argument("query")

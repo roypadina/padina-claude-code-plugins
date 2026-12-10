@@ -110,6 +110,10 @@ Top to bottom. Skip what Step 1 already shows as OK.
    be edited while that run is open (bash reads the file as it goes) — run a copy.
    CI may run an older Swift than the Mac: mirror `.github/workflows/*` locally. An app that defines its
    own `State` (or another SwiftUI name) must qualify `@SwiftUI.State` (OVGW 0.5.0 failed CI on this).
+   `gh pr create` ends with a gh notice line, so `| tail -1` hides the PR URL: read it back with
+   `gh pr list --repo <r> --head <branch> --json url -q '.[0].url'`. Run `gh pr merge --delete-branch` outside the
+   app's worktree: inside one it also deletes that local branch. MaccyPlus `xcodebuild test` is app-hosted (it
+   launches the app on Roy's Mac): run `build-for-testing` unless Roy OKs a test run (2026-12-10 batch).
 2. Commit now; push to the `roypadina/*` remote (MaccyPlus: remote `padina`; `origin` is upstream
    Maccy — never push there) only after the review gate (§ C2).
 
@@ -173,6 +177,8 @@ Top to bottom. Skip what Step 1 already shows as OK.
    view the renders (light + dark). Fixes get no page. The What's New window is not the support popup and never asks
    for anything.
    - Kit drift WARN → copy the two canonical kit files into the app unchanged (they are byte-identical everywhere).
+     Exception: KeyCut still runs the pilot kit 1.0.0 (own `guide.json` migration): port a kit change by hand there.
+   - What's New after updates is always on (GuideKit 1.1.4, Roy 2026-12-10): never add a Settings switch or opt-out.
    - App-hosted test runs and demo renders register a second copy of the app with LaunchServices; on macOS 27 the
      installed menu-bar app then has no icon. After every test run or render: `lsregister -u` each non-`/Applications`
      copy (see § F "Both paths") — MaccyPlus 2.12.0 hit it twice.
@@ -316,6 +322,8 @@ how-to: its `README.md`, `docs/design.md`, `CLAUDE.md`. Skip when the app has no
     A clone `ahead 1` that `ls-remote` shows is NOT on the server is another session's unpushed release commit
     (e.g. `agentctl 0.14.0`): never push it with yours. Prepare your edit, `git fetch` again right before the push
     (it usually lands within minutes); still unpushed → commit yours in a worktree at `origin/main` and push that.
+    The shared site clone may sit on another session's branch (`comeback-page`), so Step 1 reads a stale `apps.json` and GAPs
+    though the live page is current. Never switch it: re-run Step 1 (and `--stamp`) with `SITE_WORK=<your site worktree at origin/main>`.
 
 ### F. Local install — part of the release, not optional
 
@@ -479,7 +487,7 @@ Summary only — the app's `CLAUDE.md` and memory note win.
 | VaultBar | `VaultBar` | Push only `main`; privacy triple check before every public push; `RELEASE=1 Scripts/package_app.sh` |
 | Window Organizer | `window-organizer` | Version is a literal in the `Scripts/package_app.sh` plist heredoc; asset `Window-Organizer.zip` |
 | SmartHiddenBar | `SmartHiddenBar` | `RELEASE=1 ./build.sh` (Sparkle since 1.6.0: also writes `build/appcast.xml` from the CHANGELOG section — heading first, upload both assets; local install = in-app update, § F path A); since 1.3.2 releases share the dev identity, so the brew path (§ F B) is `brew upgrade` + quarantine clear (grant survives, verified 1.3.3) |
-| MeetAlert | `MeetAlert` | Wiki is the nested clone `MeetAlert/wiki`; `build.sh` makes no zip — ditto it; bump `Info.plist` with `sed` on the two version lines, because `PlistBuddy` reformats the whole file |
+| MeetAlert | `MeetAlert` | Wiki is the nested clone `MeetAlert/wiki` (a second clone `MeetAlert.wiki` next to the repo: `pull --ff-only` it after the push); `RELEASE=1 ./build.sh` → `build/MeetAlert.zip` + signed `build/appcast.xml` (upload both); bump `Info.plist` with `sed` on the two version lines, because `PlistBuddy` reformats the whole file; `docs/demo/render.sh` compiles app sources by name (AlertPanel/AlertStyles/Theme/PopupBlock.swift): a new file they need must be added there, or the demo build breaks (1.16.0) |
 | Agents Monitor | `AgentsMonitor` | Asset must be `AgentsMonitor.zip`; Sparkle since 1.9.0: `Scripts/build-release.sh` also writes `build/appcast.xml` (feed = `releases/latest/download/appcast.xml`, notes = the CHANGELOG section, so the `## [X.Y.Z]` heading must exist before the build) — upload it with the zip; never commit work or topic strings; local install = in-app update (§ F A); on the brew path, after `brew upgrade` extract the release zip to `/tmp`, clear quarantine there, `ditto` it over `/Applications` before launch (Gatekeeper trashes the brew copy) |
 | agentctl | `agentctl` | CLI-only cask since 0.11.0 (`binary "agentctl/bin/agentctl"`, no app, no About window — Ko-fi lives in `--help`). `main` protected: bump `package.json` + lock + CHANGELOG in a PR, admin-merge; `npm ci` then `sh scripts/build-release.sh` → `release/agentctl.zip` in a throwaway worktree at the merge sha (the script's `npm run build` needs devDeps); CI's `Test (ubuntu, best-effort)` leg flakes, macOS `Test & build` is the gate; local install = `brew upgrade --cask agentctl` only (no xattr, no relaunch) |
 | Obsidian Vault Git Watcher | `ObsidianVaultGitWatcher` | Plain `swiftc` via `build.sh` (no SwiftPM/Xcode), version in `Info.plist`; `./build.sh dist` → `dist/ObsidianVaultGitWatcher.zip`; `main` protected; never push local `backup/pre-public`; after `brew upgrade` reload the LaunchAgent (copy repo plist, `bootout` exact label, `bootstrap`) |

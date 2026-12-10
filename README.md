@@ -138,13 +138,13 @@ These commands keep track of it:
 
 A custom `/compact` instruction replaces the summarizer's prompt, so whatever it doesn't restate
 is gone. `/smart-compact` reads the session — no questions — and saves a tuned instruction plus a
-handoff file (goal, decisions with reasons, do-not-redo, next step); you type a bare `/compact` and
-its PreCompact hook adds the instruction. Its hooks back up the whole session right before every
+handoff file (goal, decisions with reasons, do-not-redo, next step); when its turn ends the session
+compacts by itself (or you type a bare `/compact`) and its PreCompact hook adds the instruction. Its hooks back up the whole session right before every
 compaction (manual or auto), re-inject the handoff after it, and give the model a bounded `search`
 over the full session to use instead of guessing. Optional `auto-continue`: the agent resumes its
 next step right after the compaction.
 
-**Requires** Python 3. `pbcopy` (macOS) only for the clipboard fallback.
+**Requires** Python 3.
 
 → [Plugin README](smart-compact/README.md) · [Wiki page](https://github.com/roypadina/padina-claude-code-plugins/wiki/smart-compact)
 

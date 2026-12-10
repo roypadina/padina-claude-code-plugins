@@ -10,6 +10,34 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ### Added
 - maccabi-health 0.1.0: read and manage Maccabi Online records (Form 17s, approvals, referrals, visit summaries, prescriptions, lab results, appointments) through a dependency-free Node CLI; password or SMS-relay sign-in with no retries; every change (book, move, cancel, visit without a card, doctor message, Form 17 request) is allow-listed and needs a one-time confirm code after the user's OK. Also vaccinations, lab trends, medicines bought and letters; new areas are learned as asked (`sitecode` reads the site's own code, the recipe lands in `references/learned.md` after the user confirms).
 
+## 2026-12-10
+
+### Changed
+- ghostex-control 0.3.0: checked against Ghostex 13.0.0 — new recipe 5.8 for a command that needs the user's sudo password (`ghostex secret request` + `sudo -k -S`, or a `create-session --start` terminal the user types into, with a `needs-you` to-do); `ghostex terminal -- <cmd>` re-verified as never started; a newline in `send-text` is not Enter; prompt waits must not anchor on `\s*$`; unsetting the identity variables to send as the user is refused since 12.x; `close-after-done` / `delayed-send` are off-by-default Staff picks; session-group verbs work with the Power User Flag off; `agentSessionMode` is read-only for agents; routing rows for reminders, status reports, Live pages and the browser; what Ghostex's launch note tells every agent.
+- finalize-app-release 0.9.6: release gotchas — reading the PR URL after `gh pr create`, `--delete-branch` inside a worktree, MaccyPlus app-hosted tests, KeyCut's pilot kit, What's New stays always on.
+- finalize-app-release 0.9.5: MeetAlert per-app note — `RELEASE=1 ./build.sh` builds the zip and signed appcast, the second wiki clone, and the demo build's source list.
+- finalize-app-release 0.9.4: GuideKit 1.1.4 — What's New after updates is always on; the Settings switch (`GuideSettingsToggle`) is gone and an old stored "off" is ignored.
+
+### Fixed
+- finalize-app-release 0.9.3: Step 1 on a release whose shared site clone sits on another session's branch — run it with `SITE_WORK=<own site worktree>` instead of switching that clone.
+
+## 2026-12-09 (4)
+
+### Fixed
+- smart-compact 0.9.1 (= reeco-dev-workflow 0.24.1): `copy --compact-after` re-arms a stale prep
+  marker instead of reporting `armed`; closing-line rules for `by-plugin` and `self` fixed.
+
+## 2026-12-09 (3)
+
+### Changed
+- smart-compact 0.9.0 (= reeco-dev-workflow 0.24.0): a hand run of `/smart-compact` compacts by
+  itself when its turn ends — `copy --compact-after` arms a `manual` prep marker and the
+  auto-compact module's turn-end path compacts with the saved prompt, auto mode on or off (this
+  session only, module loaded; an unused marker expires after 15 minutes; starts the 30-minute
+  auto-mode cooldown). `/auto-compact cancel` stops it; the new `hold` dial skips it. No clipboard
+  any more: `copy` only saves the prompt and prints `saved:` + `compact-after:`; when not armed the
+  closing line is `Run: /compact`.
+
 ## 2026-12-09 (2)
 
 ### Fixed

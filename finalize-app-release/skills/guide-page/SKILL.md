@@ -38,7 +38,7 @@ Follow the README's "Adopt in 6 steps": copy `GuideState.swift` + `GuideWindow.s
 target, `GuideContent.swift` from the template, the three test files into a test target that can `@testable import`
 the app, wire the launcher (`existingInstall` = the app's "ran before" flag read before the app writes it;
 `quietLaunch` = `GuideLauncher.launchedAtLogin` or the app's LaunchAgent signal), menus (LSUIElement apps have no Help
-menu: use the app's own menus, About and Settings › General), `GuideSettingsToggle()`, and the SupportPrompt guard
+menu: use the app's own menus, About and Settings › General), and the SupportPrompt guard
 (`!GuideWindow.isShowing, !GuideLauncher.quietForSupport(now:)`). Released apps start `news` with the adoption page
 "New: the <App> Guide" (`guide:` → the first tour page). Worked example: MaccyPlus 2.12.0 (`roypadina/maccyplus`,
 `Maccy/GuideContent.swift`).
