@@ -33,7 +33,7 @@ Then install whichever you want:
 |---|---|---|---|
 | [`cmux-control`](cmux-control) | Notifications, progress and a session inventory for Claude inside cmux | macOS, cmux CLI, `jq`, Python 3 | cmux |
 | [`agentctl-sessions`](agentctl-sessions) | Name, label, flag, remind and close out sessions | `agentctl` 0.5.0+ | agentctl |
-| [`session-management`](session-management) | `/session-recap`, `/session-pause`, `/resume-all`, `/finish-session` | nothing (`jq` for the pane close) | cmux, agentctl (optional) |
+| [`session-management`](session-management) | `/session-recap`, `/session-pause`, `/resume-all`, `/finish-session` | nothing (`jq` for the pane close) | cmux, Agent Reminders (optional) |
 | [`smart-compact`](smart-compact) | `/smart-compact`: a steered `/compact` with no questions and no paste, a full session backup before every compaction, and a bounded search after it | Python 3 (`pbcopy` optional) | any OS |
 | [`finalize-app-release`](finalize-app-release) | Release checklist for Roy's own Mac apps, not a general tool | macOS, `gh`, Homebrew, the tap checked out | the roypadina tap |
 | [`heeng-keyboard-translator`](heeng-keyboard-translator) | Repairs Hebrew/English wrong-layout typing, per word | Python 3 | any OS |
@@ -127,10 +127,10 @@ These commands keep track of it:
   is safe. `/resume-all` restarts them afterwards.
 - `/finish-session` — before closing: every open, un-done, un-cleaned or owed item with a proposed
   action, plus routines from the session worth turning into a reusable skill or command; acts only
-  on what you pick. Then say `close`: it marks the session done in `agentctl` and
+  on what you pick. Then say `close`: it marks the session done (`claudwork done`, when present) and
   closes the cmux pane — only its own, never someone else's.
 
-**Requires** nothing. `jq`, `agentctl` and cmux are used when present.
+**Requires** nothing. `jq`, `agent-reminders` and cmux are used when present.
 
 → [Plugin README](session-management/README.md) · [Wiki page](https://github.com/roypadina/padina-claude-code-plugins/wiki/session-management)
 

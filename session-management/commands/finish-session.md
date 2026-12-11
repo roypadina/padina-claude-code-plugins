@@ -92,8 +92,8 @@ Only what applies to this session:
   patching or extending it instead. Skip one-offs, trivial one-liners, and routines tied to this
   session's specific data. Never build one in step 2b — each is an open item
   `build <skill|command> <name>: <what it would do, reused where> → create` (at most 3, best first).
-- **Session metadata** — if `agentctl` is on PATH: is the session named/labelled; should it be
-  marked done or flagged?
+- **Reminders** — if `agent-reminders` is on PATH: `agent-reminders list --session self --json`;
+  a reminder this session left that the work made moot → `dismiss <id>`; one still needed → keep it, say when.
 
 - **App release** — if the `finalize-app-release` skill is installed: for every repo this session
   changed, run its state script (Step 1 of that skill). It prints `SKIP` for repos it doesn't cover —
@@ -204,7 +204,7 @@ counts as the user saying `close`); `Keep open` → end with the one-line result
 (`1,3 then close`, `all, close` → run those items, then close). `close the PR` / `close RD-123`
 is an ordinary request, not this. It counts only while your latest message is this close-out
 report or the result of acting on its picks; otherwise ask one line — `Close this session
-(re-check, agentctl done, close pane)? yes/no` — and close only on yes. If the report survives
+(re-check, mark done, close pane)? yes/no` — and close only on yes. If the report survives
 only in a compact summary, or new work happened since it, re-run steps 2–3 first; never close
 from a summary.
 
@@ -214,11 +214,11 @@ from a summary.
    `Closing kills/orphans: <a>; <b>. Close anyway? yes/no` — on no, stop. Otherwise ask nothing.
 2. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/close-own-pane.sh" --dry-run` — says what the close
    would close (`Would close surface:N in workspace:M "<title>": …`). If it says
-   `closed nothing`, run only `agentctl done` (if on PATH), relay its first line, and stop.
+   `closed nothing`, run only `"$HOME/.claude/bin/claudwork" done` (if that file is executable), relay its first line, and stop.
    Otherwise reply one line — `Closed: <n> done, <m> skipped. Closing <what the dry run said>.` —
    then in ONE Bash call, the last tool call of the session, from this main session (never a
    subagent):
-   `command -v agentctl >/dev/null && agentctl done; test -x "$HOME/.claude/bin/claudwork" && "$HOME/.claude/bin/claudwork" touch; bash "${CLAUDE_PLUGIN_ROOT}/scripts/close-own-pane.sh"`
+   `test -x "$HOME/.claude/bin/claudwork" && "$HOME/.claude/bin/claudwork" done; bash "${CLAUDE_PLUGIN_ROOT}/scripts/close-own-pane.sh"`
    On success the session ends. The script closes only this session's own pane — found by
    `$CMUX_SURFACE_ID`, confirmed by its tty — and the workspace only when this pane is provably
    its single surface; a pinned workspace is kept with a fresh shell. In Ghostex it closes this

@@ -7,6 +7,11 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-12
+
+### Changed
+- session-management 0.11.0: no more agentctl. The close marks the session done with `claudwork done` (was `agentctl done` + `claudwork touch`); the recap and the close check this session's Agent Reminders (`agent-reminders list --session self`) instead of agentctl annotations.
+
 ## 2026-12-11
 
 ### Changed

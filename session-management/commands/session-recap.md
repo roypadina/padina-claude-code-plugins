@@ -79,9 +79,8 @@ Only the checks that apply:
   one line with the total, plus each item ≥ 50 MB (`⚠` at ≥ 1 GB). Cleanup itself is `/finish-session`.
 - **PRs** opened or updated here — `gh pr view <n> --json state,reviewDecision,mergeable,statusCheckRollup`
   with the right account; one line each.
-- **Session metadata** — if `agentctl` is on PATH:
-  `agentctl annotations --json | jq --arg id "$CLAUDE_CODE_SESSION_ID" '.[] | select(.sessionId==$id)'`;
-  report only a reminder/due that has passed or a flag that no longer matches reality. It goes on the
+- **Reminders** — if `agent-reminders` is on PATH: `agent-reminders list --session self --json`;
+  report only a reminder that is due or no longer matches reality. It goes on the
   Also line.
 
 ## 3. Report
