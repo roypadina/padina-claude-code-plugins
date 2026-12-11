@@ -10,6 +10,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## 2026-12-11
 
 ### Changed
+- finalize-app-release 0.9.8: demo kit GIF uses bayer dither (sierra left speckles); live-clock demos are checked by eye, not `cmp`
 - finalize-app-release 0.9.7: MeetAlert release builds need `FEEDBACK_ENDPOINT` (in-app reports and usage data); check it in the built app before tagging.
 
 ### Added

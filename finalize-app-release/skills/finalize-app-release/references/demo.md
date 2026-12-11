@@ -48,7 +48,7 @@ dissolves into the first (loops cleanly).
 - A real screen recording (LanGuard: 760×615, no `docs/demo/`) is fine; re-record it by hand, same file names.
 
 ## Verify before it ships
-`render.sh` twice → `cmp` equal output. Sizes within the limits above. Extract frames with `ffmpeg`
+`render.sh` twice → `cmp` equal output (a scene whose menu bar shows the live clock is never byte-identical: compare frame counts and look instead, Agents Monitor 1.20.0). Sizes within the limits above. Look at GIF frame 0 at 100%: the old `sierra2_4a` dither left speckle clusters on smooth wallpaper, so the kit encodes with `bayer` since 0.9.8. Extract frames with `ffmpeg`
 (first, a mid-crossfade, last, poster) and look at them. Then the fable review gate (SKILL § C2).
 
 ## Gotchas
