@@ -28,6 +28,9 @@ only the account changes.
 | "move right now", even mid-work | `… switch --now` (restarts Claude Code at once; only on an explicit ask) |
 | "cancel the move", "don't switch after all" | `… switch --cancel` (drops the pending move, also one the user confirmed; a move the engine queued may come back, `hold on` stops that) |
 | "stay on this account", "stop auto switching" | `… hold on` (`hold off` undoes it; `--all` for every session) |
+| all your work is finished and nothing is left for you to do | `… guard done "<what you finished>"` (idle guard: silences it until the user's next request) |
+| you wait for the user (an answer, a decision, a key) | `… guard wait "<what you need>"` |
+| "turn the idle guard off / on for this session", "what does the guard say" | `… guard off` / `guard on` / `guard status` (new sessions: `config guard on\|off`; the user's choice) |
 | "show the switch log" | `… log -n 20` |
 | "what can I resume here" | `… sessions` (`all`, `--all-dirs` for every folder) |
 | "what are the thresholds" | `… config` (read only) |
@@ -48,6 +51,17 @@ only the account changes.
   SendMessage reach sessions on every profile, and a session keeps its `/rename` name when it moves.
 - **Logins are the user's**: `sessionhopper login <profile>` runs Claude Code's own `claude auth login`.
   Never read, copy or move login or credential files.
+
+## Idle guard
+
+When a supervised session sits idle with its request not marked finished, the guard sends an automatic
+`[sessionhopper] guard …` message (not from the user, not an error) up to three times. Rules:
+
+- **Ending a turn with nothing left to do**: run `guard done "<what>"` first. **Ending it because you wait
+  for the user**: run `guard wait "<what>"`. Both are cheap and keep the guard quiet.
+- **A guard message arrives while you are working on the user's request**: ignore it and carry on.
+- **It arrives while idle**: if work is left, continue it; otherwise run `guard done` / `guard wait`. Say in
+  one line what blocks you only if asked to. Never run `guard done` while work is left just to silence it.
 
 ## Warm-up (opt-in, experimental)
 
