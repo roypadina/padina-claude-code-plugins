@@ -57,11 +57,14 @@ only the account changes.
 When a supervised session sits idle with its request not marked finished, the guard sends an automatic
 `[sessionhopper] guard …` message (not from the user, not an error) up to three times. Rules:
 
-- **Ending a turn with nothing left to do**: run `guard done "<what>"` first. **Ending it because you wait
-  for the user**: run `guard wait "<what>"`. Both are cheap and keep the guard quiet.
-- **A guard message arrives while you are working on the user's request**: ignore it and carry on.
-- **It arrives while idle**: if work is left, continue it; otherwise run `guard done` / `guard wait`. Say in
-  one line what blocks you only if asked to. Never run `guard done` while work is left just to silence it.
+- **All the work is finished:** run `guard done "<what you finished>"` before you end your turn.
+- **The user must answer or act** (a question, an approval, a key, a decision): run `guard wait "<what the user must do>"`.
+  Never use `guard wait` for a pause you chose yourself.
+- **A guard check arrives and you were waiting on the user:** do not act on the open question; run `guard wait` and end your turn.
+- **A check arrives while you are working on the user's request:** ignore it and carry on.
+- **It arrives while idle with work left:** continue the work. Never run `guard done` while work is left just to silence it.
+- The idle time is configurable (`config guard-idle <min>`, 2 to 240, default 20) and the guard can be turned off
+  (`config guard off` for new starts, `guard off` for this session). Those are the user's choice: never change them unasked.
 
 ## Warm-up (opt-in, experimental)
 
