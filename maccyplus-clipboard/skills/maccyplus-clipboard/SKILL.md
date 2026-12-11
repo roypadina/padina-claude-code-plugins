@@ -23,10 +23,10 @@ Not installed → `brew install --cask roypadina/tap/maccyplus` (ask the user fi
 
 ## Leave a value for the user (the main use)
 
-1. Compute the label once per session — the session's name if
-   [agentctl](https://github.com/roypadina/agentctl) knows it, else `<folder>·<session id prefix>`:
+1. Compute the label once per session — the session's name (its `/rename` name; in Ghostex its
+   session title), else `<folder>·<session id prefix>`:
    ```bash
-   L=$(agentctl ls --json 2>/dev/null | python3 -c 'import json,os,sys; sid=os.environ.get("CLAUDE_CODE_SESSION_ID",""); print(next((s.get("name") or s.get("transcriptName") or "" for s in json.load(sys.stdin) if s.get("id")==sid), ""))' 2>/dev/null)
+   L=$(ghostex agents whoami --json 2>/dev/null | jq -r '.title // empty' 2>/dev/null)
    [ -n "$L" ] || L="$(basename "$PWD")·${CLAUDE_CODE_SESSION_ID:0:8}"
    ```
    Label = single line, ≤60 chars. Never put task detail in the label.

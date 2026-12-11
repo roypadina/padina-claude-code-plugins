@@ -37,7 +37,7 @@ No hooks, no agents, no MCP server.
 ## Requirements
 
 - macOS with MaccyPlus **2.8.0+**, running: `brew install --cask roypadina/tap/maccyplus`
-- Optional: [agentctl](https://github.com/roypadina/agentctl) for readable session-name labels;
+- Optional: [Ghostex](https://ghostex.dev) for readable session-name labels (its session title);
   without it the label is `<folder>·<session id prefix>`.
 
 ## Privacy

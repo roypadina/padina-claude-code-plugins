@@ -1,6 +1,6 @@
 {
   "name": "maccyplus-clipboard",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Lets Claude leave SQL queries, shell commands and other values in your MaccyPlus clipboard history, labelled with the session that produced them and a note on where to run them, and read, pin, move, copy, relabel or delete history items.",
   "author": {
     "name": "Roy Padina",
