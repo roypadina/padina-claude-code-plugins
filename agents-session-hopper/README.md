@@ -11,6 +11,7 @@ With it, Claude knows:
 - how messaging sessions on other accounts is turned on (`doctor`, `profiles share`);
 - what warm-up is and how to read its plan (`sessionhopper warmup status [--json]`), without ever turning it on, off or sending a ping unasked;
 - how to list an account's claude.ai cloud jobs (`sessionhopper warmup cloud list <profile>`), never creating, turning off or replacing one unasked;
+- how to tell the idle guard that its work is finished or that it waits for you (`sessionhopper guard done|wait|on|off|status`, AgentsSessionHopper 1.30+);
 - to end its turn when a move is pending, so the move lands cleanly;
 - what to do when a moved session resumes with a `[sessionhopper]` message: redo the interrupted step,
   restart what was running, and carry on;

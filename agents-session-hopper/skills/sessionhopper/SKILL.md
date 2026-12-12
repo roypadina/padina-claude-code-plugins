@@ -54,6 +54,8 @@ only the account changes.
 
 ## Idle guard
 
+(AgentsSessionHopper 1.30+; skip if the command is unknown.)
+
 When a supervised session sits idle with its request not marked finished, the guard sends an automatic
 `[sessionhopper] guard …` message (not from the user, not an error) up to three times. Rules:
 
