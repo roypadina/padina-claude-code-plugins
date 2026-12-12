@@ -25,7 +25,7 @@ STATUS = {"FAIL": ("Fail", "bad", 0), "BROKEN": ("Broken test", "bad", 0), "XPAS
           "DECISION": ("Open decision", "warn", 3), "SKIP": ("Skipped", "muted", 4), "DEFERRED": ("Not built (deferred)", "muted", 5),
           "PASS": ("Pass", "ok", 6), "NOTINPLAN": ("Not built yet", "muted", 7)}
 RED = {"FAIL", "BROKEN", "XPASS", "NORESULT", "FLAKY"}
-PRIVACY = [(re.compile(r"(gh[pousr]_|github_pat_|xox[abpr]-|sk-(ant-)?|tk_)[A-Za-z0-9_-]{8,}"), "[redacted]"),
+PRIVACY = [(re.compile(r"\b(gh[pousr]_|github_pat_|xox[abpr]-|sk-(ant-)?|tk_)[A-Za-z0-9_-]{8,}"), "[redacted]"),
            (re.compile(r"(?i)bearer\s+[A-Za-z0-9._~+/=-]{8,}"), "Bearer [redacted]"),
            (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "[email]"),
            (re.compile(r"/Users/[^/\s\"'<>]+"), "~")]
@@ -69,7 +69,7 @@ def parse_plan(text):
             continue
         if cur is None or not line.strip():
             continue
-        b = re.match(r"^- ([^:]{1,40}):\s*(.*)$", line)
+        b = re.match(r"^- ([^:]{1,40}):\s*(.*)$", line.replace("**", ""))
         if b:
             key, txt = b.group(1).strip(), b.group(2).strip()
             kind = "steps" if re.match(r"(Given|When|Then|And|HARNESS)", key) else "details"
@@ -126,7 +126,7 @@ def evidence(base, items):
     return out
 
 
-def freeze(round_path, history):
+def freeze(round_path):
     base = os.path.dirname(os.path.abspath(round_path))
     r = json.load(open(round_path, encoding="utf-8"))
     for k in ("app", "round", "date", "plan", "before", "after", "recommendation"):
@@ -144,11 +144,7 @@ def freeze(round_path, history):
         r[side]["runs"] = runs_of(base, r[side]["runs"])
     r["scenarios"] = plan
     r["evidence"] = {k: evidence(base, v) for k, v in r.get("evidence", {}).items()}
-    r = scrub(r)
-    os.makedirs(history, exist_ok=True)
-    out = os.path.join(history, f"round-{int(r['round']):02d}.json")
-    json.dump(r, open(out, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
-    return out
+    return scrub(r)
 
 
 # ---------------------------------------------------------------- deriving outcomes
@@ -159,6 +155,8 @@ def outcome(sid, scen, runs, missing="NORESULT"):
     got = [x["results"].get(sid) for x in runs]
     notes = [n for x in runs for n in x["notes"].get(sid, [])]
     seen = [g for g in got if g]
+    if any(g != "SKIP" for g in seen):   # slow-tier tests skip in fast runs and run in full: not flaky
+        seen = [g for g in seen if g != "SKIP"]
     if not seen:
         st = "DEFERRED" if scen["label"] == "DEFERRED" else missing
     elif len(set(seen)) > 1:
@@ -305,7 +303,13 @@ def evid_html(items):
     return out
 
 
-def later_text(sid, n, rounds):
+def later_text(sid, n, rounds, now):
+    if now == "PASS":
+        for lr in rounds:
+            if lr["round"] > n and sid in lr["_after"] and lr["_after"][sid]["status"] != "PASS":
+                return f"Regressed in round {lr['round']}: {STATUS[lr['_after'][sid]['status']][0].lower()}"
+        last = [lr["round"] for lr in rounds if lr["round"] > n and sid in lr["_after"]]
+        return f"Still passing in round {last[-1]}" if last else "No later round yet"
     for lr in rounds:
         if lr["round"] <= n or sid not in lr["_after"]:
             continue
@@ -365,7 +369,7 @@ def render_round(r, rounds, prev):
         h += (f" <span class=note>— {E(c)}</span>" if c else "") + "</summary>"
         h += f"<p class=note>Plan label {E(s['label'])} · layer {E(s['layer'])} · {E(s['area'])} · before → after: {E(delta)}"
         if o["status"] != "PASS" or bug:
-            h += f" · later rounds: {E(later_text(sid, n, rounds))}"
+            h += f" · later rounds: {E(later_text(sid, n, rounds, o["status"]))}"
         h += f" · per run: {E(' '.join(g or '-' for g in o['per_run']))}</p>"
         ev = r.get("evidence", {}).get(sid, [])
         h += "<b>Steps</b>"
@@ -477,8 +481,9 @@ def main():
     if len(a) != 3 or a[1] != "--history":
         die("usage: qa-report.py <round.json> --history <dir>")
     hist = a[2]
-    freeze(a[0], hist)
-    rounds = sorted((json.load(open(f, encoding="utf-8")) for f in glob.glob(os.path.join(hist, "round-*.json"))), key=lambda r: int(r["round"]))
+    new = freeze(a[0])
+    rounds = [json.load(open(f, encoding="utf-8")) for f in glob.glob(os.path.join(hist, "round-*.json"))]
+    rounds = sorted([r for r in rounds if int(r["round"]) != int(new["round"])] + [new], key=lambda r: int(r["round"]))
     for r in rounds:
         r["round"] = int(r["round"])
         r["_before"], r["_after"] = side(r, "before"), side(r, "after")
@@ -492,6 +497,12 @@ def main():
         need = RECS[r["recommendation"]][1]
         if need and LEVELS.index(r["after"]["judgement"]) < LEVELS.index(need):
             die(f"round {r['round']}: recommendation '{r['recommendation']}' needs an after judgement of at least '{need}'")
+    # Validated: only now freeze the new record (a refused round leaves nothing behind).
+    os.makedirs(hist, exist_ok=True)
+    keep = json.loads(json.dumps({k: v for k, v in new.items() if not k.startswith("_")}))
+    for b in keep.get("bugs", []):
+        b.pop("state", None)
+    json.dump(keep, open(os.path.join(hist, f"round-{int(new['round']):02d}.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     written = []
     for idx, r in enumerate(rounds):
         out = os.path.join(hist, f"round-{r['round']:02d}.html")

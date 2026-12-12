@@ -83,12 +83,14 @@ check "$(cat "$w/runs/01.results" 2>/dev/null)" '^A-04 FAIL ' "kept results file
 check "$(cat "$w/runs/01.results.notes" 2>/dev/null)" '^A-02	DemoTests.swift:[0-9]+	' "notes keep expected-failure messages (file:line, no path)"
 check "$(cat "$w/runs/01.results.notes" 2>/dev/null)" '^A-04	DemoTests.swift:[0-9]+	.*not equal' "notes keep real failure messages"
 cp "$w/docs/qa/test-plan.md" "$w/plan.md"
-sed 's/^A-01 PASS/A-01 FAIL/' "$w/runs/01.results" > "$w/runs/02.results"; : > "$w/runs/02.results.notes"
+sed -e 's/^A-01 PASS/A-01 FAIL/' -e 's/^A-06 SKIP/A-06 PASS/' "$w/runs/01.results" > "$w/runs/02.results"; : > "$w/runs/02.results.notes"
+mkdir -p "$w/evidence"; echo 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' | base64 -d > "$w/evidence/a04.png"
 cat > "$w/round.json" <<'EOF2'
 {"app": "Demo", "round": 1, "date": "2026-01-01", "build": "selftest", "plan": "plan.md",
  "before": {"runs": ["runs/01.results"], "judgement": "not-ready", "why": "first run"},
  "after": {"runs": ["runs/0*.results"], "judgement": "not-ready", "why": "A-04 fails"},
  "recommendation": "back-to-dev", "backToDev": "code", "recommendationWhy": "fix A-04",
+ "evidence": {"A-04": [{"file": "evidence/a04.png", "caption": "screen at the failure", "step": "Then"}]},
  "bugs": [{"id": "F-1", "title": "open bug", "scenarios": ["A-02"], "severity": "P1", "status": "open",
            "rootCause": "sum is off", "ticket": {"label": "#1", "url": "javascript:alert(1)"}}]}
 EOF2
@@ -104,9 +106,12 @@ grep -q 'href="javascript' <<<"$page" && { echo "FAIL report: non-http link kept
 grep -qE '(src|href)="https?://' <<<"$page" && { echo "FAIL report: external asset"; fail=1; } || echo "ok   report: no external assets"
 grep -q "$HOME" <<<"$page" && { echo "FAIL report: home path leaked"; fail=1; } || echo "ok   report: no home path"
 [ -f "$w/hist/index.html" ] && echo "ok   index.html written" || { echo "FAIL no index.html"; fail=1; }
-sed -i '' 's/"judgement": "not-ready", "why": "A-04 fails"/"judgement": "beta", "why": "x"/' "$w/round.json"
+check "$page" 'src="data:image/png;base64,' "report: screenshot evidence embedded"
+grep -q 'Flaky[^<]*</span> <span class=id>A-06' <<<"$page" && { echo "FAIL report: slow test (SKIP in fast, PASS in full) shown as Flaky"; fail=1; } || echo "ok   report: slow-tier SKIP + PASS is not Flaky"
+sed -i '' -e 's/"judgement": "not-ready", "why": "A-04 fails"/"judgement": "beta", "why": "x"/' -e 's/"round": 1,/"round": 2,/' "$w/round.json"
 out=$(python3 "$tpl/../scripts/qa-report.py" "$w/round.json" --history "$w/hist" 2>&1); rc=$?
 [ "$rc" = 1 ] && check "$out" 'above what the results allow' "report refuses a judgement above the results" || { echo "FAIL over-judgement exit $rc"; fail=1; }
+[ -e "$w/hist/round-02.json" ] && { echo "FAIL refused round was frozen"; fail=1; } || echo "ok   a refused round leaves nothing in the history"
 
 echo '#### B-01 | P2 | unit | GUARD | now in plan' >> "$w/docs/qa/test-plan.md"
 mkdir "$w/tmp"

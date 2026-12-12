@@ -36,9 +36,10 @@ The plan is committed: no real topics, URLs, home or run-dir paths, or user data
 #### <ID> | <P0|P1|P2> | <layer> | <status> | <title>
 ```
 
-Followed by 3–8 lines: **Given / When / Then** (observable, with numbers and timing), **Evidence**
-(forensics line, issue link, or file:line that makes the status believable), **Today** (what happens now, for
-XFAIL), and the PD id for DECISION.
+Followed by 3–8 bullets, one per line in exactly this form (the round report reads them as the test's steps):
+`- Given: …`, `- When: …`, `- Then: …` (observable, with numbers and timing; `- And: …` and `- HARNESS …: …` allowed), `- Evidence: …`
+(forensics line, issue link, or file:line that makes the status believable), `- Today: …` (what happens now, for
+XFAIL; `- Was: …` after the fix), and the PD id for DECISION.
 
 | Field | Values |
 |---|---|
