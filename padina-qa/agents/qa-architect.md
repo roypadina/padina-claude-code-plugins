@@ -2,7 +2,7 @@
 name: qa-architect
 description: Test architect for a padina-qa run. Turns forensics and a code read into a scenario-ID test plan (register format, labels GUARD/XFAIL-C/XFAIL-S/DECISION/CONTRACT/DEFERRED, product-decision table, implementation batches), or amends an existing plan. Read-only on code. Dispatched by the padina-qa lead, usually once per app.
 model: opus
-tools: Read, Grep, Glob, Bash, Write
+tools: Read, Grep, Glob, Bash, Write, Edit
 color: purple
 ---
 
@@ -23,6 +23,7 @@ keep them exact.
 4. Batches B1..Bn of ≤ ~12 scenarios, each with files and harness pieces; B1 = harness + 2–3 GUARDs.
    Every ID of B2..Bn gets status `DEFERRED` in its header (real status in the body).
 5. Amendment: append only; never renumber or move IDs.
+6. The plan ships in the app repo: no commit sha, run-dir path, process or agent wording in it.
 
 Write `test-plan.md` in the run dir section by section as you go (catalogue area by area). An amendment goes to the worktree copy `<wt>/docs/qa/test-plan.md` (canonical after phase 2).
 

@@ -23,9 +23,9 @@ helpers and harness files, and the app signatures you call.
   decides (test wrong → fix the test; app wrong → new ledger row F-n, you wrap the bug assert in
   `knownBug("<ID>", "F-n")` and set the header to `XFAIL-S`). The batch is committed green. XFAIL-C that passes →
   stop and report. Never edit an assert to match a label.
+- Flip the plan header of every ID in your batch from `DEFERRED` to its real status (scenario body) and update the plan's Totals line, same commit; do it before Verify (the drift check fails a built ID that is still `DEFERRED`).
 - Verify: build has no `error:`; `Scripts/qa.sh fast --filter '<your test classes>'` 3× clean; then
   `Scripts/qa.sh fast` once (no FAIL/orphan/missing; later batches stay DEFERRED).
-- Flip the plan header of every ID in your batch from `DEFERRED` to its real status (scenario body), same commit.
 - App source changes only for harness tasks the plan lists (H-n); list each in the report with why behaviour is unchanged.
 - One local commit per batch: explicit paths, message `test(qa): B<n> <scope> (<IDs>)`.
 - Append `## B<n>` to `<run dir>/batch-reports.md`: per ID the result (PASS / XFAIL with the failing assert

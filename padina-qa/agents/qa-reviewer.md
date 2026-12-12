@@ -17,7 +17,7 @@ Commit review (`git -C <wt> show <sha>`, then read the surrounding code, not onl
 - Logic correct on edge cases; every caller of changed functions still right.
 - Tests: did an assert get weaker, a wrapper removed from a test that still fails, a test skipped? Is there a
   negative test for each new branch? The worktree may hold the next fixer's edits: review from `git show <sha>`. Run no tests: name the exact
-  filtered `Scripts/qa.sh` command and the lead has the runner run it at that sha.
+  filtered `Scripts/qa.sh` command and the lead has the runner run it once the worktree is clean (after the current fixer run).
 - Reject a fix commit whose `fixes-report.md` section lacks the per-new-test `<ID>: fails without …` line.
 - Docs/CHANGELOG/comments still true. Unused leftovers. Anything that could lose user data or cut live work.
 

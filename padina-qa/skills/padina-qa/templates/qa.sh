@@ -64,6 +64,8 @@ awk -v tier="$tier" -v rc="$rc" -v secs="$secs" -v st="$st" '
         }
     }' <(sort "$QA_RESULTS")
 bad=$(awk -v st="$st" '($2 == "XPASS" || $2 == "FAIL") && !($1 ~ /^ZZ-/ && st != "1")' "$QA_RESULTS" | wc -l | tr -d ' ')
+# In full nothing may be skipped (fast skips slowOnly tests on purpose).
+[ "$tier" = full ] && bad=$(( bad + $(awk -v st="$st" '$2 == "SKIP" && !($1 ~ /^ZZ-/ && st != "1")' "$QA_RESULTS" | wc -l) ))
 
 # Strict coverage: plan headers "#### <ID> | P0 | layer | STATUS | title" vs test IDs.
 cov_err=0
@@ -82,8 +84,8 @@ if [ -f "$PLAN" ]; then
     if [ -z "$filter" ]; then
         norun=$(comm -23 "$t.tests" "$t.ran" | tr '\n' ' ' | sed 's/ $//')
         [ -n "$norun" ] && { echo "  no result: $norun (did not run, or not a QACase test)"; cov_err=1; }
-    elif [ ! -s "$t.ran" ]; then
-        echo "  WARNING: the filter matched no scenario test"; cov_err=1
+    elif [ ! -s "$t.ran" ] && [ "${QA_ALLOW_EMPTY:-0}" != 1 ]; then
+        echo "  no scenario test matched the filter (QA_ALLOW_EMPTY=1 to run only other tests)"; cov_err=1
     fi
     # Plan label vs result: a label that no longer matches what the test does fails the run.
     sed -nE 's/^#### ([A-Z]+-[0-9]+[a-z]?) \|[^|]*\|[^|]*\|[[:space:]]*([A-Z-]+)[[:space:]]*\|.*/\1 \2/p' "$PLAN" | sort -u > "$t.labels"

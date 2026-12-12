@@ -43,8 +43,8 @@ ledger's state, phases and Next step, nothing else.
 | `qa-fixer` | sonnet | worktree, one fix group → commit(s) + `fixes-report.md` |
 | `qa-reviewer` | opus; `fable` for batched fix approval within the grant | read-only → `reviews.md` |
 
-Dispatch with the Agent tool, `subagent_type: "padina-qa:<agent>"`, `model: …`, `name: qa-<role>-<id>` (log it in the `dispatched:` line), in the background (pass
-`run_in_background: true` only where the Agent tool has that parameter), and a short prompt: run dir, worktree, the batch/bug ids, anything new since the plan. The standing rules live
+Dispatch with the Agent tool, `subagent_type: "padina-qa:<agent>"`, `model: …`, in the background; pass `name: qa-<role>-<id>` (log it in the `dispatched:` line) and
+`run_in_background: true` only where the Agent tool has those parameters, and a short prompt: run dir, worktree, the batch/bug ids, anything new since the plan. The standing rules live
 in the agent definitions — don't repeat them. If a killed agent's id is known, resume it with SendMessage
 ("continue from <file>") before starting a new one.
 
@@ -62,7 +62,7 @@ in the agent definitions — don't repeat them. If a killed agent's id is known,
 5. Check usage (area profile § Setup) and set the run's budget in the ledger: scenario cap
    (small app ~30–60, large ~150), fable cap (default 2: 1 plan + 1 approval batch).
 6. Lead on opus; on fable, tell the user to switch (`/model opus`) before phase 1. Record `Lead model / ~tokens` in the ledger.
-7. `docs/qa/test-plan.md` already on the base branch → amendment run (§ Amend later): keep plan, CONFIG and helper; refresh only the non-CONFIG part of qa.sh and the helper; no fable.
+7. `docs/qa/test-plan.md` already on the base branch → amendment run (§ Amend later): keep the plan and the CONFIG block; refresh the rest of `qa.sh` and the helper from the templates; no fable.
 
 ## Phase 1 — Forensics (opus, background)
 
@@ -107,13 +107,13 @@ rnd-lead plans F-n+1 ──────┘                                    fi
    which XFAIL flips, new GUARD tests, risks).
 2. **Approval, batched:** one `qa-reviewer` run with `model: "fable"` (grant) or `"opus"` over the whole
    batch of plans → `APPROVED` / `APPROVED-WITH-CHANGES` (must-fixes override the plan) / `REJECTED` (rnd-lead re-plans that group once; the re-approval is opus, never fable).
-3. `qa-fixer` (sonnet): one group per run; the knownBug wrapper is removed only when its test passes; full
+3. `qa-fixer` (sonnet): one group per run (groups that edit the same function: one run, one commit per group, each with its own full fast run and its own review); the knownBug wrapper is removed only when its test passes; full
    `qa.sh fast` before the commit (regression); one local commit per group.
 4. `qa-reviewer` (opus) reviews the commit (`git show <sha>`) while the fixer starts the next group. In the first hand-run 6 of 6
    fix reviews found a real must-fix: never skip it. Must-fixes go as a small separate commit at the start of
    the next fixer run (`fix: F-n review`).
 5. Ledger row: fixed sha, review verdict. Bugs found during the loop (review, run, user) → new ID; the lead writes its plan header, the implementer the test with the bug assert in `knownBug` (red before the fix).
-6. A REJECTED fix commit: the lead decides revert or re-plan (rnd-lead, opus re-approval). Last-run must-fixes go first in the next fixer run. A DECISION XFAIL in triage goes to the PD table, not the Bugs table.
+6. A REJECTED fix commit: the lead decides revert or re-plan (rnd-lead, opus re-approval). The must-fixes of the last fixer run get one more short fixer run. A DECISION XFAIL in triage goes to the PD table, not the Bugs table.
 
 ## Phase 6 — Stabilise (runner)
 
@@ -141,3 +141,8 @@ release step (claims). Keep the worktree until the user decides; remove it only 
 
 Don't re-plan. `qa-architect` (opus) appends (to the worktree plan copy) scenarios/PDs/batches to the existing plan; then phases 3–6 for
 the new IDs only.
+
+Setup of an amendment run (stacked on an earlier QA branch): worktree from that `qa/*` branch (from
+`origin/<base>` once it is merged); refresh `<run dir>/ref/` from the installed plugin; continue the ledger with
+a new section; the lead commits the amended plan (phase 2 rule); after the earlier PR is squash-merged, rebase
+the new branch onto `origin/<base>`.

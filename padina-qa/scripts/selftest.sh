@@ -81,19 +81,27 @@ ls "$w"/tmp/qa-*.log >/dev/null 2>&1 && { echo "FAIL clean run left a log"; fail
 check "$out" 'PASS +2 ' "full tier runs slow test"
 [ "$rc" = 0 ] && echo "ok   exit 0 when only PASS/XFAIL" || { echo "FAIL exit $rc, want 0"; echo "$out" | tail -5; fail=1; }
 
+out=$(cd "$w" && TMPDIR="$w/tmp" QA_WORKERS=2 Scripts/qa.sh full --filter 'test_A09' 2>&1); rc=$?
+check "$out" 'SKIP +1 +A-09' "plain skip is reported by ID"
+[ "$rc" = 1 ] && echo "ok   full tier exits 1 on a SKIP" || { echo "FAIL full SKIP exit $rc, want 1"; fail=1; }
+rm -f "$w"/tmp/qa-*.log
+
 echo '#### A-07 | P2 | unit | GUARD | no test yet' >> "$w/docs/qa/test-plan.md"
-out=$(cd "$w" && QA_WORKERS=2 Scripts/qa.sh fast --filter 'test_A01' 2>&1); rc=$?
+out=$(cd "$w" && TMPDIR="$w/tmp" QA_WORKERS=2 Scripts/qa.sh fast --filter 'test_A01' 2>&1); rc=$?
 check "$out" 'missing: A-07' "plan ID without test is reported"
 [ "$rc" = 1 ] && echo "ok   exit 1 on missing coverage" || { echo "FAIL exit $rc, want 1"; fail=1; }
 
-out=$(cd "$w" && QA_WORKERS=2 Scripts/qa.sh fast --filter 'matches_nothing_xyz' 2>&1); rc=$?
+out=$(cd "$w" && TMPDIR="$w/tmp" QA_WORKERS=2 Scripts/qa.sh fast --filter 'matches_nothing_xyz' 2>&1); rc=$?
 check "$out" '0 scenario tests' "zero results reported"
 [ "$rc" = 1 ] && echo "ok   exit 1 on zero results" || { echo "FAIL zero results exit $rc, want 1"; fail=1; }
-out=$(cd "$w" && Scripts/qa.sh fast --filter 2>&1); rc=$?
+check "$out" 'QA_ALLOW_EMPTY=1' "empty filter names the way out"
+out=$(cd "$w" && TMPDIR="$w/tmp" QA_ALLOW_EMPTY=1 QA_WORKERS=2 Scripts/qa.sh fast --filter 'matches_nothing_xyz' 2>&1)
+grep -q 'no scenario test matched' <<<"$out" && { echo "FAIL QA_ALLOW_EMPTY=1 still complains"; fail=1; } || echo "ok   QA_ALLOW_EMPTY=1 accepts an empty filter"
+out=$(cd "$w" && TMPDIR="$w/tmp" Scripts/qa.sh fast --filter 2>&1); rc=$?
 [ "$rc" = 2 ] && echo "ok   --filter without value: usage error, exit 2" || { echo "FAIL --filter no value exit $rc, want 2"; fail=1; }
 
 cp "$tpl/swift/QACaseSelfTest.swift" "$w/Tests/DemoTests/"
-out=$(cd "$w" && QA_SELFTEST=1 QA_WORKERS=2 Scripts/qa.sh fast --filter ZZQASelfTest 2>&1)
+out=$(cd "$w" && TMPDIR="$w/tmp" QA_SELFTEST=1 QA_WORKERS=2 Scripts/qa.sh fast --filter ZZQASelfTest 2>&1)
 check "$out" 'PASS +1 ' "helper self-test: PASS 1"
 check "$out" 'XFAIL +2 ' "helper self-test: XFAIL 2 (sync + after await)"
 check "$out" 'XPASS +1 +ZZ-02' "helper self-test: XPASS"

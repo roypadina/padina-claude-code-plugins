@@ -15,7 +15,7 @@ Budget: scenario cap <n>, batches <n>, fable cap 2 (spent <n>)   Lead model / ~t
 - [ ] 7. Report + user decisions
 
 ## Next step
-<exact next action, the agent to dispatch and its prompt file>
+<exact next action, the agent to dispatch and what to tell it>
 dispatched: <agent name/id> <what> <HH:MM>
 
 ## Bugs

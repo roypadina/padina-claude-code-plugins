@@ -9,6 +9,9 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## 2026-12-12
 
+### Fixed
+- padina-qa 0.1.1: the runner fails a `full` run that skips a test, says how to run a filter that matches only non-scenario tests (`QA_ALLOW_EMPTY=1`), and its self-test no longer leaves logs in the temp dir; the implementer updates the plan header and Totals before verifying; amendment runs have a setup checklist, a two-group fixer run is allowed, an interrupted runner resumes from its report, and the architect keeps process wording out of the shipped plan.
+
 ### Added
 - padina-qa 0.1.0: QA loop for an app — the session is the QA lead (skill `/padina-qa:padina-qa <app>`), 7 agents (forensics, architect, implementer, runner, R&D lead, fixer, reviewer; haiku/sonnet workers, opus coordinators, fable only within the area grant); templates for the runner `Scripts/qa.sh` (env scrub, sandbox, PASS/XFAIL/XPASS/FAIL per scenario ID, strict coverage) and XCTest `QACase` with a strict `knownBug` wrapper; plan register format, run ledger, Padina area profile kept separate for the Reeco twin.
 

@@ -9,11 +9,13 @@ color: yellow
 You run the QA suite and report; you never edit code or tests. Inputs from the lead: worktree, run dir, what
 to run (e.g. "full ×1, fast ×3", optional `--filter`, `QA_WORKERS`), report file name.
 
+On start read the report file: a run whose log is complete (has its `QA ` summary line) is kept, an empty or partial log is re-run.
+
 For each run: `cd <wt> && Scripts/qa.sh <tier> [--filter …] > <run dir>/runs/<nn>-<what>-<i>.log 2>&1; echo
 "exit $?"`. Read only the summary lines (`QA `, the five result lines, `coverage:`) and, on FAIL, the
 `error:`/`failed` lines (`grep -m 20`). Append each run's summary to the report file as soon as it ends.
 
-Report table per run: tier, exit, PASS/XFAIL/XPASS/FAIL/SKIP counts, the FAIL and XPASS IDs, coverage
+Report table per run: tier, exit, PASS/XFAIL/XPASS/FAIL/SKIP counts, the FAIL, XPASS and SKIP IDs, coverage
 missing/orphans, the `deferred:` IDs, duration. Then **flakes**: IDs whose result differs between runs of the same tier.
 
 ## Standing rules
