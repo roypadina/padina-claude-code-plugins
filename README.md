@@ -3,7 +3,7 @@
 [![Website](https://img.shields.io/badge/website-apps.roypadina-2F62E6)](https://apps.roypadina.synology.me/)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support-F16061?logo=ko-fi&logoColor=white)](https://ko-fi.com/roypadina)
 
-A [Claude Code](https://claude.com/claude-code) plugin marketplace. Small plugins for a terminal-heavy Claude Code workflow: cmux and Ghostex integration, session memory, recaps and close-out, steered compaction with full session backups, the release checklist for my Mac apps, Hebrew/English layout repair, Espanso control, recipe research with parallel subagents, a MaccyPlus clipboard bridge, and native macOS UI/UX design rules.
+A [Claude Code](https://claude.com/claude-code) plugin marketplace. Small plugins for a terminal-heavy Claude Code workflow: cmux and Ghostex integration, session memory, recaps and close-out, steered compaction with full session backups, the release checklist for my Mac apps, Hebrew/English layout repair, Espanso control, recipe research with parallel subagents, a MaccyPlus clipboard bridge, native macOS UI/UX design rules, and an agent-run QA loop for apps.
 
 ```
 /plugin marketplace add roypadina/padina-claude-code-plugins
@@ -45,6 +45,7 @@ Then install whichever you want:
 | [`mac-design`](mac-design) | Design, build and review native macOS UI (SwiftUI + AppKit) to Apple quality, with a ranked-fix audit mode | nothing (`curl`, `jq`, `rg` for live checks and audits) | macOS 14–27 apps |
 | [`ghostex-control`](ghostex-control) | Teaches Claude the Ghostex CLI: own session, new terminal and agent sessions, send, read, wait, close — safely | macOS, Ghostex, `jq` | Ghostex |
 | [`maccabi-health`](maccabi-health) | Maccabi (Kupat Holim) records, lab results explained, appointments; every change waits for your OK | Node 20+, macOS or Linux | Maccabi Online |
+| [`padina-qa`](padina-qa) | QA loop for an app: forensics, scenario-ID plan, suites + runner, run → fix → review → re-test with cheap worker agents | git; the app's test toolchain (Swift/XCTest adapter bundled) | Swift apps (others with an adapter) |
 
 Minimum Claude Code version: not pinned. The plugins use only commands, skills, hooks and agents, so any
 release with plugin marketplaces works.
@@ -288,6 +289,18 @@ Keychain; a refused sign-in is never retried. Unofficial, not affiliated with Ma
 
 ---
 
+### [`padina-qa`](padina-qa) — a QA run that finds real bugs and stays honest about them
+
+Point it at an app. Forensics on its real logs, crash reports and bug reports comes first; then a test plan with
+scenario IDs, test suites with a strict plan-to-test coverage check and a runner, then a loop: run → plan a fix →
+approve → fix → review → re-test with full regression. Open bugs stay in the suite as expected failures that turn
+red the day they are fixed. Your session is the QA lead and keeps the ledger on disk, so a run survives restarts;
+haiku and sonnet workers do the work, opus plans and reviews.
+
+→ [Plugin README](padina-qa/README.md)
+
+---
+
 ## Repository layout
 
 ```
@@ -306,6 +319,7 @@ obsidian-vault-manager/           plugin: scripts/, skills/
 mac-design/                       plugin: skills/ (with references and a HIG fetch script)
 ghostex-control/                  plugin: skills/ (with a CLI reference)
 maccabi-health/                   plugin: scripts/ (Node CLI + vendored sign-in module), skills/
+padina-qa/                        plugin: agents/, scripts/ (template self-test), skills/ (with templates)
 ```
 
 Each plugin directory is self-contained and follows the standard Claude Code plugin layout —

@@ -1,0 +1,48 @@
+# Stack note: Swift / XCTest (macOS)
+
+The lead copies this file into `<run dir>/ref/STACK.md`; implementers, fixers and the architect read it there.
+
+## Files
+- `QACase.swift` (this folder) → copy into every test target that holds scenario tests.
+- `QACaseSelfTest.swift` → copy next to it in phase 2, run once (command in its header), then delete the copy.
+- `qa.sh` CONFIG for SwiftPM needs no change: `run_tests` = `swift test --parallel --num-workers $QA_WORKERS
+  [--filter …]`, `test_ids` greps `func test_<AREA><NN>[a-z]_`. Xcode-project apps: replace `run_tests` with
+  the `xcodebuild test` line the repo already uses (no host app; app-hosted runs need the user's OK).
+
+## Writing scenario tests
+- Class: `final class <Area>QATests: QACase`. Name: `func test_Q01_<camelCase>()` for scenario `Q-01`
+  (`test_Q01b_…` for `Q-01b`). One scenario per test method; the runner keys results by the name.
+- Open bug: `knownBug("Q-02", "<forensics ref or issue>") { XCTAssert… }` around only the asserts that encode
+  the bug. Setup failures: `XCTFail("HARNESS: <what>")` (stays a real failure).
+- Slow (`it-slow`): first line `try slowOnly()`.
+- If you override `tearDown()`, end it with `super.tearDown()` (QACase writes the result line there).
+- A process the test spawns (built app/CLI) gets an explicit minimal environment: HOME and the app's state variable inside `sandbox`; never the inherited one.
+- Files and state: `sandbox` (a per-test dir under `$QA_SANDBOX`) for every path the code under test writes.
+- Settings: never `UserDefaults.standard` or the app's real suite. Use `UserDefaults(suiteName: "qa.\(UUID())")!`
+  and `removePersistentDomain(forName:)` in `tearDown`. A changed `HOME` does NOT redirect
+  `UserDefaults.standard`, `NSHomeDirectory()` or `FileManager` home URLs reliably: code that reads them must
+  take the store/path as a parameter (a harness task in B1, smallest injection possible).
+- `knownBug` takes a sync closure: `await` first, assert inside. `@MainActor` core types → `@MainActor final class
+  <Area>QATests: QACase` with `async throws` methods:
+  ```swift
+  func test_Q03_x() async throws {
+      let got = await model.load()
+      knownBug("Q-03", "ref") { XCTAssertEqual(got, 3) }
+  }
+  ```
+- Swift Testing (`@Test`) suites are not covered by `QACase`; write scenario tests in XCTest (both can live in
+  one target).
+
+## Baseline (phase 0, before qa.sh is installed)
+- Command: `env -i HOME="$HOME" PATH="$PATH" TMPDIR="$(mktemp -d)" <app state-dir variable>=<tmp> swift test >
+  <run dir>/runs/00-baseline.log 2>&1`. Exclude a GUI/app-hosted test target with `--skip <Target>` (add the same to `run_tests` in qa.sh).
+- Counts: XCTest `Executed N tests, with K skipped` (sum per bundle, ignore the duplicate "All tests" line) +
+  Swift Testing `Test run with N tests in M suites` (ignore the 0-test lines).
+- Env gates: `grep -rhoE 'environment\["[A-Z_]+"\]' Sources Tests | sort -u`. Scrub every gate that turns on
+  live/GUI/real-state behaviour (add it to qa.sh `SCRUB_RE`) and point the app's state-dir variable at the
+  sandbox in `run_tests`.
+
+## Running
+Only `Scripts/qa.sh fast|full [--filter '<Class or test regex>']` — it scrubs the environment and sets
+`QA_SANDBOX` / `QA_RESULTS`. A plain `swift test` skips the result lines and the coverage check.
+Isolation is a denylist (`SCRUB_RE` in qa.sh) while the baseline starts from `env -i`: grep the app for env gates (§ Baseline) and add each to `SCRUB_RE`, else it reaches the tests through qa.sh.

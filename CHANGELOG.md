@@ -9,6 +9,9 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## 2026-12-12
 
+### Added
+- padina-qa 0.1.0: QA loop for an app — the session is the QA lead (skill `/padina-qa:padina-qa <app>`), 7 agents (forensics, architect, implementer, runner, R&D lead, fixer, reviewer; haiku/sonnet workers, opus coordinators, fable only within the area grant); templates for the runner `Scripts/qa.sh` (env scrub, sandbox, PASS/XFAIL/XPASS/FAIL per scenario ID, strict coverage) and XCTest `QACase` with a strict `knownBug` wrapper; plan register format, run ledger, Padina area profile kept separate for the Reeco twin.
+
 ### Changed
 - finalize-app-release 0.9.9: `release-state.sh` GAPs when another session is still working on or leading the same app, or when this session has not claimed it and run `app-work ready` (optional registry CLI `$APPS_ROOT/.claude/bin/app-work`; no line when it is absent).
 - agents-session-hopper 0.5.0: idle guard commands (guard done/wait/on/off/status) for AgentsSessionHopper 1.30.0

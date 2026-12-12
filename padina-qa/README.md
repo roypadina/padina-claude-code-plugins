@@ -1,0 +1,79 @@
+# padina-qa
+
+A QA loop for an app, run by Claude Code agents. Point it at an app: it mines the real logs and bug reports,
+plans the tests with scenario IDs, builds the suites, the coverage check and a runner, then loops
+run → fix → review → re-test with regression until the suite is green. Your session is the QA lead; cheap
+worker agents do the work.
+
+Built for Roy's setup (his Mac apps, ClaudWork folders, AgentsSessionHopper): everything specific to it is in
+`skills/padina-qa/references/area-padina.md` — edit that file for yours.
+
+```
+/plugin marketplace add roypadina/padina-claude-code-plugins
+/plugin install padina-qa@padina
+```
+
+Then: `/padina-qa:padina-qa <app repo dir or path>` (also `resume`, `status`), or just ask Claude to "QA <app>".
+
+## The problem
+
+Asking one agent to "write tests and fix the bugs" gives tests that encode today's behaviour, fixes nobody
+reviewed, and a run that dies when the session restarts. A good QA run needs evidence first, a plan with IDs,
+tests that stay honest about open bugs, a review gate on every fix, and state on disk so the run survives.
+
+## What you get
+
+| Piece | What it does |
+|---|---|
+| Skill `padina-qa` | The QA lead's procedure: setup + baseline, forensics, plan, test batches, full run + triage, fix loop, stabilisation, report. Phases, rules, resume and amend steps. |
+| 7 agents | `qa-forensics` (opus, read-only), `qa-architect` (opus; fable within the grant), `qa-implementer` (sonnet), `qa-runner` (haiku), `qa-rnd-lead` (opus, read-only), `qa-fixer` (sonnet), `qa-reviewer` (opus; fable for batched fix approval within the grant). Their standing rules live in the definitions, so each dispatch is a few lines. |
+| `templates/qa.sh` | The app's runner: scrubs the session environment, gives tests a temp sandbox, prints PASS / XFAIL / XPASS / FAIL / SKIP per scenario ID, and fails on any FAIL, any XPASS, a test not in the plan, or a plan ID with no test (unless `DEFERRED`). `fast` and `full` tiers. |
+| `templates/swift/` | `STACK.md` (test naming, sandbox and settings rules, test command) and `QACase.swift`, the XCTest base class: one result line per scenario, `knownBug(id) { }` (strict expected failure: green while the bug lives, red the day it is fixed so the label must flip), `slowOnly()`, a per-test `sandbox` dir. |
+| `references/plan-format.md` | The plan register: `#### <ID> \| P0 \| layer \| STATUS \| title`, labels GUARD / XFAIL-C / XFAIL-S / DECISION / CONTRACT / DEFERRED, the first-run rule, the product-decision table, batches. |
+| `references/ledger-template.md` | The run ledger: phases, "Next step" + `dispatched:` line, bugs, fable spend. |
+| `references/area-padina.md` | Everything specific to Roy's setup: app locations, setup (run dir, claims, usage), forensics sources, isolation, accounts, fable grant, report. |
+
+What one run leaves behind, in the app repo on a local `qa/<topic>` branch (never pushed by the plugin):
+`docs/qa/test-plan.md`, `Scripts/qa.sh`, the scenario tests and their fixes. In the run dir: the ledger,
+forensics, plans, batch/fix/review reports and run logs.
+
+## How it keeps cost down
+
+- haiku runs tests, sonnet writes tests and fixes, opus does forensics, plans and reviews; `model` is passed on
+  every dispatch.
+- Fable only where the area profile allows (here: the first test plan per app and batched fix approval, one
+  agent at a time); when the fable limit is hit, an opus planner.
+- Plan once per app, amend later. Read-only design runs beside the single writer; reviews run while the
+  next fix is written.
+
+## Requirements
+
+- Claude Code with plugin agents.
+- The app's test toolchain. The bundled stack is Swift/XCTest (`swift test`); another stack needs a
+  `templates/<stack>/` folder with its `STACK.md` and a helper that writes one result line per test to
+  `$QA_RESULTS`, plus the CONFIG block of `qa.sh`.
+- bash, sed, awk, comm, git.
+
+## Twin: the Reeco QA plugin
+
+A Reeco twin of this plugin is planned in the Reeco plugin marketplace. Area-specific parts are kept
+in `references/area-padina.md` (the skill and the agents only point at its sections) and stack-specific parts in
+`templates/<stack>/`, so the twin will swap the area file and add its own stack folder. **Once it exists, any change to this plugin
+must be checked against the twin and ported where it fits**; differences that are area-specific are fine, note
+why in both READMEs.
+
+## Self-test
+
+`scripts/selftest.sh` builds a throwaway Swift package from the templates and checks the runner's summary,
+coverage and exit codes (~1 min, temp dir only).
+
+## Layout
+
+```
+.claude-plugin/plugin.json
+agents/qa-*.md                      the 7 worker/coordinator agents
+skills/padina-qa/SKILL.md           the QA lead's procedure
+skills/padina-qa/references/        plan format, ledger template, area profile (Padina)
+skills/padina-qa/templates/         qa.sh runner, swift/ (STACK.md, QACase.swift, QACaseSelfTest.swift)
+scripts/selftest.sh                 template self-test
+```

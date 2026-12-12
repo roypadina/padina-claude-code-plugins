@@ -185,6 +185,19 @@
         "medical-records",
         "appointments"
       ]
+    },
+    {
+      "name": "padina-qa",
+      "source": "./padina-qa",
+      "description": "QA loop for an app: forensics on real logs and bug reports, a scenario-ID test plan, suites with strict coverage and a runner, then run → fix → review → re-test with regression — cheap worker agents, your session as QA lead.",
+      "category": "development",
+      "keywords": [
+        "qa",
+        "testing",
+        "regression",
+        "agents",
+        "swift"
+      ]
     }
   ]
 }
