@@ -63,6 +63,9 @@ One page per round (a round = phases 4–6 of a first or amendment run), plain H
   UI), its timing, and per run the command, commit and timings; scrubbed, size-capped, kept for the last 5 rounds.
 - **Test plan:** the plan as it stood that round, by topic, with each scenario's purpose, steps, expected result
   and the tests that implement it (linked on GitHub at the round's commit). Every ID links to it.
+- **Tabs, filters, links:** five tabs (Summary, Tests, Bugs & fixes, Test plan, Evidence & runs); the Tests tab
+  filters by status, priority, how it runs, topic and text and sorts by topic, problems first, priority, ID or name.
+  Test source links go to GitHub only once the commit is pushed; before that they open the local file.
 - **Index:** every round with its verdict, a per-scenario history across rounds, bugs across rounds.
 
 Scripts decide pass/fail; an agent only inspects (diagnoses a red run or a flake, judges an `agent`-layer check).
@@ -122,6 +125,8 @@ Port items for the twin (not built there yet):
 - 0.3.0 on-screen rule: plan layer `screen` (exempt in `qa.sh`, shown in the report), SKILL.md § On-screen
   checks (ask before each run, headless first), area profile § Isolation (how Roy is asked).
 - 0.3.0 report tabs: Summary, Tests, Bugs & fixes, Test plan, Evidence & runs (CSS only, deep links switch tab).
+- 0.3.1 report: source links only to pushed commits (else the local file), readable run details and evidence,
+  filters + sorting on Tests / Test plan (inline script, progressive enhancement).
 
 ## Self-test
 

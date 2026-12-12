@@ -10,12 +10,14 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## 2026-12-13
 
 ### Added
+- padina-qa 0.3.1: filters and sorting on the report's Tests tab (status, priority, how it runs, topic, search; sort by topic, problems first, priority, ID, name; "N of M tests", Clear) and filters on the Test plan tab; small inline script, state kept in the URL, everything visible without script.
 - padina-qa 0.3.0 (feedback from the SmartHiddenBar round): an independent reality check twice per round (`qa-checker`, opus by default, fable only where the area profile allows it) that works blind first — app source without the QA plan and tests plus raw field data — then checks the run's claims: pass A after triage (bugs real and reachable, product-decision defaults backed by field data, missed bugs), pass B after the fix loop (each fix correct and complete for every field variant). `qa.sh` compiles the whole app in `full` (`build_app`, compile-only) and fails a duplicate plan ID; `scripts/version-check.sh` stops a run on a stale cached skill; STACK.md has a recipe for apps not built by SwiftPM. The round report has tabs (Summary, Tests, Bugs & fixes, Test plan, Evidence & runs) and shows the check's verdict per bug.
 
 ### Changed
 - padina-qa 0.3.0: plan-format requires every DECISION and case-naming GUARD to discriminate (`- Discriminates:`, proved once by mutation) and a decision default that changes today's behaviour to cite field data; reviewers and the R&D lead check every field variant of an incident; only the lead allocates new scenario IDs; agents override the app repo's CLAUDE.md (no push, no install builds) and create their output file before the first long read; fixes carry the area's CHANGELOG/guide extras. On-screen checks (anything that opens windows or menus or takes focus) are their own plan layer `screen`: headless first, never in `qa.sh` or stabilise runs, and each run needs the owner's explicit OK (Padina: Roy's rule).
 
 ### Fixed
+- padina-qa 0.3.1: the round report links a test's source on GitHub only when its commit is on a remote branch (checked live, full sha); a local-only commit links the local file, marked "local, not pushed yet" — no dead "Ref is invalid" links; re-rendering after the push switches to GitHub. Run details show as a readable table (command, tier, start, duration, exit, commit, app build, OS, workers) with only a count of removed session variables; evidence text files show inline (capped), JSON as tables, raw files as a secondary link.
 - finalize-app-release 0.9.10: `release-state.sh` no longer reports a GAP for the app-work registry after a finished release (`app-work done` clears the entry; a release tag on HEAD now reads as INFO).
 
 ## 2026-12-12

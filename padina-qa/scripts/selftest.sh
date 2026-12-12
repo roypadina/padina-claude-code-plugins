@@ -105,6 +105,10 @@ cp "$w/docs/qa/test-plan.md" "$w/plan.md"
 sed -e 's/^A-01 PASS/A-01 FAIL/' -e 's/^A-06 SKIP/A-06 PASS/' "$w/runs/01.results" > "$w/runs/02.results"; : > "$w/runs/02.results.notes"
 printf '%s\n' "$out" > "$w/runs/03.log"
 mkdir -p "$w/evidence"; echo 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' | base64 -d > "$w/evidence/a04.png"
+# The demo is a git repo, so the report can tell a pushed commit (GitHub link) from a local one (local file link).
+git -C "$w" init -q && printf '.build/\n.remote.git/\nhist/\ntmp/\n' > "$w/.git/info/exclude" && git -C "$w" add -A \
+    && git -C "$w" -c user.name=qa -c user.email=qa@example.invalid commit -qm demo
+sha=$(git -C "$w" rev-parse --short HEAD); full=$(git -C "$w" rev-parse HEAD)
 cat > "$w/round.json" <<'EOF2'
 {"app": "Demo", "round": 1, "date": "2026-01-01", "build": "selftest", "plan": "plan.md",
  "before": {"runs": ["runs/01.results"], "judgement": "not-ready", "why": "first run"},
@@ -117,11 +121,12 @@ cat > "$w/round.json" <<'EOF2'
  "bugs": [{"id": "F-1", "title": "open bug", "scenarios": ["A-02"], "severity": "P1", "status": "open",
            "rootCause": "sum is off", "check": "REAL; fix CORRECT", "ticket": {"label": "#1", "url": "javascript:alert(1)"}}]}
 EOF2
+sed -i '' "s/abc1234/$sha/" "$w/round.json"
 rep=$tpl/../scripts/qa-report.py
 out2=$(python3 "$rep" "$w/round.json" --history "$w/hist" 2>&1); rc=$?
 [ "$rc" = 0 ] && echo "ok   report generated" || { echo "FAIL report exit $rc: $out2"; fail=1; }
 page=$(cat "$w/hist/round-01.html" 2>/dev/null)
-row() { grep -q "data-id='$1' data-status='$2'" <<<"$page" && echo "ok   report: $1 is $2 ($3)" || { echo "FAIL report: $1 not $2 ($3)"; fail=1; }; }
+row() { grep -qE "data-id='$1'[^>]* data-status='$2'" <<<"$page" && echo "ok   report: $1 is $2 ($3)" || { echo "FAIL report: $1 not $2 ($3)"; fail=1; }; }
 row A-04 FAIL "real failure"
 row A-15 FAIL "two tests on one ID: any FAIL wins"
 row A-01 FLAKY "result differs between runs"
@@ -136,12 +141,22 @@ check "$page" 'Checked by agent' "report: inspection shown"
 check "$page" '03.log</td><td>summary only' "report: a summary-only run is counted"
 check "$page" 'real failure &lt;script&gt;' "report: plan text is escaped"
 check "$page" 'href="round-01/evidence/after-01/A-01/then-output.txt"' "report: evidence of a passing test is linked"
+check "$page" '<pre>sum\(1, 2\) = 3</pre>' "report: a text evidence file is shown inline, raw file secondary"
+check "$page" 'Session variables removed</th><td>[0-9]+ agent/session variables removed' "report: run details as a table, removed variables only counted"
+grep -q 'CLAUDE_CODE_QA_SELFTEST_LEAK' <<<"$page" && { echo "FAIL report: removed variable names shown"; fail=1; } || echo "ok   report: removed variable names not shown"
 check "$page" "src=.data:image/png;base64," "report: the lead's screenshot is embedded"
 check "$page" '<nav class=tabs>.*href=.#tab-summary.*href=.#tab-tests.*href=.#tab-bugs.*href=.#tab-plan.*href=.#tab-evidence' "report: tab nav with 5 tabs"
 for t in summary tests bugs plan evidence; do check "$page" "<section class=tab id=.tab-$t." "report: section tab-$t"; done
 check "$page" 'Independent check</th>.*REAL; fix CORRECT</td>' "report: bug check shown in the Bugs & fixes table"
-check "$page" "<tr class=plan-s id='plan-A-04'>" "report: plan ID link target exists in the plan tab"
-check "$page" 'example/demo/blob/abc1234/Tests/DemoTests/DemoTests.swift#L[0-9]+' "report: test source linked at the round's commit"
+check "$page" "<tr class=plan-s id='plan-A-04'" "report: plan ID link target exists in the plan tab"
+check "$page" "data-id='A-04' data-p='P2' data-how='auto' data-topic='A' data-status='FAIL'" "report: test rows carry filter facets (priority, how, topic, status)"
+check "$page" "id='plan-A-16' data-id='A-16' data-p='P2' data-how='live'" "report: plan rows carry filter facets"
+check "$page" 'setup\("tab-tests", "details.t", true' "report: inline filter/sort script (progressive enhancement)"
+check "$page" 'DemoTests.swift:[0-9]+</code> · <a href="[^"]*Tests/DemoTests/DemoTests.swift">local file</a> <span class=note>\(local, not pushed yet' "report: unpushed commit links the local file"
+grep -q '/blob/' <<<"$page" && { echo "FAIL report: GitHub link for a commit that is not pushed"; fail=1; } || echo "ok   report: no GitHub link while the commit is not pushed"
+git init -q --bare "$w/.remote.git" && git -C "$w" remote add origin "$w/.remote.git" && git -C "$w" push -q origin HEAD:main 2>/dev/null
+python3 "$rep" "$w/round.json" --history "$w/hist" > /dev/null 2>&1
+check "$(cat "$w/hist/round-01.html")" "example/demo/blob/$full/Tests/DemoTests/DemoTests.swift#L[0-9]+\">on GitHub at $sha" "report: once pushed, re-rendering links GitHub at the full sha"
 [ -f "$w/hist/round-01/evidence/after-01/A-01/screen.png" ] && echo "ok   report: test screenshot copied" || { echo "FAIL screenshot not copied"; fail=1; }
 cp="$w/hist/round-01/evidence/after-01/A-04/when-input.txt"
 grep -q '\[redacted\]' "$cp" 2>/dev/null && ! grep -q tk_abcdef "$cp" && echo "ok   report: token in evidence scrubbed" || { echo "FAIL token not scrubbed in evidence copy"; fail=1; }

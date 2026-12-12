@@ -58,7 +58,7 @@ python3 <skill dir>/scripts/qa-report.py <run dir>/round.json --history <history
  "build": "qa/<topic> from <base sha> (<version>) to <last sha>",
  "scope": "<one line: what this round covered>",
  "plan": "<path of the plan at the end of the round>",
- "source": {"url": "https://github.com/<owner>/<repo>", "commit": "<sha; default: the after runs' commit>"},
+ "source": {"url": "https://github.com/<owner>/<repo>", "commit": "<sha; default: the after runs' commit>", "repo": "<optional: the git checkout, default the plan's worktree>"},
  "before": {"runs": ["runs/r1-before-*.results"], "judgement": "<level>", "why": "<one line>"},
  "after":  {"runs": ["runs/r1-after-*.results"], "judgement": "<level>", "why": "<one line>"},
  "recommendation": "keep-testing | back-to-dev | beta | ga",
@@ -112,7 +112,10 @@ and refuses a higher one unless `capOverride` says why (shown in red under the v
 
 ## What the page shows
 
-Five tabs (pure HTML/CSS, no JavaScript: `:target` + `:has()`; Summary is the default; print shows all five). Every ID link
+Five tabs (pure HTML/CSS: `:target` + `:has()`; Summary is the default; print shows all five). One small inline
+script adds filters and sorting to Tests (status, priority, how it runs, topic, search; sort by topic, problems
+first, priority, ID, name; "N of M", Clear) and filters to Test plan; state lives in the query string
+(`?st=FAIL&p=P0#tab-tests`), the hash stays the tab; without script everything shows. Every ID link
 (`#test-ID`, `#plan-ID`, `#bug-ID`) opens the right tab; anchors sit on rows, never inside a closed `<details>`.
 
 - **Summary:** verdict cards (before, after, recommendation), the cap, count cards (passed, failed or flaky, known bugs,
@@ -128,6 +131,15 @@ Five tabs (pure HTML/CSS, no JavaScript: `:target` + `:has()`; Summary is the de
 - **Test plan:** per topic a table (ID, name, how it runs, implemented by: test + file:line linked on GitHub at the
   round's commit); open a row for purpose, steps and expected result. Also the changes to the plan.
 - **Evidence & runs:** the runs behind the results with links to their run details.
+
+**Source links:** a test's file links to GitHub (`source.url`, full sha) only when the round's commit is on a remote
+branch of the local repo (`source.repo`, else the plan's git worktree; one `git fetch` per run, checked again at
+every re-render, so pushing the branch and re-rendering fixes the links). Otherwise the link opens the local file
+(relative path) and says "local, not pushed yet"; no repo and no pushed answer = plain path, no link.
+
+**Evidence and run details for a reader:** text evidence shows inline (first 4 KB, `<pre>`), JSON evidence as a
+table, screenshots inline; each with a secondary raw-file link. A run's `run.json` shows as a table (command, tier,
+start, duration, exit, commit, app build, OS, workers) with only the count of removed session variables.
 
 Status words: ✅ Passed · ❌ Failed · 🛠️ Test broken (failure with `HARNESS:`) · ❗ Fixed, still marked as a known bug
 (XPASS) · 🔀 Flaky · ❔ No result · 🐞 Known bug (XFAIL) · ⚖️ Waits on a decision · 👀 Waits for inspection · ⏭️ Skipped ·

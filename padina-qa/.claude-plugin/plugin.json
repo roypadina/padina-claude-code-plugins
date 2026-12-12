@@ -1,6 +1,6 @@
 {
   "name": "padina-qa",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Point it at an app: forensics on real logs and bug reports, a scenario-ID test plan, test suites with strict coverage and a runner, then a run → fix → review → re-test loop with regression, an independent reality check of bugs and fixes, and an HTML report after every round. Your session is the QA lead; scripts run the tests, sonnet workers write tests and fixes, opus plans and reviews.",
   "author": {
     "name": "Roy Padina",

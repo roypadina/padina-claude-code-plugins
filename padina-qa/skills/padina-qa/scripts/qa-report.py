@@ -10,7 +10,7 @@ index.html, and drops the evidence files of rounds older than the newest N (defa
 Exit 1: invalid record, a judgement above what the results allow, or private-looking text left after scrubbing.
 Python 3 stdlib only; the pages use no external assets (evidence files are linked relative to the page).
 """
-import glob, html, json, os, re, shutil, sys
+import glob, html, json, os, re, shutil, subprocess, sys, urllib.parse
 from collections import Counter, OrderedDict
 
 ID = r"[A-Z]+-[0-9]+[a-z]?"
@@ -41,6 +41,32 @@ PRIVACY = [(re.compile(r"\b(gh[pousr]_|github_pat_|xox[abpr]-|sk-(ant-)?|tk_)[A-
            (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "[email]"),
            (re.compile(r"/Users/[^/\s\"'<>]+"), "~")]
 FILE_CAP, ROUND_CAP = 256 * 1024, 50 * 1024 * 1024
+
+
+def git(repo, *args):
+    try:
+        p = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, timeout=30,
+                           env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        return p.stdout.strip() if p.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+_PUSHED, _FETCHED = {}, set()
+
+
+def pushed(src):
+    """Is the round's commit on a remote branch? Checked live when the local repo still exists (one fetch per repo
+    per run), else the answer frozen with the round. Unknown = not pushed: never link a commit GitHub may not have."""
+    repo, full = os.path.expanduser(src.get("localRepo", "")), src.get("commitFull", "")
+    if repo and full and os.path.isdir(repo):
+        if (repo, full) not in _PUSHED:
+            if repo not in _FETCHED:
+                git(repo, "fetch", "-q", "--all")
+                _FETCHED.add(repo)
+            _PUSHED[(repo, full)] = bool(git(repo, "branch", "-r", "--contains", full))
+        return _PUSHED[(repo, full)]
+    return bool(src.get("pushed"))
 
 
 def die(msg):
@@ -237,6 +263,13 @@ def load(round_path):
     src = r.setdefault("source", {})
     if not src.get("commit"):
         src["commit"] = next((x["details"].get("commit") for x in r["after"]["runs"] if x["details"]), "") or ""
+    # The repo the tests live in (source.repo, else the plan's git worktree): full sha + whether it is pushed.
+    top = git(os.path.join(base, src["repo"]) if src.get("repo") else os.path.dirname(os.path.join(base, r["plan"])),
+              "rev-parse", "--show-toplevel")
+    full = top and src.get("commit") and git(top, "rev-parse", "--verify", "--quiet", src["commit"] + "^{commit}")
+    if full:
+        src["commitFull"], src["localRepo"] = full, top
+        src["pushed"] = pushed(src)
     return r
 
 
@@ -409,7 +442,7 @@ nav.tabs a:hover{background:var(--bg2)}
 body:not(:has(:target)) nav.tabs a[href="#tab-summary"],body:has(#tab-summary:target,#tab-summary :target) nav.tabs a[href="#tab-summary"],
 body:has(#tab-tests:target,#tab-tests :target) nav.tabs a[href="#tab-tests"],body:has(#tab-bugs:target,#tab-bugs :target) nav.tabs a[href="#tab-bugs"],
 body:has(#tab-plan:target,#tab-plan :target) nav.tabs a[href="#tab-plan"],body:has(#tab-evidence:target,#tab-evidence :target) nav.tabs a[href="#tab-evidence"]{background:var(--link);color:var(--bg)}
-tr.plan-s:target td{background:var(--warnb)}:target{scroll-margin-top:64px}tr.plan-s td:first-child{white-space:nowrap}table.plan details summary{cursor:pointer;font-weight:600}
+tr.plan-s:target td{background:var(--warnb)}table.kv th{text-align:left;font-weight:600;padding-right:12px;white-space:nowrap}table.kv td{word-break:break-word}details.evf>summary{cursor:pointer}.fbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 12px}.fbar select,.fbar input,.fbar button{font:inherit;padding:3px 6px}.flat .grp{display:none}[hidden]{display:none!important}details.evf pre{max-height:24em;overflow:auto}:target{scroll-margin-top:64px}tr.plan-s td:first-child{white-space:nowrap}table.plan details summary{cursor:pointer;font-weight:600}
 @media print{.tab{display:block!important}nav.tabs{display:none}}
 ul.files{margin:4px 0;padding-left:20px}
 """
@@ -457,6 +490,81 @@ class Ctx:
 
 def how_it_runs(s):
     return EXTERNAL.get(s["layer"], "Automated")
+
+
+def facets(sid, s, status=None):
+    """data-* attributes the filter bar reads (the page works without them)."""
+    how = s["layer"] if s["layer"] in EXTERNAL else "auto"
+    st = f" data-status='{status}' data-rank='{STATUS[status][3]}'" if status else ""
+    return f" data-p='{E(s['priority'])}' data-how='{how}' data-topic='{E(letters(sid))}'{st}"
+
+
+# Filter bar + sorting for the Tests and Test plan tabs: progressive enhancement (no script = everything shown);
+# state in the query string (?st=FAIL&p=P0&sort=status) so reloads and links keep it; the #hash stays the tab.
+FILTER_JS = r"""
+(function () {
+  var HOW = {auto: "Automated", live: "Automated (live)", screen: "On-screen", agent: "Agent-inspected", manual: "Manual"};
+  var q = new URLSearchParams(location.search);
+  function opts(rows, key, label) {
+    var seen = {}, out = [];
+    rows.forEach(function (r) { var v = r.dataset[key]; if (v && !seen[v]) { seen[v] = 1; out.push(v); } });
+    return out.sort().map(function (v) { return "<option value='" + v + "'>" + (label ? label(v) : v) + "</option>"; }).join("");
+  }
+  function setup(tab, sel, withStatus, unit) {
+    var sec = document.getElementById(tab);
+    if (!sec) return;
+    var rows = [].slice.call(sec.querySelectorAll(sel));
+    if (!rows.length) return;
+    var home = rows.map(function (r) { return [r, r.parentNode, r.nextSibling]; });
+    var bar = document.createElement("div");
+    bar.className = "fbar";
+    var stLabel = function (v) { var r = sec.querySelector(sel + "[data-status='" + v + "'] .b"); return r ? r.textContent.trim() : v; };
+    bar.innerHTML = (withStatus ? "<select data-k='st' aria-label='Status'><option value=''>Any status</option>" + opts(rows, "status", stLabel) + "</select>" : "") +
+      "<select data-k='p' aria-label='Priority'><option value=''>Any priority</option>" + opts(rows, "p") + "</select>" +
+      "<select data-k='how' aria-label='How it runs'><option value=''>Any way it runs</option>" + opts(rows, "how", function (v) { return HOW[v] || v; }) + "</select>" +
+      "<select data-k='topic' aria-label='Topic'><option value=''>Any topic</option>" + opts(rows, "topic", function (v) { var h = document.querySelector("#topic-" + v + " h3, #plan-topic-" + v); return h ? h.textContent : v; }) + "</select>" +
+      "<input data-k='q' type='search' placeholder='Search name or ID' aria-label='Search'>" +
+      (withStatus ? "<select data-k='sort' aria-label='Sort'><option value=''>Sort: by topic</option><option value='status'>Sort: problems first</option><option value='p'>Sort: priority</option><option value='id'>Sort: ID</option><option value='name'>Sort: name</option></select>" : "") +
+      "<button type='button'>Clear</button><span class=note></span>";
+    var after = sec.querySelector("h2 + p.note") || sec.querySelector("h2");
+    sec.insertBefore(bar, after ? after.nextSibling : sec.firstChild);
+    var flat = document.createElement("div");
+    bar.parentNode.insertBefore(flat, bar.nextSibling);
+    var ctl = [].slice.call(bar.querySelectorAll("[data-k]"));
+    var pre = withStatus ? "" : "plan_";
+    ctl.forEach(function (c) { c.value = q.get(pre + c.dataset.k) || ""; c.addEventListener(c.tagName === "INPUT" ? "input" : "change", apply); });
+    bar.querySelector("button").addEventListener("click", function () { ctl.forEach(function (c) { c.value = ""; }); apply(); });
+    function apply() {
+      var f = {};
+      ctl.forEach(function (c) { f[c.dataset.k] = c.value.trim(); if (c.value.trim()) q.set(pre + c.dataset.k, c.value.trim()); else q.delete(pre + c.dataset.k); });
+      var n = 0, words = (f.q || "").toLowerCase();
+      rows.forEach(function (r) {
+        var ok = (!f.st || r.dataset.status === f.st) && (!f.p || r.dataset.p === f.p) && (!f.how || r.dataset.how === f.how) &&
+                 (!f.topic || r.dataset.topic === f.topic) && (!words || (r.querySelector('summary') || r).textContent.toLowerCase().indexOf(words) >= 0 ||
+                 (r.id || "").toLowerCase().indexOf(words) >= 0);
+        r.hidden = !ok; if (ok) n++;
+      });
+      if (f.sort) {
+        var key = {status: function (r) { return [+r.dataset.rank, r.dataset.id]; }, p: function (r) { return [r.dataset.p, r.dataset.id]; },
+                   id: function (r) { return [r.dataset.id, ""]; }, name: function (r) { return [r.querySelector(".nm").textContent.toLowerCase(), ""]; }}[f.sort];
+        rows.slice().sort(function (a, b) { var x = key(a), y = key(b); return x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0; })
+            .forEach(function (r) { flat.appendChild(r); });
+        sec.classList.add("flat");
+      } else {
+        home.forEach(function (h) { h[1].insertBefore(h[0], h[2] && h[2].parentNode === h[1] ? h[2] : null); });
+        sec.classList.remove("flat");
+      }
+      [].slice.call(sec.querySelectorAll(".grp")).forEach(function (g) { g.hidden = !g.querySelector(sel + ":not([hidden])"); });
+      bar.querySelector(".note").textContent = n + " of " + rows.length + " " + unit;
+      var s = q.toString();
+      history.replaceState(null, "", location.pathname + (s ? "?" + s : "") + location.hash);
+    }
+    apply();
+  }
+  setup("tab-tests", "details.t", true, "tests");
+  setup("tab-plan", "tr.plan-s", false, "scenarios");
+})();
+"""
 
 
 def fallback_summary(o, ob, nruns):
@@ -539,12 +647,53 @@ def evidence_links(r, sid, kinds, hist_ok):
                 if not hist_ok(ev["dir"]):
                     item = f"<li class=muted>{E(f)} ({E(tag)}): rotated out</li>"
                 elif f.lower().endswith((".png", ".jpg", ".jpeg")):
-                    item = f'<li><a href="{E(href)}">{E(f)}</a> <span class=note>({E(tag)})</span><br><img loading="lazy" alt="{E(f)}" src="{E(href)}"></li>'
+                    item = f'<li>{E(f)} <span class=note>({E(tag)}) · <a href="{E(href)}">open</a></span><br><img loading="lazy" alt="{E(f)}" src="{E(href)}"></li>'
                 else:
-                    item = f'<li><a href="{E(href)}">{E(f)}</a> <span class=note>({E(tag)})</span></li>'
+                    item = (f'<li><details class=evf><summary>{E(f)} <span class=note>({E(tag)})</span></summary>'
+                            f'{readable(os.path.join(r.get("_hist", ""), href))}<span class=note><a href="{E(href)}">raw file</a></span></details></li>')
                 pre = f.split("-")[0].lower() if "-" in f else ""
                 out.setdefault(pre if pre in kinds else "", []).append(item)
     return out
+
+
+INLINE_CAP = 4 * 1024
+
+
+def kv_table(d):
+    return "<table class=kv>" + "".join(f"<tr><th>{E(str(k))}</th><td>{E(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False))}</td></tr>" for k, v in d.items()) + "</table>"
+
+
+def readable(path):
+    """An evidence text file for a reader: JSON as a table, anything else as a capped <pre>."""
+    try:
+        size = os.path.getsize(path)
+        t = open(path, encoding="utf-8", errors="replace").read(INLINE_CAP)
+    except OSError:
+        return "<p class=muted>file not found</p>"
+    if path.endswith(".json"):
+        try:
+            d = json.loads(open(path, encoding="utf-8", errors="replace").read())
+            if isinstance(d, dict):
+                return kv_table(d)
+        except ValueError:
+            pass
+    more = f"\n… {(size - INLINE_CAP) // 1024 + 1} KB more in the raw file" if size > INLINE_CAP else ""
+    return f"<pre>{E(t)}{E(more)}</pre>"
+
+
+def run_details(d, ev, ok):
+    """run.json for a reader: what ran, where, how long; the removed variables only as a count."""
+    if not d:
+        return "—"
+    n = len((d.get("scrubbed") or "").split())
+    secs = d.get("seconds")
+    rows = OrderedDict([("Command", d.get("command", "")), ("Tier", d.get("tier", "")), ("Started", d.get("started", "")),
+                        ("Duration", f"{secs // 60}m {secs % 60:02d}s" if isinstance(secs, int) else ""),
+                        ("Exit code", str(d.get("testExit", ""))), ("Commit", d.get("commit", "")), ("App build", d.get("build", "")),
+                        ("OS", d.get("os", "")), ("Workers", str(d.get("workers", ""))),
+                        ("Session variables removed", f"{n} agent/session variables removed before the run" if n else "none")])
+    raw = f' <a href="{E(ev["dir"])}/run.json">raw JSON</a>' if ev and ok else ""
+    return f"{kv_table({k: v for k, v in rows.items() if v})}<span class=note>{raw}</span>"
 
 
 def attach_html(a):
@@ -558,10 +707,16 @@ def source_link(r, path):
     p, _, line = path.rpartition(":")
     src = r.get("source", {})
     txt = f"<code>{E(path)}</code>"
-    if re.match(r"^https?://", src.get("url", "")) and src.get("commit") and p:
-        url = f"{src['url'].rstrip('/')}/blob/{src['commit']}/{p}#L{line}"
-        txt += f' · <a href="{E(url)}">on GitHub at {E(src["commit"])}</a>'
-    return txt
+    if not p:
+        return txt
+    if re.match(r"^https?://", src.get("url", "")) and src.get("commitFull") and pushed(src):
+        url = f"{src['url'].rstrip('/')}/blob/{src['commitFull']}/{p}#L{line}"
+        return txt + f' · <a href="{E(url)}">on GitHub at {E(src["commitFull"][:7])}</a>'
+    local = os.path.join(os.path.expanduser(src.get("localRepo", "")), p)
+    href = urllib.parse.quote(os.path.relpath(local, r["_hist"])) if src.get("localRepo") and os.path.isfile(local) and r.get("_hist") else ""
+    if href and scrub(href) == href:   # a relative path that passes through a home dir is not shown
+        return txt + f' · <a href="{E(href)}">local file</a> <span class=note>(local, not pushed yet: line {E(line)})</span>'
+    return txt + " <span class=note>(not pushed yet)</span>" if src.get("commit") else txt
 
 
 def later_text(sid, n, rounds, now):
@@ -585,7 +740,7 @@ def test_row(ctx, sid, o, ob, bug, rounds, nruns, hist_ok):
     if o["status"] == "FLAKY":
         c = Counter(g or "no result" for g in o["per_run"])
         flaky = f" ({c.get('PASS', 0)} of {sum(c.values())} passed)"
-    h = (f"<details class=t id='test-{E(sid)}' data-id='{E(sid)}' data-status='{o['status']}'><summary>{badge(o['status'], flaky)}"
+    h = (f"<details class=t id='test-{E(sid)}' data-id='{E(sid)}'{facets(sid, s, o['status'])}><summary>{badge(o['status'], flaky)}"
          f"<span class=nm>{E(ctx.name(sid))}</span><span class=meta>{E(s['priority'])} · {E(how_it_runs(s))} · {ctx.idlink(sid)}</span></summary><div class=body>")
     h += f"<p class=lead>{E(t.get('summary') or fallback_summary(o, ob, nruns))}</p>"
     if ob and ob["status"] != o["status"]:
@@ -642,7 +797,7 @@ def plan_table(ctx):
     h = "<p class=note>The plan as it stood at the end of this round, by topic. Open a row for purpose, steps and the expected result. Every scenario ID in this report links here.</p>"
     for top, ids in groups.items():
         about = r["topics"].get(top, {}).get("about")
-        h += f"<h3 id='plan-topic-{E(top)}'>{E(ctx.topic_name(ids[0]))}</h3>" + (f"<p class=note>{E(about)}</p>" if about else "")
+        h += f"<div class=grp><h3 id='plan-topic-{E(top)}'>{E(ctx.topic_name(ids[0]))}</h3>" + (f"<p class=note>{E(about)}</p>" if about else "")
         h += "<table class=plan><tr><th>ID</th><th>Scenario (open for details)</th><th>How it runs</th><th>Implemented by</th></tr>"
         for sid in ids:
             s, t = sc[sid], r.get("tests", {}).get(sid, {})
@@ -667,9 +822,9 @@ def plan_table(ctx):
                 body += f"<p class=note><b>Expected:</b> {E(' '.join(exp))}</p>"
             body += f"<p class=note><a href='#test-{E(sid)}'>Result in this round</a></p>"
             # the anchor sits on the row (always visible), never inside the closed details
-            h += (f"<tr class=plan-s id='plan-{E(sid)}'><td><b>{E(sid)}</b></td><td><details><summary>{E(ctx.name(sid))} "
+            h += (f"<tr class=plan-s id='plan-{E(sid)}' data-id='{E(sid)}'{facets(sid, s)}><td><b>{E(sid)}</b></td><td><details><summary>{E(ctx.name(sid))} "
                   f"<span class=note>· {E(s['priority'])}</span></summary>{body}</details></td><td>{E(how_it_runs(s))}</td><td>{impl}</td></tr>")
-        h += "</table>"
+        h += "</table></div>"
     return h
 
 
@@ -746,11 +901,12 @@ def render_round(r, rounds, prev, hist):
     for top, ids in groups.items():
         c = Counter(after[i]["status"] for i in ids)
         parts = [f"{c[s]} {STATUS[s][1].lower()}" for s in sorted(c, key=lambda s: STATUS[s][3])]
-        h += f"<div class=topic id='topic-{E(top)}'><h3>{E(ctx.topic_name(ids[0]))}</h3><span class=note>{E(' · '.join(parts))}</span></div>"
+        h += f"<div class=grp><div class=topic id='topic-{E(top)}'><h3>{E(ctx.topic_name(ids[0]))}</h3><span class=note>{E(' · '.join(parts))}</span></div>"
         if r["topics"].get(top, {}).get("about"):
             h += f"<p class=note>{E(r['topics'][top]['about'])}</p>"
         for sid in sorted(ids, key=lambda i: (STATUS[after[i]["status"]][3], i)):
             h += test_row(ctx, sid, after[sid], before.get(sid), bug_of.get(sid), rounds, nruns, hist_ok)
+        h += "</div>"
     tests = h
 
     # ---- Bugs & fixes
@@ -785,19 +941,25 @@ def render_round(r, rounds, prev, hist):
     plan_tab = h
 
     # ---- Evidence & runs
-    h = "<h2>Runs behind these results</h2><table><tr><th>Side</th><th>Run</th><th>Kind</th><th>Command</th><th>Started</th><th>Seconds</th><th>Exit</th><th>Commit</th></tr>"
+    h = "<h2>Runs behind these results</h2><table><tr><th>Side</th><th>Run</th><th>Kind</th><th>Command</th><th>Started</th><th>Duration</th><th>Exit</th><th>Commit</th></tr>"
+    more = ""
     for sname in ("before", "after"):
         for run in r[sname]["runs"]:
             d = run.get("details") or {}
             kind = ("summary only" + ("" if run["complete"] else ", per-test results not recoverable")) if run["summaryOnly"] else "per-test results"
             if run.get("evidence"):
                 ev = run["evidence"]
-                kind += (f' · <a href="{E(ev["dir"])}/run.json">run details</a>' if hist_ok(ev["dir"]) else " · evidence rotated out")
+                kind += "" if hist_ok(ev["dir"]) else " · evidence rotated out"
                 kind += " · evidence trimmed at the size cap" if ev.get("trimmed") else ""
             ex = d.get("testExit", (run["counts"] or {}).get("exit", ""))
+            secs = d.get("seconds")
+            dur = f"{secs // 60}m {secs % 60:02d}s" if isinstance(secs, int) else ""
             h += (f"<tr><td>{sname}</td><td>{E(os.path.basename(run['file']))}</td><td>{kind}</td><td>{E(d.get('command', ''))}</td>"
-                  f"<td>{E(d.get('started', ''))}</td><td>{E(str(d.get('seconds', '')))}</td><td>{E(str(ex))}</td><td><code>{E(d.get('commit', ''))}</code></td></tr>")
-    h += "</table><p class=note>Run details list the names of the variables the runner removed, never their values. Per-test evidence is in the rows of the <a href='#tab-tests'>Tests</a> tab.</p>"
+                  f"<td>{E(d.get('started', ''))}</td><td>{E(dur)}</td><td>{E(str(ex))}</td><td><code>{E(d.get('commit', ''))}</code></td></tr>")
+            if d:
+                more += (f"<details class=evf><summary>{sname}: {E(os.path.basename(run['file']))}</summary>"
+                         f"{run_details(d, run.get('evidence'), run.get('evidence') and hist_ok(run['evidence']['dir']))}</details>")
+    h += "</table>" + (f"<h3>Run details</h3>{more}" if more else "") + "<p class=note>The runner removes agent and session variables before each run (only their count is shown; never their values). Per-test evidence is in the rows of the <a href='#tab-tests'>Tests</a> tab.</p>"
     evidence_tab = h
 
     tabs = [("summary", "Summary", summary), ("tests", f"Tests ({len(sc)})", tests), ("bugs", f"Bugs &amp; fixes ({len(bugs)})", bugs_tab),
@@ -806,7 +968,7 @@ def render_round(r, rounds, prev, hist):
     out += "".join(f"<section class=tab id='tab-{k}'>{body}</section>" for k, _, body in tabs) + "</main>"
     out += ("<p class=note>Step results come from the test result: the test records one result plus its failure messages, "
             "not a result per step. Generated by padina-qa qa-report.py. <a href=\"index.html\">All rounds</a></p>")
-    return page(f"{r['app']} QA round {n}", out)
+    return page(f"{r['app']} QA round {n}", out + f"<script>{FILTER_JS}</script>")
 
 
 def render_index(rounds):
@@ -902,6 +1064,7 @@ def main():
     written = []
     for idx, r in enumerate(rounds):
         out = os.path.join(hist, f"round-{r['round']:02d}.html")
+        r["_hist"] = os.path.abspath(hist)
         text = render_round(r, rounds, rounds[idx - 1] if idx else None, hist)
         check_private(out, text)
         open(out, "w", encoding="utf-8").write(text)
