@@ -26,10 +26,16 @@ cat > "$w/Tests/DemoTests/DemoTests.swift" <<'EOF'
 import XCTest
 import Demo
 final class DemoTests: QACase {
-    func test_A01_addWorks() { XCTAssertEqual(sum(1, 2), 3) }
+    func test_A01_addWorks() {
+        evidence("then-output.txt", "sum(1, 2) = \(sum(1, 2))")
+        evidence("screen", png: Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")!)
+        XCTAssertEqual(sum(1, 2), 3)
+    }
     func test_A02_openBug() { knownBug("A-02", "demo bug") { XCTAssertEqual(sum(1, 1), 3) } }
     func test_A03_fixedBug() { knownBug("A-03", "fixed") { XCTAssertEqual(sum(1, 1), 2) } }
-    func test_A04_realFailure() { XCTAssertEqual(sum(2, 2), 5) }
+    func test_A04_realFailure() { evidence("when-input.txt", "2 + 2, token tk_abcdefgh12345678"); XCTAssertEqual(sum(2, 2), 5) }
+    func test_A15_partOne() { XCTAssertTrue(true) }
+    func test_A15_partTwo() { XCTAssertEqual(1, 2) }
     func test_A06_slow() throws { try slowOnly(); XCTAssertTrue(FileManager.default.fileExists(atPath: sandbox.path)) }
     func test_A08_envScrubbed() { XCTAssertNil(ProcessInfo.processInfo.environment["CLAUDE_CODE_QA_SELFTEST_LEAK"]) }
     func test_B01_notInPlan() { XCTAssertTrue(true) }
@@ -45,12 +51,12 @@ final class PlainTests: XCTestCase {
 EOF
 cat > "$w/docs/qa/test-plan.md" <<'EOF'
 #### A-01 | P0 | unit | GUARD | add works
-#### A-02 | P1 | unit | XFAIL-C | open bug
+#### A-02 | P1 | unit | XFAIL-C | open `bug`
 #### A-03 | P1 | unit | XFAIL-S | fixed bug
 #### A-04 | P2 | unit | GUARD | real failure <script>
-- Given: two numbers
+- Setup: two numbers
 - When: they are added
-- Then: the sum is 5
+- Expect: the sum is 5
 #### A-05 | P2 | unit | DEFERRED | not written yet
 #### A-06 | P2 | unit | GUARD | slow tier
 #### A-08 | P1 | unit | GUARD | session env scrubbed
@@ -60,12 +66,15 @@ cat > "$w/docs/qa/test-plan.md" <<'EOF'
 #### A-12 | P2 | unit | XFAIL-S | xfail but passes
 #### A-13 | P2 | unit | DEFERRED | deferred but built
 #### A-14 | P2 | unit | GUARD | not a QACase
+#### A-15 | P1 | unit | GUARD | two tests on one scenario
+#### A-16 | P2 | live | CONTRACT | live check outside qa.sh
+#### A-17 | P2 | agent | GUARD | screenshot judged by an agent
 EOF
 
 mkdir -p "$w/runs"
-out=$(cd "$w" && CLAUDE_CODE_QA_SELFTEST_LEAK=1 QA_KEEP_RESULTS="$w/runs/01.results" QA_WORKERS=2 Scripts/qa.sh fast 2>&1); rc=$?
+out=$(cd "$w" && CLAUDE_CODE_QA_SELFTEST_LEAK=leakvalue123 QA_KEEP_RESULTS="$w/runs/01.results" QA_WORKERS=2 Scripts/qa.sh fast 2>&1); rc=$?
 echo "$out" | head -12
-check "$out" 'PASS +5 ' "5 PASS (A-01, A-08 env scrubbed, B-01, A-12, A-13)"
+check "$out" 'PASS +6 ' "6 PASS (A-01, A-08 env scrubbed, B-01, A-12, A-13, A-15 part one)"
 check "$out" 'XPASS +2 +A-03 A-10' "XPASS A-03 + A-10 (two passing knownBug blocks)"
 check "$out" 'XFAIL +2 +A-02 A-11' "XFAIL A-02, A-11"
 check "$out" 'SKIP +2 +A-06 A-09' "plain XCTSkip is SKIP, not PASS"
@@ -73,45 +82,97 @@ check "$out" 'no result: A-14' "test without result line is reported"
 check "$out" 'label drift: .*A-11\(GUARD but XFAIL\)' "label drift: GUARD + knownBug"
 check "$out" 'A-12\(XFAIL-S but PASS\)' "label drift: XFAIL + plain PASS"
 check "$out" 'A-13\(DEFERRED but has a test\)' "label drift: DEFERRED + test"
-check "$out" 'FAIL +1 +A-04' "FAIL A-04"
-check "$out" 'coverage: 12/13 plan IDs have a test; missing: none; orphans: B-01; deferred: A-05 A-13' "coverage: A-05/A-13 deferred listed, B-01 orphan reported"
+check "$out" 'FAIL +2 +A-04 A-15' "FAIL A-04 + A-15 (one of its two tests)"
+check "$out" 'coverage: 13/16 plan IDs have a test; missing: none; orphans: B-01; deferred: A-05 A-13' "coverage: A-05/A-13 deferred listed, B-01 orphan reported, live/agent not missing"
+check "$out" 'not run by qa.sh \(live/agent/manual\): A-16 A-17' "live/agent scenarios listed as not run by qa.sh"
 logf=$(sed -n 's/^log: //p' <<<"$out"); [ -n "$logf" ] && [ -f "$logf" ] && { echo "ok   red run keeps + prints its log"; rm -f "$logf"; } || { echo "FAIL red run log"; fail=1; }
 [ "$rc" = 1 ] && echo "ok   exit 1 on XPASS/FAIL" || { echo "FAIL exit $rc, want 1"; fail=1; }
 
-# Round report from the kept results (QA_KEEP_RESULTS) + the plan.
+# Kept results, notes and evidence (QA_KEEP_RESULTS).
 check "$(cat "$w/runs/01.results" 2>/dev/null)" '^A-04 FAIL ' "kept results file has per-test lines"
 check "$(cat "$w/runs/01.results.notes" 2>/dev/null)" '^A-02	DemoTests.swift:[0-9]+	' "notes keep expected-failure messages (file:line, no path)"
 check "$(cat "$w/runs/01.results.notes" 2>/dev/null)" '^A-04	DemoTests.swift:[0-9]+	.*not equal' "notes keep real failure messages"
+ev="$w/runs/01.results.evidence"
+[ -f "$ev/A-01/then-output.txt" ] && [ -f "$ev/A-01/screen.png" ] && echo "ok   evidence kept for a passing test (text + screenshot)" || { echo "FAIL no evidence for passing A-01"; fail=1; }
+check "$(cat "$ev"/A-01/test-*.json 2>/dev/null)" '"result": "PASS"' "per-test record (result, seconds) for PASS"
+check "$(cat "$ev/run.json" 2>/dev/null)" '"command": "Scripts/qa.sh fast".*CLAUDE_CODE_QA_SELFTEST_LEAK' "run details: command + names of scrubbed variables"
+grep -q leakvalue123 "$ev/run.json" && { echo "FAIL run details hold a variable value"; fail=1; } || echo "ok   run details hold no variable values"
+check "$(cat "$ev/tests.tsv" 2>/dev/null)" '^A-04	Tests/DemoTests/DemoTests.swift:[0-9]+	test_A04_realFailure' "test locations (ID, file:line, test name)"
+
+# Round report.
 cp "$w/docs/qa/test-plan.md" "$w/plan.md"
 sed -e 's/^A-01 PASS/A-01 FAIL/' -e 's/^A-06 SKIP/A-06 PASS/' "$w/runs/01.results" > "$w/runs/02.results"; : > "$w/runs/02.results.notes"
+printf '%s\n' "$out" > "$w/runs/03.log"
 mkdir -p "$w/evidence"; echo 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' | base64 -d > "$w/evidence/a04.png"
 cat > "$w/round.json" <<'EOF2'
 {"app": "Demo", "round": 1, "date": "2026-01-01", "build": "selftest", "plan": "plan.md",
  "before": {"runs": ["runs/01.results"], "judgement": "not-ready", "why": "first run"},
- "after": {"runs": ["runs/0*.results"], "judgement": "not-ready", "why": "A-04 fails"},
+ "after": {"runs": ["runs/0*.results", "runs/03.log"], "judgement": "not-ready", "why": "A-04 fails"},
  "recommendation": "back-to-dev", "backToDev": "code", "recommendationWhy": "fix A-04",
- "evidence": {"A-04": [{"file": "evidence/a04.png", "caption": "screen at the failure", "step": "Then"}]},
+ "source": {"url": "https://github.com/example/demo", "commit": "abc1234"},
+ "tests": {"A-04": {"name": "Adding two and two gives four", "summary": "Checked the sum of 2 and 2. It came out wrong."}},
+ "inspections": {"A-17": {"result": "pass", "by": "agent", "note": "layout matches the plan"}},
+ "evidence": {"A-04": [{"file": "evidence/a04.png", "caption": "screen at the failure", "step": "Expect"}]},
  "bugs": [{"id": "F-1", "title": "open bug", "scenarios": ["A-02"], "severity": "P1", "status": "open",
            "rootCause": "sum is off", "ticket": {"label": "#1", "url": "javascript:alert(1)"}}]}
 EOF2
-out=$(python3 "$tpl/../scripts/qa-report.py" "$w/round.json" --history "$w/hist" 2>&1); rc=$?
-[ "$rc" = 0 ] && echo "ok   report generated" || { echo "FAIL report exit $rc: $out"; fail=1; }
+rep=$tpl/../scripts/qa-report.py
+out2=$(python3 "$rep" "$w/round.json" --history "$w/hist" 2>&1); rc=$?
+[ "$rc" = 0 ] && echo "ok   report generated" || { echo "FAIL report exit $rc: $out2"; fail=1; }
 page=$(cat "$w/hist/round-01.html" 2>/dev/null)
-check "$page" '<details><summary><span class="b bad">Fail</span> <span class=id>A-04</span>' "report: FAIL row first, collapsible"
+row() { grep -q "data-id='$1' data-status='$2'" <<<"$page" && echo "ok   report: $1 is $2 ($3)" || { echo "FAIL report: $1 not $2 ($3)"; fail=1; }; }
+row A-04 FAIL "real failure"
+row A-15 FAIL "two tests on one ID: any FAIL wins"
+row A-01 FLAKY "result differs between runs"
+row A-06 PASS "slow tier: SKIP in fast + PASS in full is not flaky"
+row A-02 XFAIL "known bug"
+row A-16 NOTRUN "live tier: own status"
+row A-17 PASS "agent-inspected, with a verdict"
+check "$page" 'test_A15_partOne.*test_A15_partTwo|test_A15_partTwo.*test_A15_partOne' "report: both tests of A-15 listed"
+check "$page" '<b>Expect</b> the sum is 5|<b>Expect</b>' "report: Setup/Expect bullets parse as steps"
+check "$page" 'Adding two and two gives four' "report: the lead's plain name is the headline"
+check "$page" 'Checked by agent' "report: inspection shown"
+check "$page" '03.log</td><td>summary only' "report: a summary-only run is counted"
 check "$page" 'real failure &lt;script&gt;' "report: plan text is escaped"
-check "$page" 'Then:</b> the sum is 5 — <span class=bad>fail</span>' "report: Then step carries the failure"
-check "$page" 'Known bug \(open\)' "report: XFAIL shown as an open known bug"
-check "$page" 'Flaky \(PASS 1×, FAIL 1×\)</span> <span class=id>A-01' "report: a result that differs between runs is Flaky"
+check "$page" 'href="round-01/evidence/after-01/A-01/then-output.txt"' "report: evidence of a passing test is linked"
+check "$page" "src=.data:image/png;base64," "report: the lead's screenshot is embedded"
+check "$page" 'example/demo/blob/abc1234/Tests/DemoTests/DemoTests.swift#L[0-9]+' "report: test source linked at the round's commit"
+[ -f "$w/hist/round-01/evidence/after-01/A-01/screen.png" ] && echo "ok   report: test screenshot copied" || { echo "FAIL screenshot not copied"; fail=1; }
+cp="$w/hist/round-01/evidence/after-01/A-04/when-input.txt"
+grep -q '\[redacted\]' "$cp" 2>/dev/null && ! grep -q tk_abcdef "$cp" && echo "ok   report: token in evidence scrubbed" || { echo "FAIL token not scrubbed in evidence copy"; fail=1; }
+python3 - "$w/hist/round-01.html" <<'PY' && echo "ok   report: plain headlines, every ID link resolves, live not red" || fail=1
+import re, sys
+t = open(sys.argv[1]).read()
+bad = [h for h in re.findall(r"<span class=nm>(.*?)</span>", t) if "`" in h]
+miss = sorted({i for i in re.findall(r'href="#plan-([^"]+)"', t)} - set(re.findall(r"id='plan-([^']+)'", t)))
+crit = re.search(r"No failing, broken or result-less test</td><td>.*?</td><td>(.*?)</td>", t).group(1)
+if bad or miss or "A-16" in crit:
+    print("FAIL headline backticks", bad, "unresolved", miss, "criteria", crit); sys.exit(1)
+PY
 grep -q 'href="javascript' <<<"$page" && { echo "FAIL report: non-http link kept"; fail=1; } || echo "ok   report: only http(s) links"
-grep -qE '(src|href)="https?://' <<<"$page" && { echo "FAIL report: external asset"; fail=1; } || echo "ok   report: no external assets"
+grep -qE 'src="https?://' <<<"$page" && { echo "FAIL report: external asset"; fail=1; } || echo "ok   report: no external assets"
 grep -q "$HOME" <<<"$page" && { echo "FAIL report: home path leaked"; fail=1; } || echo "ok   report: no home path"
 [ -f "$w/hist/index.html" ] && echo "ok   index.html written" || { echo "FAIL no index.html"; fail=1; }
-check "$page" 'src="data:image/png;base64,' "report: screenshot evidence embedded"
-grep -q 'Flaky[^<]*</span> <span class=id>A-06' <<<"$page" && { echo "FAIL report: slow test (SKIP in fast, PASS in full) shown as Flaky"; fail=1; } || echo "ok   report: slow-tier SKIP + PASS is not Flaky"
 sed -i '' -e 's/"judgement": "not-ready", "why": "A-04 fails"/"judgement": "beta", "why": "x"/' -e 's/"round": 1,/"round": 2,/' "$w/round.json"
-out=$(python3 "$tpl/../scripts/qa-report.py" "$w/round.json" --history "$w/hist" 2>&1); rc=$?
-[ "$rc" = 1 ] && check "$out" 'above what the results allow' "report refuses a judgement above the results" || { echo "FAIL over-judgement exit $rc"; fail=1; }
+out2=$(python3 "$rep" "$w/round.json" --history "$w/hist" 2>&1); rc=$?
+[ "$rc" = 1 ] && check "$out2" 'above what the results allow' "report refuses a judgement above the results" || { echo "FAIL over-judgement exit $rc"; fail=1; }
 [ -e "$w/hist/round-02.json" ] && { echo "FAIL refused round was frozen"; fail=1; } || echo "ok   a refused round leaves nothing in the history"
+sed -i '' -e 's/"judgement": "[a-z-]*", "why": "x"/"judgement": "not-recorded", "why": "x"/' "$w/round.json"
+out2=$(python3 "$rep" "$w/round.json" --history "$w/hist" 2>&1); rc=$?
+[ "$rc" = 1 ] && echo "ok   'not recorded' refused without import" || { echo "FAIL not-recorded accepted without import"; fail=1; }
+sed -i '' -e 's/^{"app"/{"import": true, "app"/' "$w/round.json"
+out2=$(python3 "$rep" "$w/round.json" --history "$w/hist" --keep-evidence 1 2>&1); rc=$?
+[ "$rc" = 0 ] && check "$(cat "$w/hist/round-02.html")" 'Not recorded' "import: 'not recorded' verdict shown" || { echo "FAIL import round: $out2"; fail=1; }
+[ ! -d "$w/hist/round-01/evidence" ] && check "$(cat "$w/hist/round-01.html")" 'rotated out' "evidence of older rounds rotates out" || { echo "FAIL rotation"; fail=1; }
+
+# Agentless repeat runs: script decides pass/fail and flakes.
+out2=$("$tpl/../scripts/qa-runs.sh" "$w" "$w/rr" r fast 2 QA_WORKERS=2 2>&1); rc=$?
+[ "$rc" = 1 ] && check "$out2" 'Verdict: RED' "qa-runs.sh: a red suite is RED, exit 1" || { echo "FAIL qa-runs exit $rc: $out2"; fail=1; }
+check "$out2" 'Flakes \(result differs between runs\): none' "qa-runs.sh: same results twice = no flakes (A-15's two tests are one ID)"
+[ -d "$w/rr/r-2.results.evidence" ] && echo "ok   qa-runs.sh keeps results + evidence per run" || { echo "FAIL qa-runs kept nothing"; fail=1; }
+out2=$(QA_EVIDENCE_MAX_KB=0 QA_KEEP_RESULTS="$w/runs/cap.results" bash -c "cd '$w' && QA_WORKERS=2 Scripts/qa.sh fast --filter test_A01" 2>&1)
+[ -f "$w/runs/cap.results.evidence/TRIMMED.txt" ] && [ ! -f "$w/runs/cap.results.evidence/A-01/then-output.txt" ] && ls "$w/runs/cap.results.evidence/A-01"/test-*.json >/dev/null 2>&1 \
+    && echo "ok   evidence over the size cap: passing tests' files trimmed, records kept" || { echo "FAIL evidence cap"; fail=1; }
 
 echo '#### B-01 | P2 | unit | GUARD | now in plan' >> "$w/docs/qa/test-plan.md"
 mkdir "$w/tmp"

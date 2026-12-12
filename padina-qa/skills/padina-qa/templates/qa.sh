@@ -19,6 +19,10 @@ run_tests() {   # $1 = tier, $2 = filter (may be empty); output goes to the log.
 test_ids() {    # print one scenario ID per line (ID = LETTERS-DIGITS[letter]) for every test in TEST_DIR
     grep -rhoE 'func test_[A-Z]+[0-9]+[a-z]?_' "$TEST_DIR" | sed -E 's/func test_([A-Z]+)([0-9]+[a-z]?)_/\1-\2/'
 }
+test_locations() {   # "<ID><TAB><repo path>:<line><TAB><test name>" per test, for the round report's links
+    grep -rnoE 'func test_[A-Z]+[0-9]+[a-z]?_[A-Za-z0-9_]*' "$TEST_DIR" |
+        sed -E 's/^([^:]+):([0-9]+):func (test_([A-Z]+)([0-9]+[a-z]?)_[A-Za-z0-9_]*)/\4-\5	\1:\2	\3/'
+}
 # ------------------------------------------------------------------------------------------------
 
 tier=fast
@@ -32,18 +36,21 @@ while [ $# -gt 0 ]; do
 done
 case "$tier" in fast|full) ;; *) echo "unknown tier: $tier" >&2; exit 2 ;; esac
 
-for v in $(env | sed -nE "s/${SCRUB_RE}.*/\\1/p"); do unset "$v"; done
+scrubbed=$(env | sed -nE "s/${SCRUB_RE}.*/\\1/p" | sort | tr '\n' ' ')
+for v in $scrubbed; do unset "$v"; done
 
 # Tests write state only under QA_SANDBOX (temp, removed at exit) and append result lines to QA_RESULTS.
 export QA_SANDBOX; QA_SANDBOX=$(mktemp -d "${TMPDIR:-/tmp}/qa-sandbox.XXXXXX")
 export QA_RESULTS="$QA_SANDBOX/results.txt"
 export QA_NOTES="$QA_SANDBOX/notes.txt"   # failure messages per scenario ID (file:line + message)
+export QA_EVIDENCE="$QA_SANDBOX/evidence"  # per-test evidence (helper's evidence(...) + one test-*.json per test)
+mkdir -p "$QA_EVIDENCE"
 : > "$QA_RESULTS"
 trap 'rm -rf "$QA_SANDBOX"' EXIT
 [ "$tier" = full ] && export QA_SLOW=1
 
 log="${TMPDIR:-/tmp}/qa-$tier-$(basename "$QA_SANDBOX").log"   # unique per run: worktrees are all named wt
-start=$(date +%s)
+start=$(date +%s); started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 run_tests "$tier" "$filter" > "$log" 2>&1
 rc=$?
 secs=$(( $(date +%s) - start ))
@@ -74,10 +81,13 @@ if [ -f "$PLAN" ]; then
     t=$QA_SANDBOX/cov
     sed -nE 's/^#### ([A-Z]+-[0-9]+[a-z]?) \|.*/\1/p' "$PLAN" | sort -u > "$t.plan"
     sed -nE 's/^#### ([A-Z]+-[0-9]+[a-z]?) \|[^|]*\|[^|]*\|[[:space:]]*DEFERRED[[:space:]]*\|.*/\1/p' "$PLAN" | sort -u > "$t.def"
+    # Layers live / agent / manual are not decided by this runner: no test is fine (the round report shows them).
+    sed -nE 's/^#### ([A-Z]+-[0-9]+[a-z]?) \|[^|]*\|[[:space:]]*(live|agent|manual)[[:space:]]*\|.*/\1/p' "$PLAN" | sort -u > "$t.ext"
     test_ids | grep -v '^ZZ-' | sort -u > "$t.tests"
     orphans=$(comm -13 "$t.plan" "$t.tests" | tr '\n' ' ' | sed 's/ $//')
-    missing=$(comm -23 "$t.plan" "$t.tests" | comm -23 - "$t.def" | tr '\n' ' ' | sed 's/ $//')
+    missing=$(comm -23 "$t.plan" "$t.tests" | comm -23 - "$t.def" | comm -23 - "$t.ext" | tr '\n' ' ' | sed 's/ $//')
     echo "  coverage: $(comm -12 "$t.plan" "$t.tests" | wc -l | tr -d ' ')/$(wc -l < "$t.plan" | tr -d ' ') plan IDs have a test; missing: ${missing:-none}; orphans: ${orphans:-none}; deferred: $(tr '\n' ' ' < "$t.def" | sed 's/ $//' | grep . || echo none)"
+    [ -s "$t.ext" ] && echo "  not run by qa.sh (live/agent/manual): $(tr '\n' ' ' < "$t.ext" | sed 's/ $//')"
     [ -n "$orphans$missing" ] && cov_err=1
     # Every test ID must have produced a result line (unfiltered runs): catches tests that never ran,
     # are not a QACase, or lost their line (tearDown without super).
@@ -100,9 +110,27 @@ else
 fi
 
 # QA_KEEP_RESULTS=<file>: keep the per-test results (and the failure notes as <file>.notes) for the round report.
+# The evidence (<file>.evidence/) gets run.json (command, timings, exit, commit, names of scrubbed variables, never
+# values) and tests.tsv (ID -> test file:line); it is capped at QA_EVIDENCE_MAX_KB (default 5120): over the cap the
+# helper files of passing tests go first, then every image.
 if [ -n "${QA_KEEP_RESULTS:-}" ]; then
     sort "$QA_RESULTS" > "$QA_KEEP_RESULTS"
     if [ -f "$QA_NOTES" ]; then cp "$QA_NOTES" "$QA_KEEP_RESULTS.notes"; else : > "$QA_KEEP_RESULTS.notes"; fi
+    ev="$QA_KEEP_RESULTS.evidence"
+    rm -rf "$ev"; cp -R "$QA_EVIDENCE" "$ev"
+    test_locations > "$ev/tests.tsv" 2>/dev/null
+    j() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+    printf '{"command": "%s", "tier": "%s", "filter": "%s", "started": "%s", "seconds": %d, "testExit": %d, "commit": "%s", "os": "%s", "workers": "%s", "scrubbed": "%s"}\n' \
+        "$(j "Scripts/qa.sh $tier${filter:+ --filter $filter}")" "$tier" "$(j "$filter")" "$started" "$secs" "$rc" \
+        "$(git rev-parse --short HEAD 2>/dev/null)" "$(uname -sr)" "${QA_WORKERS:-4}" "$(j "$scrubbed")" > "$ev/run.json"
+    max=${QA_EVIDENCE_MAX_KB:-5120}
+    if [ "$(du -sk "$ev" | cut -f1)" -gt "$max" ]; then
+        for id in $(awk '$2 == "PASS" { print $1 }' "$QA_KEEP_RESULTS" | sort -u); do
+            [ -d "$ev/$id" ] && find "$ev/$id" -type f ! -name 'test-*.json' -delete
+        done
+        [ "$(du -sk "$ev" | cut -f1)" -gt "$max" ] && find "$ev" -type f \( -name '*.png' -o -name '*.jpg' \) -delete
+        echo "evidence over $max KB: helper files of passing tests (then images) removed" > "$ev/TRIMMED.txt"
+    fi
 fi
 if [ "$rc" -ne 0 ]; then
     grep -E 'error:|failed \(|Test .* failed' "$log" | head -40
