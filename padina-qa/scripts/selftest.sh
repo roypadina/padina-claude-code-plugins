@@ -69,6 +69,7 @@ cat > "$w/docs/qa/test-plan.md" <<'EOF'
 #### A-15 | P1 | unit | GUARD | two tests on one scenario
 #### A-16 | P2 | live | CONTRACT | live check outside qa.sh
 #### A-17 | P2 | agent | GUARD | screenshot judged by an agent
+#### A-18 | P2 | screen | GUARD | menu opens on the real screen
 EOF
 
 mkdir -p "$w/runs"
@@ -83,8 +84,8 @@ check "$out" 'label drift: .*A-11\(GUARD but XFAIL\)' "label drift: GUARD + know
 check "$out" 'A-12\(XFAIL-S but PASS\)' "label drift: XFAIL + plain PASS"
 check "$out" 'A-13\(DEFERRED but has a test\)' "label drift: DEFERRED + test"
 check "$out" 'FAIL +2 +A-04 A-15' "FAIL A-04 + A-15 (one of its two tests)"
-check "$out" 'coverage: 13/16 plan IDs have a test; missing: none; orphans: B-01; deferred: A-05 A-13' "coverage: A-05/A-13 deferred listed, B-01 orphan reported, live/agent not missing"
-check "$out" 'not run by qa.sh \(live/agent/manual\): A-16 A-17' "live/agent scenarios listed as not run by qa.sh"
+check "$out" 'coverage: 13/17 plan IDs have a test; missing: none; orphans: B-01; deferred: A-05 A-13' "coverage: A-05/A-13 deferred listed, B-01 orphan reported, live/agent not missing"
+check "$out" 'not run by qa.sh \(live/screen/agent/manual\): A-16 A-17 A-18' "live/screen/agent scenarios listed as not run by qa.sh"
 logf=$(sed -n 's/^log: //p' <<<"$out"); [ -n "$logf" ] && [ -f "$logf" ] && { echo "ok   red run keeps + prints its log"; rm -f "$logf"; } || { echo "FAIL red run log"; fail=1; }
 [ "$rc" = 1 ] && echo "ok   exit 1 on XPASS/FAIL" || { echo "FAIL exit $rc, want 1"; fail=1; }
 
@@ -114,7 +115,7 @@ cat > "$w/round.json" <<'EOF2'
  "inspections": {"A-17": {"result": "pass", "by": "agent", "note": "layout matches the plan"}},
  "evidence": {"A-04": [{"file": "evidence/a04.png", "caption": "screen at the failure", "step": "Expect"}]},
  "bugs": [{"id": "F-1", "title": "open bug", "scenarios": ["A-02"], "severity": "P1", "status": "open",
-           "rootCause": "sum is off", "ticket": {"label": "#1", "url": "javascript:alert(1)"}}]}
+           "rootCause": "sum is off", "check": "REAL; fix CORRECT", "ticket": {"label": "#1", "url": "javascript:alert(1)"}}]}
 EOF2
 rep=$tpl/../scripts/qa-report.py
 out2=$(python3 "$rep" "$w/round.json" --history "$w/hist" 2>&1); rc=$?
@@ -136,6 +137,10 @@ check "$page" '03.log</td><td>summary only' "report: a summary-only run is count
 check "$page" 'real failure &lt;script&gt;' "report: plan text is escaped"
 check "$page" 'href="round-01/evidence/after-01/A-01/then-output.txt"' "report: evidence of a passing test is linked"
 check "$page" "src=.data:image/png;base64," "report: the lead's screenshot is embedded"
+check "$page" '<nav class=tabs>.*href=.#tab-summary.*href=.#tab-tests.*href=.#tab-bugs.*href=.#tab-plan.*href=.#tab-evidence' "report: tab nav with 5 tabs"
+for t in summary tests bugs plan evidence; do check "$page" "<section class=tab id=.tab-$t." "report: section tab-$t"; done
+check "$page" 'Independent check</th>.*REAL; fix CORRECT</td>' "report: bug check shown in the Bugs & fixes table"
+check "$page" "<tr class=plan-s id='plan-A-04'>" "report: plan ID link target exists in the plan tab"
 check "$page" 'example/demo/blob/abc1234/Tests/DemoTests/DemoTests.swift#L[0-9]+' "report: test source linked at the round's commit"
 [ -f "$w/hist/round-01/evidence/after-01/A-01/screen.png" ] && echo "ok   report: test screenshot copied" || { echo "FAIL screenshot not copied"; fail=1; }
 cp="$w/hist/round-01/evidence/after-01/A-04/when-input.txt"
@@ -207,6 +212,32 @@ check "$out" 'XFAIL +2 ' "helper self-test: XFAIL 2 (sync + after await)"
 check "$out" 'XPASS +1 +ZZ-02' "helper self-test: XPASS"
 check "$out" 'FAIL +1 +ZZ-03' "helper self-test: HARNESS reported as FAIL"
 check "$out" 'SKIP +1 +ZZ-06' "helper self-test: slowOnly SKIP"
+
+# 0.3.0: app build step (build_app), duplicate plan IDs, version check.
+out=$(cd "$w" && TMPDIR="$w/tmp" QA_BUILD=1 QA_WORKERS=2 Scripts/qa.sh fast --filter 'test_A01' 2>&1); rc=$?
+check "$out" 'app build: ok' "QA_BUILD=1 compiles the whole app (build_app)"
+out=$(cd "$w" && TMPDIR="$w/tmp" QA_WORKERS=2 Scripts/qa.sh full --filter 'test_A01' 2>&1)
+grep -q 'app build' <<<"$out" && { echo "FAIL filtered full ran the app build"; fail=1; } || echo "ok   filtered full skips the app build"
+sed 's/^    swift build    #/    false    #/' "$w/Scripts/qa.sh" > "$w/Scripts/qa-badbuild.sh"
+awk '/^build_app\(\)/ { skip = 1 } skip && /^}/ { skip = 0; next } !skip' "$w/Scripts/qa.sh" > "$w/Scripts/qa-nobuild.sh"
+chmod +x "$w/Scripts/qa-badbuild.sh" "$w/Scripts/qa-nobuild.sh"
+out=$(cd "$w" && TMPDIR="$w/tmp" QA_BUILD=1 QA_WORKERS=2 Scripts/qa-badbuild.sh fast --filter 'test_A01' 2>&1); rc=$?
+[ "$rc" = 1 ] && check "$out" 'app build: FAILED' "a failing app build fails the run" || { echo "FAIL bad build exit $rc"; fail=1; }
+out=$(cd "$w" && TMPDIR="$w/tmp" QA_BUILD=1 QA_WORKERS=2 Scripts/qa-nobuild.sh fast --filter 'test_A01' 2>&1); rc=$?
+[ "$rc" = 1 ] && check "$out" 'no build_app in the CONFIG block' "an old CONFIG without build_app fails the build step" || { echo "FAIL missing build_app exit $rc"; fail=1; }
+rm -f "$w/Scripts/qa-badbuild.sh" "$w/Scripts/qa-nobuild.sh" "$w"/tmp/qa-*.log
+cp "$w/docs/qa/test-plan.md" "$w/plan.bak"
+echo '#### A-01 | P2 | unit | GUARD | reused ID' >> "$w/docs/qa/test-plan.md"
+out=$(cd "$w" && TMPDIR="$w/tmp" QA_WORKERS=2 Scripts/qa.sh fast --filter 'test_A01' 2>&1); rc=$?
+[ "$rc" = 1 ] && check "$out" 'duplicate plan IDs: A-01' "a duplicate plan ID fails the run" || { echo "FAIL duplicate ID exit $rc"; fail=1; }
+mv "$w/plan.bak" "$w/docs/qa/test-plan.md"; rm -f "$w"/tmp/qa-*.log
+ver=$(sed -nE 's/^[[:space:]]*"version":[[:space:]]*"([^"]+)".*/\1/p' "$here/.claude-plugin/plugin.json")
+printf '{"plugins": {"padina-qa@padina": [{"version": "0.0.1"}]}}' > "$w/inst-old.json"
+printf '{"plugins": {"padina-qa@padina": [{"version": "%s"}]}}' "$ver" > "$w/inst-same.json"
+out=$("$here/skills/padina-qa/scripts/version-check.sh" "$w/inst-old.json" 2>&1); rc=$?
+[ "$rc" = 1 ] && check "$out" "MISMATCH: this session loaded $ver, 0.0.1 is installed" "version check stops on a stale loaded skill" || { echo "FAIL version mismatch exit $rc"; fail=1; }
+out=$("$here/skills/padina-qa/scripts/version-check.sh" "$w/inst-same.json" 2>&1); rc=$?
+[ "$rc" = 0 ] && echo "ok   version check passes when loaded = installed" || { echo "FAIL version same exit $rc: $out"; fail=1; }
 
 n=$(for f in "$here"/agents/*.md; do sed -n '/^## Standing rules/,/^Return /p' "$f" | grep -v '^Return '; done | sort | uniq -c | awk '{print $1}' | sort -u | tr '\n' ' ')
 nf=$(ls "$here"/agents/*.md | wc -l | tr -d ' ')

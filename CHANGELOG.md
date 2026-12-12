@@ -7,6 +7,14 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-13
+
+### Added
+- padina-qa 0.3.0 (feedback from the SmartHiddenBar round): an independent reality check twice per round (`qa-checker`, opus by default, fable only where the area profile allows it) that works blind first — app source without the QA plan and tests plus raw field data — then checks the run's claims: pass A after triage (bugs real and reachable, product-decision defaults backed by field data, missed bugs), pass B after the fix loop (each fix correct and complete for every field variant). `qa.sh` compiles the whole app in `full` (`build_app`, compile-only) and fails a duplicate plan ID; `scripts/version-check.sh` stops a run on a stale cached skill; STACK.md has a recipe for apps not built by SwiftPM. The round report has tabs (Summary, Tests, Bugs & fixes, Test plan, Evidence & runs) and shows the check's verdict per bug.
+
+### Changed
+- padina-qa 0.3.0: plan-format requires every DECISION and case-naming GUARD to discriminate (`- Discriminates:`, proved once by mutation) and a decision default that changes today's behaviour to cite field data; reviewers and the R&D lead check every field variant of an incident; only the lead allocates new scenario IDs; agents override the app repo's CLAUDE.md (no push, no install builds) and create their output file before the first long read; fixes carry the area's CHANGELOG/guide extras. On-screen checks (anything that opens windows or menus or takes focus) are their own plan layer `screen`: headless first, never in `qa.sh` or stabilise runs, and each run needs the owner's explicit OK (Padina: Roy's rule).
+
 ## 2026-12-12
 
 ### Added

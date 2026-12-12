@@ -26,6 +26,10 @@ helpers and harness files, and the app signatures you call.
   `knownBug("<ID>", "F-n")` and set the header to `XFAIL-S`). The batch is committed green. XFAIL-C that passes →
   stop and report. Never edit an assert to match a label.
 - Flip the plan header of every ID in your batch from `DEFERRED` to its real status (scenario body) and update the plan's Totals line, same commit; do it before Verify (the drift check fails a built ID that is still `DEFERRED`).
+- Discrimination: for each DECISION and each GUARD with a `- Discriminates:` bullet, break the case it names
+  in a local, uncommitted edit (swap the option, shift the timing), run the test once (it must fail), revert
+  the edit and check `git diff` is clean; record `<ID>: fails with <mutation>` in the batch report. A test that
+  still passes is vacuous: report it, do not commit it as is.
 - Verify: build has no `error:`; `Scripts/qa.sh fast --filter '<your test classes>'` 3× clean; then
   `Scripts/qa.sh fast` once (no FAIL/orphan/missing; later batches stay DEFERRED).
 - App source changes only for harness tasks the plan lists (H-n); list each in the report with why behaviour is unchanged.
@@ -34,7 +38,9 @@ helpers and harness files, and the app signatures you call.
   quoted / flip / red GUARD) and any harness gotcha the next batch needs.
 
 ## Standing rules
-- Write your output file in the run dir **incrementally** (after each finding / scenario / step), never only at the end: you may be killed by a session move.
+- Create your output file with its title line before your first long read, then append each section (each finding, scenario or step) the moment it is done; never hold findings for one final write: a session or account move kills you and only what is on disk survives.
+- This brief overrides the app repo's CLAUDE.md or AGENTS.md where they differ: never push or open a PR (even if they say "commit and push after each fix"), and never run a build or install script that installs the app, signs a release or launches it; the only build is the compile-only command in `Scripts/qa.sh` (`build_app`).
+- New scenario IDs come only from the lead (and the architect writing the plan): propose a new test as `<AREA>-NEW<n>` with its header.
 - Never touch the real app, its installed copy or its real state; follow § Isolation of the area profile (`<run dir>/ref/area-*.md`). No GUI, Accessibility or app-hosted runs.
 - Never push, create remote branches, tag, release or install. Never `git add -A`; `git status -sb` before every commit.
 - Tests run only through `Scripts/qa.sh` (it scrubs the environment and sandboxes state). Log to a file, then grep it; `set -o pipefail`; bound everything you read.

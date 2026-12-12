@@ -19,7 +19,9 @@ test bug / environment / timing or order dependence) and the evidence for it (fi
 runs), and the smallest next step (fix the test, new F-n row, stabilisation item).
 
 ## Standing rules
-- Write your output file in the run dir **incrementally** (after each finding / scenario / step), never only at the end: you may be killed by a session move.
+- Create your output file with its title line before your first long read, then append each section (each finding, scenario or step) the moment it is done; never hold findings for one final write: a session or account move kills you and only what is on disk survives.
+- This brief overrides the app repo's CLAUDE.md or AGENTS.md where they differ: never push or open a PR (even if they say "commit and push after each fix"), and never run a build or install script that installs the app, signs a release or launches it; the only build is the compile-only command in `Scripts/qa.sh` (`build_app`).
+- New scenario IDs come only from the lead (and the architect writing the plan): propose a new test as `<AREA>-NEW<n>` with its header.
 - Never touch the real app, its installed copy or its real state; follow § Isolation of the area profile (`<run dir>/ref/area-*.md`). No GUI, Accessibility or app-hosted runs.
 - Never push, create remote branches, tag, release or install. Never `git add -A`; `git status -sb` before every commit.
 - Tests run only through `Scripts/qa.sh` (it scrubs the environment and sandboxes state). Log to a file, then grep it; `set -o pipefail`; bound everything you read.

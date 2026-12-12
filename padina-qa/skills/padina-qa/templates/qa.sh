@@ -2,7 +2,8 @@
 # QA suite runner (padina-qa template). Scripts/qa.sh [fast|full] [--filter <regex>]
 # Prints PASS / XFAIL / XPASS / FAIL / SKIP per scenario ID of docs/qa/test-plan.md and checks
 # plan <-> test coverage. Exit 1 on any FAIL, any XPASS (a fixed bug still wrapped in knownBug),
-# a test ID missing from the plan, or a plan ID with no test (unless its header says DEFERRED).
+# a test ID missing from the plan, a plan ID with no test (unless its header says DEFERRED), a duplicate plan ID,
+# or (unfiltered full, or QA_BUILD=1) an app build that fails or is not configured (build_app).
 # Needs bash, sed, awk, comm. Copy into the app repo as Scripts/qa.sh and edit only the CONFIG block.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
@@ -15,6 +16,9 @@ TEST_DIR=Tests
 SCRUB_RE='^((CLAUDE_CODE_|SESSIONHOPPER_|GHOSTEX_)[A-Za-z0-9_]*|CLAUDECODE|CLAUDE_CONFIG_DIR)='
 run_tests() {   # $1 = tier, $2 = filter (may be empty); output goes to the log. Exclude a GUI/app-hosted target: add `--skip <Target>`.
     swift test --parallel --num-workers "${QA_WORKERS:-4}" ${2:+--filter "$2"}
+}
+build_app() {   # Compile the WHOLE app, compile-only: no install, no release signing, no launch (e.g. `CI=1 ./build.sh`).
+    swift build    # Runs in an unfiltered `full` and whenever QA_BUILD=1, so app files outside the test package are compiled.
 }
 test_ids() {    # print one scenario ID per line (ID = LETTERS-DIGITS[letter]) for every test in TEST_DIR
     grep -rhoE 'func test_[A-Z]+[0-9]+[a-z]?_' "$TEST_DIR" | sed -E 's/func test_([A-Z]+)([0-9]+[a-z]?)_/\1-\2/'
@@ -51,7 +55,14 @@ trap 'rm -rf "$QA_SANDBOX"' EXIT
 
 log="${TMPDIR:-/tmp}/qa-$tier-$(basename "$QA_SANDBOX").log"   # unique per run: worktrees are all named wt
 start=$(date +%s); started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-run_tests "$tier" "$filter" > "$log" 2>&1
+# App compile step: required in an unfiltered full run (and with QA_BUILD=1); an old CONFIG without build_app fails it.
+build=skipped
+if { [ "$tier" = full ] && [ -z "$filter" ]; } || [ "${QA_BUILD:-0}" = 1 ]; then
+    if ! declare -F build_app > /dev/null; then build=missing
+    elif build_app > "$log" 2>&1; then build=ok
+    else build=failed; fi
+fi
+run_tests "$tier" "$filter" >> "$log" 2>&1
 rc=$?
 secs=$(( $(date +%s) - start ))
 
@@ -71,6 +82,11 @@ awk -v tier="$tier" -v rc="$rc" -v secs="$secs" -v st="$st" '
             printf "  %-6s %3d%s  %s\n", k, c[k] + 0, list, note[k]
         }
     }' <(sort "$QA_RESULTS")
+case "$build" in
+    ok) echo "  app build: ok" ;;
+    failed) echo "  app build: FAILED (build_app in the CONFIG block)"; grep -E 'error:' "$log" | head -20 ;;
+    missing) echo "  app build: no build_app in the CONFIG block (a full run must compile the whole app; add it from the template)" ;;
+esac
 bad=$(awk -v st="$st" '($2 == "XPASS" || $2 == "FAIL") && !($1 ~ /^ZZ-/ && st != "1")' "$QA_RESULTS" | wc -l | tr -d ' ')
 # In full nothing may be skipped (fast skips slowOnly tests on purpose).
 [ "$tier" = full ] && bad=$(( bad + $(awk -v st="$st" '$2 == "SKIP" && !($1 ~ /^ZZ-/ && st != "1")' "$QA_RESULTS" | wc -l) ))
@@ -80,14 +96,16 @@ cov_err=0
 if [ -f "$PLAN" ]; then
     t=$QA_SANDBOX/cov
     sed -nE 's/^#### ([A-Z]+-[0-9]+[a-z]?) \|.*/\1/p' "$PLAN" | sort -u > "$t.plan"
+    dups=$(sed -nE 's/^#### ([A-Z]+-[0-9]+[a-z]?) \|.*/\1/p' "$PLAN" | sort | uniq -d | tr '\n' ' ' | sed 's/ $//')
+    [ -n "$dups" ] && { echo "  duplicate plan IDs: $dups (one header per ID; the lead allocates new IDs)"; cov_err=1; }
     sed -nE 's/^#### ([A-Z]+-[0-9]+[a-z]?) \|[^|]*\|[^|]*\|[[:space:]]*DEFERRED[[:space:]]*\|.*/\1/p' "$PLAN" | sort -u > "$t.def"
-    # Layers live / agent / manual are not decided by this runner: no test is fine (the round report shows them).
-    sed -nE 's/^#### ([A-Z]+-[0-9]+[a-z]?) \|[^|]*\|[[:space:]]*(live|agent|manual)[[:space:]]*\|.*/\1/p' "$PLAN" | sort -u > "$t.ext"
+    # Layers live / screen / agent / manual are not decided by this runner: no test is fine (the round report shows them).
+    sed -nE 's/^#### ([A-Z]+-[0-9]+[a-z]?) \|[^|]*\|[[:space:]]*(live|screen|agent|manual)[[:space:]]*\|.*/\1/p' "$PLAN" | sort -u > "$t.ext"
     test_ids | grep -v '^ZZ-' | sort -u > "$t.tests"
     orphans=$(comm -13 "$t.plan" "$t.tests" | tr '\n' ' ' | sed 's/ $//')
     missing=$(comm -23 "$t.plan" "$t.tests" | comm -23 - "$t.def" | comm -23 - "$t.ext" | tr '\n' ' ' | sed 's/ $//')
     echo "  coverage: $(comm -12 "$t.plan" "$t.tests" | wc -l | tr -d ' ')/$(wc -l < "$t.plan" | tr -d ' ') plan IDs have a test; missing: ${missing:-none}; orphans: ${orphans:-none}; deferred: $(tr '\n' ' ' < "$t.def" | sed 's/ $//' | grep . || echo none)"
-    [ -s "$t.ext" ] && echo "  not run by qa.sh (live/agent/manual): $(tr '\n' ' ' < "$t.ext" | sed 's/ $//')"
+    [ -s "$t.ext" ] && echo "  not run by qa.sh (live/screen/agent/manual): $(tr '\n' ' ' < "$t.ext" | sed 's/ $//')"
     [ -n "$orphans$missing" ] && cov_err=1
     # Every test ID must have produced a result line (unfiltered runs): catches tests that never ran,
     # are not a QACase, or lost their line (tearDown without super).
@@ -120,9 +138,9 @@ if [ -n "${QA_KEEP_RESULTS:-}" ]; then
     rm -rf "$ev"; cp -R "$QA_EVIDENCE" "$ev"
     test_locations > "$ev/tests.tsv" 2>/dev/null
     j() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
-    printf '{"command": "%s", "tier": "%s", "filter": "%s", "started": "%s", "seconds": %d, "testExit": %d, "commit": "%s", "os": "%s", "workers": "%s", "scrubbed": "%s"}\n' \
+    printf '{"command": "%s", "tier": "%s", "filter": "%s", "started": "%s", "seconds": %d, "testExit": %d, "commit": "%s", "os": "%s", "workers": "%s", "build": "%s", "scrubbed": "%s"}\n' \
         "$(j "Scripts/qa.sh $tier${filter:+ --filter $filter}")" "$tier" "$(j "$filter")" "$started" "$secs" "$rc" \
-        "$(git rev-parse --short HEAD 2>/dev/null)" "$(uname -sr)" "${QA_WORKERS:-4}" "$(j "$scrubbed")" > "$ev/run.json"
+        "$(git rev-parse --short HEAD 2>/dev/null)" "$(uname -sr)" "${QA_WORKERS:-4}" "$build" "$(j "$scrubbed")" > "$ev/run.json"
     max=${QA_EVIDENCE_MAX_KB:-5120}
     if [ "$(du -sk "$ev" | cut -f1)" -gt "$max" ]; then
         for id in $(awk '$2 == "PASS" { print $1 }' "$QA_KEEP_RESULTS" | sort -u); do
@@ -136,6 +154,7 @@ if [ "$rc" -ne 0 ]; then
     grep -E 'error:|failed \(|Test .* failed' "$log" | head -40
 fi
 # The log is kept (and printed) only when something is red; a clean run leaves nothing in $TMPDIR.
+case "$build" in failed|missing) bad=$(( bad + 1 )) ;; esac
 if [ "$rc" -ne 0 ] || [ "$bad" -gt 0 ] || [ "$cov_err" -ne 0 ]; then echo "log: $log"; exit 1; fi
 rm -f "$log"
 exit 0

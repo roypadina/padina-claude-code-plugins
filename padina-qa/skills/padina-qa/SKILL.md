@@ -1,6 +1,6 @@
 ---
 name: padina-qa
-description: Run a full QA loop on an app (built for Roy's Padina Mac apps; area profile references/area-padina.md) - forensics on real logs and reports, a scenario-ID test plan, test suites with strict coverage and a runner (Scripts/qa.sh), then run → fix → review → re-test with regression until green. This session is the QA lead; scripts run the tests and decide pass/fail, sonnet workers write tests and fixes, opus plans and reviews, fable only within Roy's standing grant; an HTML report after every round. Use for /padina-qa <app>, "QA this app", "build a test suite for <app>", "find and fix the bugs in <app>", "resume the QA run", or "QA status".
+description: Run a full QA loop on an app (built for Roy's Padina Mac apps; area profile references/area-padina.md) - forensics on real logs and reports, a scenario-ID test plan, test suites with strict coverage and a runner (Scripts/qa.sh), then run → fix → review → re-test with regression until green, with an independent reality check of the bugs and the fixes. This session is the QA lead; scripts run the tests and decide pass/fail, sonnet workers write tests and fixes, opus plans and reviews, fable only within Roy's grant; an HTML report after every round. Use for /padina-qa <app>, "QA this app", "build a test suite for <app>", "find and fix the bugs in <app>", "resume the QA run", or "QA status".
 argument-hint: "<app repo dir or path> [resume|status]"
 ---
 
@@ -18,8 +18,10 @@ ledger's state, phases and Next step, nothing else.
 
 ## Hard rules (every phase)
 
-1. **Files, not memory.** Every plan, report and decision goes to the run dir as it happens; agents write
-   incrementally (a killed agent must leave its partial work on disk). The ledger's "Next step" is always true.
+1. **Files, not memory.** Every plan, report and decision goes to the run dir as it happens; agents create their
+   output file before their first long read and append each section when it is done (a killed agent must leave its
+   partial work on disk). At your next look after a dispatch, check the file exists; none → resume the agent with
+   "write the file first". The ledger's "Next step" is always true.
 2. **Never end a turn with an undispatched next step.** A lead turn ends only with (a) a worker running in the
    background and a `dispatched:` line in the ledger, or (b) ledger state `WAITING` (on the user, with the question
    asked), `BLOCKED` or `DONE`. Reading a result and stopping is the classic failure (ASH run: 35 min idle).
@@ -34,6 +36,9 @@ ledger's state, phases and Next step, nothing else.
 8. **Scripts decide pass/fail, agents inspect.** Runs go through `scripts/qa-runs.sh` (Bash, background), which
    keeps results and evidence and prints GREEN/RED and the flakes. An agent is dispatched only to diagnose a red
    run or a flake, or to judge an `agent`-layer check; it never decides what a script can.
+9. **On-screen checks only with the user's OK, per run.** Anything that opens windows or menus, moves the pointer
+   or takes focus on the user's screen (plan layer `screen`) runs only when no headless check can decide it, never
+   in routine or stabilise runs, and each run needs the user's explicit OK first (§ On-screen checks).
 
 ## Roles
 
@@ -46,6 +51,7 @@ ledger's state, phases and Next step, nothing else.
 | `qa-rnd-lead` | opus | read-only → `fix-plan.md` (one section per bug group) |
 | `qa-fixer` | sonnet | worktree, one fix group → commit(s) + `fixes-report.md` |
 | `qa-reviewer` | opus; `fable` for batched fix approval within the grant | read-only → `reviews.md` |
+| `qa-checker` | area profile § Independent check (default opus) | read-only, blind first → `check-a.md`, `check-b.md` |
 
 Dispatch with the Agent tool, `subagent_type: "padina-qa:<agent>"`, `model: …`, in the background; pass `name: qa-<role>-<id>` (log it in the `dispatched:` line) and
 `run_in_background: true` only where the Agent tool has those parameters, and a short prompt: run dir, worktree, the batch/bug ids, anything new since the plan. The standing rules live
@@ -54,17 +60,20 @@ in the agent definitions — don't repeat them. If a killed agent's id is known,
 
 ## Phase 0 — Setup + baseline (lead, ~10 min)
 
+0. `<skill dir>/scripts/version-check.sh`: exit 1 (this session loaded an older padina-qa than the installed one)
+   → stop, ask the user to run `/reload-plugins`, start again. Never run a round on a stale copy.
 1. Resolve the app repo; `git fetch`; read its CLAUDE.md, README, build manifest, test targets and the notes
    the area profile lists.
 2. Area profile § Setup (claims, run dir). Copy the ledger template to `<run dir>/ledger.md` (state ACTIVE),
    and copy `references/area-*.md`, `references/plan-format.md` and `templates/<stack>/STACK.md` into
    `<run dir>/ref/`: agents cannot read plugin paths, only the run dir.
 3. Worktree: `git -C <repo> worktree add --no-track -b qa/<topic> <run dir>/wt origin/<base>` (`<base>` = the repo's default branch).
-4. Look at what each test target does before running anything (app-hosted, screenshot, network, GUI → excluded
-   from qa.sh unless the user OKs). Then the baseline: the stack's baseline command (STACK.md § Baseline: env scrub, counts, the
+4. Look at what each test target does before running anything (app-hosted, on-screen, network, GUI → excluded
+   from qa.sh; on-screen ones become `screen` checks, § On-screen checks). Then the baseline: the stack's baseline command (STACK.md § Baseline: env scrub, counts, the
    app's own env gates) in the worktree, log to `runs/00-baseline.log`, record counts. A red baseline is recorded as pre-existing, not fixed silently.
 5. Check usage (area profile § Setup) and set the run's budget in the ledger: scenario cap
-   (small app ~30–60, large ~150), fable cap (default 2: 1 plan + 1 approval batch).
+   (small app ~30–60, large ~150), fable cap (default 2: 1 plan + 1 approval batch), and the independent check's
+   model (area profile § Independent check: its default, or what the user OKs now).
 6. Round: 1 for the first run on this app, else the highest `round-NN.json` in the report history dir (area
    profile § Report) + 1; write it on the ledger's `Round:` line.
 7. Lead on opus; on fable, tell the user to switch (`/model opus`) before phase 1. Record `Lead model / ~tokens` in the ledger.
@@ -86,7 +95,9 @@ tests, the scenario cap, `references/plan-format.md`. Output: `test-plan.md` in 
 batches included). Lead check: every XFAIL-C cites forensics; every state path is redirectable or has a harness
 task; batches are ≤ ~12 scenarios. Every ID of batches after B1 must be `DEFERRED` in the headers (plan-format § Rules). Then copy it to `<wt>/docs/qa/test-plan.md` (canonical from now on: agents read and edit only that copy; the lead copies it back at phase 7), and copy
 `templates/qa.sh` → `<wt>/Scripts/qa.sh` (edit only its CONFIG block, per STACK.md) and the stack's helper
-(STACK.md) into each scenario test target; run the helper self-test once if the stack ships one (STACK.md § Files). Commit `test(qa): plan + runner`.
+(STACK.md) into each scenario test target; run the helper self-test once if the stack ships one (STACK.md § Files).
+The CONFIG's `build_app` must compile the whole app, compile-only (never the script that installs or launches it):
+an unfiltered `full` fails without it. An app not built by SwiftPM: STACK.md § Apps not built by SwiftPM. Commit `test(qa): plan + runner`.
 
 ## Phase 3 — Tests (implementer per batch, sequential)
 
@@ -103,6 +114,31 @@ round report's "before"; `<prefix>.summary.md` has the verdict and the flakes. A
 summary and the failure notes → dispatch `qa-runner` (diagnosis) on that prefix. The `deferred:` list must equal the IDs the plan defers on purpose (their body says why); any other ID = an unbuilt batch → dispatch it. Triage from its report: FAIL (real bug or broken test —
 look), XPASS (fixed → implementer flips label), XFAIL (open bugs → group them by root cause into F-n rows in
 the ledger, P0 first), flakes (pass/fail across the 3 runs → a stabilisation item, not a bug).
+
+## Independent check (twice per round: A after triage, B after the fix loop)
+
+The run's agents can share a blind spot: in the SmartHiddenBar round an outside check found a P1 and four
+other bugs the plan and the reviews missed, and two product-decision defaults with no field data behind them.
+`qa-checker` (model: area profile § Independent check) works blind first, so the blindness is in what you give it:
+
+1. Check dir **outside the run dir**: `<run dir>/../qa-<app>-check-<a|b>/`. Into it: `src/` =
+   `git -C <wt> archive <commit> -- . ':!docs/qa' ':!<scenario test dirs>' | tar -x -C src` (no plan, no QA tests,
+   no git metadata); `field/` = the raw excerpts forensics copied (not `forensics.md`), the CHANGELOG, a copy of
+   `ref/area-*.md`. Pass B also: `fixes.diff` = `git -C <wt> diff <fix base>..HEAD -- <app source dirs>`
+   and `base/` (the same archive at `<fix base>`: the last commit before the first fix, on the ledger's `Fix base:` line).
+2. Step 1 (blind): dispatch `qa-checker` with the check dir and the pass only. It writes `## 1. Independent
+   findings` to `check-<a|b>.md` and returns.
+3. Step 2: only after that section exists, send it the claims (SendMessage; a new dispatch if it died: "section 1
+   is done, do not change it"): pass A = the ledger bug rows, the PD table, `<wt>/docs/qa/test-plan.md`; pass B =
+   `fix-plan.md`, `reviews.md`, the ledger rows. It appends verdicts, missed bugs and what it could not check.
+4. Copy `check-<a|b>.md` into the run dir. Act: `NOT REAL` → the test or the harness is wrong (implementer);
+   `TEST TOO NARROW` → amend the scenario; a missed bug → new F-n row and ID (you allocate), a red test, then the
+   fix loop; `DEFAULT UNSOUND` → PD default back to today (or the data it needs) and the PD question to the user;
+   pass B `INCOMPLETE`/`WRONG` → must-fix or new F-n before phase 6. Record each verdict in the ledger's
+   `Check` column (it goes into `round.json` as the bug's `check`).
+
+**When:** pass A after phase 4 triage, in parallel with the first rnd-lead run; fix approval waits for its
+verdicts. Pass B after the last fix review, before phase 6 (its findings need fixes, then stabilise once).
 
 ## Phase 5 — Fix loop (per bug group F-n)
 
@@ -121,8 +157,13 @@ rnd-lead plans F-n+1 ──────┘                                    fi
 4. `qa-reviewer` (opus) reviews the commit (`git show <sha>`) while the fixer starts the next group. In the first hand-run 6 of 6
    fix reviews found a real must-fix: never skip it. Must-fixes go as a small separate commit at the start of
    the next fixer run (`fix: F-n review`).
-5. Ledger row: fixed sha, review verdict. Bugs found during the loop (review, run, user) → new ID; the lead writes its plan header, the implementer the test with the bug assert in `knownBug` (red before the fix).
+5. Ledger row: fixed sha, review verdict. Bugs found during the loop (review, run, check, user) → new ID; the lead writes its plan header, the implementer the test with the bug assert in `knownBug` (red before the fix).
+   **New IDs are yours only:** agents propose `<AREA>-NEW<n>`; before the fixer runs, give each the next free
+   number of its area (`grep -E '^#### <AREA>-' <wt>/docs/qa/test-plan.md`) and write the map in the ledger
+   (§ ID map). `qa.sh` fails a plan with a duplicate ID.
 6. A REJECTED fix commit: the lead decides revert or re-plan (rnd-lead, opus re-approval). The must-fixes of the last fixer run get one more short fixer run. A DECISION XFAIL in triage goes to the PD table, not the Bugs table.
+7. User-visible fixes carry the area profile § Fixes extras (CHANGELOG `[Unreleased]` line, guide note); say so in
+   the fixer brief, the reviewer checks them.
 
 ## Phase 6 — Stabilise (script)
 
@@ -132,11 +173,21 @@ overwrites them). `agent`-layer checks: dispatch one agent to judge their eviden
 `round.json` `inspections`; `manual` checks go to the user as steps (their answers become inspections). A 1-in-N flake is a bug in the
 test or the app: fix it (implementer/fixer), then repeat the 10×. Workers' "3 clean runs" missed 1-in-4 flakes.
 
+## On-screen checks (`screen` layer)
+
+1. The plan has one only when no headless form can decide it (plan-format § Rules); push back on the architect
+   otherwise. Keep them few and batch them, so the user is asked once per round, not per check.
+2. Before each run, ask the user (area profile § Isolation: how) and say what will open on the screen, for how
+   long, and what the user must not touch meanwhile. No answer = not run: the scenario stays "not run" in the report.
+3. Run it by its own script, never through `qa.sh`, `qa-runs.sh` or the stabilise runs; record the result as an
+   `inspections` entry (`"by": "owner"` or `"agent"`, the script's verdict and the evidence) in `round.json`.
+
 ## Phase 7 — Report (lead)
 
 Branch hygiene: privacy grep over `git diff <base>..HEAD` (paths, names, tokens), remove process-only plan text, note whether the app's CI runs the new timing-based tests. Copy `<wt>/docs/qa/test-plan.md` back over `<run dir>/test-plan.md`.
 Round report (`references/report-format.md`): write `<run dir>/round.json` (judgement before/after with the reason,
-recommendation, bugs from the ledger with the one-line root cause/fix lines, PDs, risks, not covered, manual
+recommendation, bugs from the ledger with the one-line root cause/fix lines and the independent check's verdict
+(`check`), PDs, risks, not covered, manual
 checks, the plain-language `tests` lines for every scenario that did not pass or has a bug, topic lines, `source`), then `python3 <skill dir>/scripts/qa-report.py <run dir>/round.json --history <history dir>`; exit 1 →
 fix the record (a refused judgement means the results do not support it). Publish the round page (area file
 § Report) with, beside it: flakes fixed, fable/opus spend. Decisions to the user: push/PR of the `qa/<topic>`
@@ -158,6 +209,7 @@ Don't re-plan. `qa-architect` (opus) appends (to the worktree plan copy) scenari
 the new IDs only.
 
 Setup of an amendment run (stacked on an earlier QA branch): worktree from that `qa/*` branch (from
-`origin/<base>` once it is merged); refresh `<run dir>/ref/` from the installed plugin; continue the ledger with
+`origin/<base>` once it is merged); refresh `<run dir>/ref/` from the installed plugin; a refreshed `qa.sh` keeps
+the old CONFIG block: add `build_app` to it if missing (an unfiltered `full` fails without it); continue the ledger with
 a new section; the lead commits the amended plan (phase 2 rule); after the earlier PR is squash-merged, rebase
 the new branch onto `origin/<base>`.

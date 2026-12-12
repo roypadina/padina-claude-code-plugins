@@ -26,14 +26,24 @@ tests that stay honest about open bugs, a review gate on every fix, and state on
 | Piece | What it does |
 |---|---|
 | Skill `padina-qa` | The QA lead's procedure: setup + baseline, forensics, plan, test batches, full run + triage, fix loop, stabilisation, report. Phases, rules, resume and amend steps. |
-| 7 agents | `qa-forensics` (opus, read-only), `qa-architect` (opus; fable within the grant), `qa-implementer` (sonnet), `qa-runner` (sonnet, diagnoses red runs and flakes), `qa-rnd-lead` (opus, read-only), `qa-fixer` (sonnet), `qa-reviewer` (opus; fable for batched fix approval within the grant). Their standing rules live in the definitions, so each dispatch is a few lines. |
-| `templates/qa.sh` | The app's runner: scrubs the session environment, gives tests a temp sandbox, prints PASS / XFAIL / XPASS / FAIL / SKIP per scenario ID, and fails on any FAIL, any XPASS, a test not in the plan, a plan ID with no test (unless `DEFERRED`), a test that produced no result, a plan label that no longer matches the result, or (in `full`) any SKIP. `fast` and `full` tiers. |
+| 8 agents | `qa-forensics` (opus, read-only), `qa-architect` (opus; fable within the grant), `qa-implementer` (sonnet), `qa-runner` (sonnet, diagnoses red runs and flakes), `qa-rnd-lead` (opus, read-only), `qa-fixer` (sonnet), `qa-reviewer` (opus; fable for batched fix approval within the grant), `qa-checker` (independent reality check, opus by default; see below). Their standing rules live in the definitions, so each dispatch is a few lines. |
+| `templates/qa.sh` | The app's runner: scrubs the session environment, gives tests a temp sandbox, prints PASS / XFAIL / XPASS / FAIL / SKIP per scenario ID, and fails on any FAIL, any XPASS, a test not in the plan, a plan ID with no test (unless `DEFERRED`), a test that produced no result, a plan label that no longer matches the result, a duplicate plan ID, or (in `full`) any SKIP or an app that does not compile (`build_app`: the whole app, compile-only). `fast` and `full` tiers. |
 | `templates/swift/` | `STACK.md` (test naming, sandbox and settings rules, test command) and `QACase.swift`, the XCTest base class: one result line per scenario, `knownBug(id) { }` (strict expected failure: green while the bug lives, red the day it is fixed so the label must flip), `slowOnly()`, a per-test `sandbox` dir. |
 | `references/plan-format.md` | The plan register: `#### <ID> \| P0 \| layer \| STATUS \| title`, labels GUARD / XFAIL-C / XFAIL-S / DECISION / CONTRACT / DEFERRED, the first-run rule, the product-decision table, batches. |
 | `references/ledger-template.md` | The run ledger: phases, "Next step" + `dispatched:` line, bugs, fable spend. |
 | `scripts/qa-runs.sh` | Repeats `qa.sh` N times without an agent, keeps each run's results and evidence, and decides GREEN/RED and the flakes. Agents only diagnose what it finds. |
 | `scripts/qa-report.py` + `references/report-format.md` | The round report: after every round the lead writes a small `round.json` (verdict before/after, recommendation, bugs with root cause and fix); the script adds the plan's steps and the kept per-test results and failure messages, and writes one self-contained HTML page per round plus an index across rounds (see below). |
 | `references/area-padina.md` | Everything specific to Roy's setup: app locations, setup (run dir, claims, usage), forensics sources, isolation, accounts, fable grant, report. |
+
+## Independent check
+
+Twice per round an agent outside the run's own chain checks its work, blind first. It gets the app source
+(without the QA plan and tests) and the raw field data, writes its own findings, and only then sees the run's
+claims. Pass A (after triage): is each bug real and reachable, is each product-decision default backed by
+field data, what did the plan miss. Pass B (after the fix loop): is each fix correct and complete for every
+field variant of its incident. In the SmartHiddenBar round such a check found a P1 and four more bugs that the
+plan and the opus reviews missed, and two unsound decision defaults. Model: opus by default; fable only when
+the area profile allows it (Padina: Roy's OK per run).
 
 ## The round report
 
@@ -56,6 +66,8 @@ One page per round (a round = phases 4–6 of a first or amendment run), plain H
 - **Index:** every round with its verdict, a per-scenario history across rounds, bugs across rounds.
 
 Scripts decide pass/fail; an agent only inspects (diagnoses a red run or a flake, judges an `agent`-layer check).
+On-screen checks (they open windows or menus or take focus on your screen) are the plan layer `screen`: used only
+when no headless check can decide, never in routine or stabilise runs, and each run waits for your explicit OK.
 Step results come from the test result, never invented. Home paths, tokens and emails are scrubbed; a page that
 still has one is not written. Format and field producers: `references/report-format.md`.
 
@@ -69,7 +81,7 @@ forensics, plans, batch/fix/review reports and run logs.
   red runs, opus does forensics, plans and reviews; `model` is passed on
   every dispatch.
 - Fable only where the area profile allows (here: the first test plan per app and batched fix approval, one
-  agent at a time); when the fable limit is hit, an opus planner.
+  agent at a time; the independent check only with Roy's OK per run); when the fable limit is hit, an opus planner.
 - Plan once per app, amend later. Read-only design runs beside the single writer; reviews run while the
   next fix is written.
 
@@ -99,6 +111,17 @@ Port items for the twin (not built there yet):
   `live`/`agent`/`manual` layers and "scripts decide, agents inspect" in plan-format and SKILL.md.
 - 0.2.0 readable report: plain `tests` lines and topics in `round.json`, tests grouped by topic, the test-plan
   section with ID links, step tables, technical details collapsed.
+- 0.3.0 independent check: `agents/qa-checker.md`, SKILL.md § Independent check (blind check dir, two steps),
+  ledger `Check` column and `Fix base:`, the bug's `check` in `round.json`; the area profile § Independent check
+  picks the model (Reeco: its own model rule).
+- 0.3.0 harness: `build_app` (compile-only whole-app build in `full`) and the duplicate-ID check in `qa.sh`,
+  `scripts/version-check.sh` (phase 0), STACK.md § Apps not built by SwiftPM (the Reeco stack needs its own
+  equivalent), the shared standing rules (repo CLAUDE.md override, file first then append, lead-only IDs),
+  `- Discriminates:` and the PD field-data rule in plan-format, field variants in the reviewer and rnd-lead,
+  area profile § Fixes (Reeco: its own changelog/release-notes rule).
+- 0.3.0 on-screen rule: plan layer `screen` (exempt in `qa.sh`, shown in the report), SKILL.md § On-screen
+  checks (ask before each run, headless first), area profile § Isolation (how Roy is asked).
+- 0.3.0 report tabs: Summary, Tests, Bugs & fixes, Test plan, Evidence & runs (CSS only, deep links switch tab).
 
 ## Self-test
 
@@ -106,17 +129,18 @@ Port items for the twin (not built there yet):
 coverage and exit codes, the kept results, failure notes and evidence (caps, scrubbing, run details without
 values), `qa-runs.sh`, and the round report (several tests per ID, live/agent statuses, Setup/Expect steps,
 summary-only runs, imports, rotation, plain headlines, ID links, escaping, no external assets, refused
-over-judgement) (~2 min, temp dir only).
+over-judgement, tabs), the app build step, duplicate plan IDs and the version check (~2 min, temp dir only).
 
 ## Layout
 
 ```
 .claude-plugin/plugin.json
-agents/qa-*.md                      the 7 worker/coordinator agents
+agents/qa-*.md                      the 8 worker/coordinator/check agents
 skills/padina-qa/SKILL.md           the QA lead's procedure
 skills/padina-qa/references/        plan format, ledger template, report format, area profile (Padina)
 skills/padina-qa/scripts/qa-report.py  round report generator (HTML per round + index)
 skills/padina-qa/scripts/qa-runs.sh    agentless repeat runner (GREEN/RED, flakes)
+skills/padina-qa/scripts/version-check.sh  phase 0: loaded skill = installed version
 skills/padina-qa/templates/         qa.sh runner, swift/ (STACK.md, QACase.swift, QACaseSelfTest.swift)
 scripts/selftest.sh                 template self-test
 ```

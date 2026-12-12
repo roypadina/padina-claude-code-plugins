@@ -6,8 +6,22 @@ The lead copies this file into `<run dir>/ref/STACK.md`; implementers, fixers an
 - `QACase.swift` (this folder) → copy into every test target that holds scenario tests.
 - `QACaseSelfTest.swift` → copy next to it in phase 2, run once (command in its header), then delete the copy.
 - `qa.sh` CONFIG for SwiftPM needs no change: `run_tests` = `swift test --parallel --num-workers $QA_WORKERS
-  [--filter …]`, `test_ids` greps `func test_<AREA><NN>[a-z]_`. Xcode-project apps: replace `run_tests` with
-  the `xcodebuild test` line the repo already uses (no host app; app-hosted runs need the user's OK).
+  [--filter …]`, `build_app` = `swift build` (every target, executables too), `test_ids` greps
+  `func test_<AREA><NN>[a-z]_`. Xcode-project apps: replace `run_tests` with the `xcodebuild test` line the repo
+  already uses (no host app; app-hosted runs need the user's OK) and `build_app` with its `xcodebuild build` line.
+
+## Apps not built by SwiftPM (swiftc + build script, assert-based self-checks)
+Seen in SmartHiddenBar: sources in the repo root, `build.sh` calls `swiftc`, tests are a `tests/main.swift` of
+preconditions. Recipe:
+- A QA package `qa/Package.swift` (one library target over the app's **pure** files, symlinked into
+  `qa/Sources/<App>Core/`; one XCTest target `qa/Tests/<App>QATests/` with `QACase.swift`). Pure = no `@main`,
+  no AppKit window/status-item setup; logic in such a file is a harness task (extract it, behaviour unchanged).
+  Match the app's Swift language mode (`swiftSettings: [.swiftLanguageMode(.v5)]` when build.sh uses it).
+- qa.sh CONFIG: `TEST_DIR=qa/Tests`; `run_tests` = `(cd qa && swift test --parallel --num-workers
+  "${QA_WORKERS:-4}" ${2:+--filter "$2"})`, then (unfiltered only) the legacy self-check compiled with the same
+  `swiftc` line build.sh uses; `build_app` = the script's compile-only mode (`CI=1 ./build.sh`: no install, no
+  release signing, never launches the app). Files outside `qa/Sources` are compiled only by `build_app`.
+- Baseline: the legacy self-check plus `build_app`, from `env -i` as below.
 
 ## Writing scenario tests
 - Class: `final class <Area>QATests: QACase`. Name: `func test_Q01_<camelCase>()` for scenario `Q-01`

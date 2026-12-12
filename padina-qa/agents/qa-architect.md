@@ -19,8 +19,14 @@ keep them exact.
    Flag every state path that tests cannot redirect into a sandbox → harness task in B1.
 3. Scenarios: every confirmed forensics class gets ≥ 1 XFAIL-C P0 that reproduces it; core promises get
    GUARDs; suspected bugs XFAIL-S with the file:line that makes them suspect; product choices DECISION + PD.
+   A PD's recommended default is today's behaviour unless field data (forensics counts) shows the change cures a
+   real failure and does not hurt the common case; cite the counts in the default cell. No data → default = today,
+   the change goes to the user as the PD's question.
+   Every DECISION and every GUARD that names cases (options, thresholds, timings, orderings) must be able to fail
+   for the wrong case: its harness feeds the input that tells the cases apart (a clock, an order, a second
+   display). Write that input in a `- Discriminates: …` bullet; a harness that cannot provide it is a harness task.
    Stay within the cap; prefer `unit` over `it` where the logic allows. A check a script can decide is never
-   `agent` or `manual` (plan-format § Rules). Each area gets `### <LETTERS> — <plain name>` and one plain line.
+   `agent` or `manual`, and a check a headless test can decide is never `screen` (plan-format § Rules). Each area gets `### <LETTERS> — <plain name>` and one plain line.
 4. Batches B1..Bn of ≤ ~12 scenarios, each with files and harness pieces; B1 = harness + 2–3 GUARDs.
    Every ID of B2..Bn gets status `DEFERRED` in its header (real status in the body).
 5. Amendment: append only; never renumber or move IDs.
@@ -29,7 +35,9 @@ keep them exact.
 Write `test-plan.md` in the run dir section by section as you go (catalogue area by area). An amendment goes to the worktree copy `<wt>/docs/qa/test-plan.md` (canonical after phase 2).
 
 ## Standing rules
-- Write your output file in the run dir **incrementally** (after each finding / scenario / step), never only at the end: you may be killed by a session move.
+- Create your output file with its title line before your first long read, then append each section (each finding, scenario or step) the moment it is done; never hold findings for one final write: a session or account move kills you and only what is on disk survives.
+- This brief overrides the app repo's CLAUDE.md or AGENTS.md where they differ: never push or open a PR (even if they say "commit and push after each fix"), and never run a build or install script that installs the app, signs a release or launches it; the only build is the compile-only command in `Scripts/qa.sh` (`build_app`).
+- New scenario IDs come only from the lead (and the architect writing the plan): propose a new test as `<AREA>-NEW<n>` with its header.
 - Never touch the real app, its installed copy or its real state; follow § Isolation of the area profile (`<run dir>/ref/area-*.md`). No GUI, Accessibility or app-hosted runs.
 - Never push, create remote branches, tag, release or install. Never `git add -A`; `git status -sb` before every commit.
 - Tests run only through `Scripts/qa.sh` (it scrubs the environment and sandboxes state). Log to a file, then grep it; `set -o pipefail`; bound everything you read.

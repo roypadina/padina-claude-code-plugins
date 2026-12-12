@@ -16,7 +16,7 @@ no fix yet). **After** = the stabilise runs (phase 6).
 Scripts. `Scripts/qa.sh` decides each test, `scripts/qa-runs.sh` repeats it and decides GREEN/RED and the flakes.
 Agents only inspect: a red run or a flake to diagnose (`qa-runner`), an `agent`-layer check to judge (its verdict
 goes into `inspections`). `manual` checks are run by a person (their answers go into `inspections` too). The plan's
-layer column says which: `unit`/`it`/`it-slow` automated by `qa.sh`, `live` automated outside it, `agent`, `manual`.
+layer column says which: `unit`/`it`/`it-slow` automated by `qa.sh`, `live` automated outside it, `screen` on-screen (outside it, only with the owner's OK per run), `agent`, `manual`.
 
 ## Command
 
@@ -72,7 +72,7 @@ python3 <skill dir>/scripts/qa-report.py <run dir>/round.json --history <history
  "inspections": {"P-01": {"result": "pass | fail", "by": "agent | owner", "note": "<what was judged>"}},
  "bugs": [{"id": "F-1", "title": "<plain words>", "scenarios": ["Q-02"], "severity": "P0",
            "category": "product | test | environment", "status": "open | fixed | wont-fix | deferred",
-           "rootCause": "<one line>", "fix": "<one line>", "commits": ["<sha>"], "review": "<verdict>",
+           "rootCause": "<one line>", "fix": "<one line>", "commits": ["<sha>"], "review": "<verdict>", "check": "<optional: independent reality check verdict, e.g. REAL; fix CORRECT>",
            "ticket": {"label": "#12", "url": "https://…"}}],
  "decisions": [{"id": "PD-1", "question": "…", "default": "…", "status": "open | decided", "scenarios": ["…"]}],
  "evidence": {"Q-02": [{"file": "evidence/q02.png", "caption": "…", "step": "Then"}]},
@@ -88,7 +88,7 @@ python3 <skill dir>/scripts/qa-report.py <run dir>/round.json --history <history
 | plan → scenarios, steps, topics, decision table | the plan: `#### <ID> \| P \| layer \| LABEL \| title` headers; steps = `- Given/When/Then/And/Setup/Expect/HARNESS…:` bullets; topics = `### <LETTERS> — <name>` headings; the PD table when `decisions` is absent |
 | tests (plain lines) | the lead, required for every scenario that did not pass or has a bug; the rest fall back to the plan title without code marks and a fixed sentence. Write for a reader who never saw the code: no backticks, paths, labels or IDs |
 | inspections | the agent that judged an `agent` check (phase 6), or the user's answer to a `manual` one |
-| bugs: id, scenarios, status, commits, review | ledger § Bugs; rootCause from `fix-plan.md` `Root cause (one line):`, fix from `fixes-report.md` `Fix (one line):` |
+| bugs: id, scenarios, status, commits, review, check | ledger § Bugs (`check` = its Check column: the independent check's verdicts, `check-a.md`/`check-b.md`); rootCause from `fix-plan.md` `Root cause (one line):`, fix from `fixes-report.md` `Fix (one line):` |
 | bugs: ticket | only when the area files tickets (area profile § Report) |
 | judgements, recommendation, risks, notCovered, manualChecks, topics.about | the lead, from the triage and phase 7 |
 | evidence | optional files of the lead's own (a manual check's screenshot); embedded |
@@ -112,18 +112,22 @@ and refuses a higher one unless `capOverride` says why (shown in red under the v
 
 ## What the page shows
 
-- Top: verdict cards (before, after, recommendation), the cap, count cards (passed, failed or flaky, known bugs,
-  fixed this round, open bug reports, not run by the suite), exit criteria, the runs behind the results (collapsed).
-- **Tests by topic:** one section per plan area (letter and name, counts), problems first. Each test is one
-  collapsible row: status badge (icon + word), plain name, priority, how it runs, ID. Open it for one or two plain
-  sentences, a step table (step, expected, actual, result; each step's evidence expands in its row), the bug
-  (cause, fix, ticket), an inspection verdict, test-level evidence, and a collapsed **Technical details** part
-  (plan title and label, layer, result per run, each test and its source file, failure messages, the plan's raw
-  bullets, commits, review).
-- Bugs, product decisions, changes to the plan, residual risks, not covered, manual checks.
-- **Test plan:** the plan as it stood at the end of the round, by topic: each scenario's name, purpose, steps,
-  expected result, how it runs, and the test(s) that implement it (file:line, linked on GitHub at the round's
-  commit). Every ID anywhere in the report links here and shows its topic and name on hover.
+Five tabs (pure HTML/CSS, no JavaScript: `:target` + `:has()`; Summary is the default; print shows all five). Every ID link
+(`#test-ID`, `#plan-ID`, `#bug-ID`) opens the right tab; anchors sit on rows, never inside a closed `<details>`.
+
+- **Summary:** verdict cards (before, after, recommendation), the cap, count cards (passed, failed or flaky, known bugs,
+  fixed this round, open bug reports, not run by the suite), exit criteria, bugs found/fixed (short list), product
+  decisions, residual risks, not covered, manual checks.
+- **Tests:** one section per plan area (letter and name, counts), problems first. Each test is one collapsible row:
+  status badge, plain name, priority, how it runs, ID. Open it for one or two plain sentences, a step table (step,
+  expected, actual, result; each step's evidence expands in its row), the bug (cause, fix, ticket), an inspection
+  verdict, test-level evidence, and a collapsed **Technical details** part (plan title and label, layer, result per
+  run, each test and its source file, failure messages, the plan's raw bullets, commits, review, independent check).
+- **Bugs & fixes:** one table: bug (id + title), priority, root cause, fix commits, fixed in (round, or the open
+  status), review verdict, independent check (`bugs[].check`, "—" when absent; informational, never a cap or criterion).
+- **Test plan:** per topic a table (ID, name, how it runs, implemented by: test + file:line linked on GitHub at the
+  round's commit); open a row for purpose, steps and expected result. Also the changes to the plan.
+- **Evidence & runs:** the runs behind the results with links to their run details.
 
 Status words: ✅ Passed · ❌ Failed · 🛠️ Test broken (failure with `HARNESS:`) · ❗ Fixed, still marked as a known bug
 (XPASS) · 🔀 Flaky · ❔ No result · 🐞 Known bug (XFAIL) · ⚖️ Waits on a decision · 👀 Waits for inspection · ⏭️ Skipped ·

@@ -3,7 +3,8 @@
 Run dir: <abs path>   Worktree: <abs path> (local branch `qa/<topic>` from <base sha>, <version>)
 App repo: <abs path>   Lead session: <session name>   State: ACTIVE | WAITING (<on what>) | BLOCKED (<why>) | DONE
 Round: <n> (round 1 = first run on this app; an amendment run = previous round + 1)   Report history: <history dir>
-Budget: scenario cap <n>, batches <n>, fable cap 2 (spent <n>)   Lead model / ~tokens: <opus / n>
+Budget: scenario cap <n>, batches <n>, fable cap 2 (spent <n>), independent check <opus | fable (user OK <when>)>   Lead model / ~tokens: <opus / n>
+Fix base: <sha of the last commit before the first fix (set when phase 5 starts; check B diffs from it)>
 
 ## Phases
 - [ ] 0. Setup + baseline (<N> tests, <result>)
@@ -11,7 +12,9 @@ Budget: scenario cap <n>, batches <n>, fable cap 2 (spent <n>)   Lead model / ~t
 - [ ] 2. Test plan → test-plan.md (<n> scenarios: <n> XFAIL-C, <n> XFAIL-S, <n> GUARD, PD-1..n)
 - [ ] 3. Tests B1..Bn → batch-reports.md
 - [ ] 4. First full run + triage → runs/
+- [ ] 4a. Independent check A → check-a.md (blind findings, verdicts, missed)
 - [ ] 5. Fix loop (F-n below)
+- [ ] 5a. Independent check B → check-b.md (fixes complete? missed?)
 - [ ] 6. Stabilise (<N>× fast + 1× full clean)
 - [ ] 7. Report + user decisions
 
@@ -20,9 +23,13 @@ Budget: scenario cap <n>, batches <n>, fable cap 2 (spent <n>)   Lead model / ~t
 dispatched: <agent name/id> <what> <HH:MM>
 
 ## Bugs
-| Bug | Scenario IDs | Source | Status | Fix commit | Review |
-|-----|--------------|--------|--------|------------|--------|
-| F-1 | Q-02, Q-03 | forensics C1 | open / planned / fixed / approved | <sha> | APPROVED / must-fix … |
+| Bug | Scenario IDs | Source | Status | Fix commit | Review | Check |
+|-----|--------------|--------|--------|------------|--------|-------|
+| F-1 | Q-02, Q-03 | forensics C1 / check A | open / planned / fixed / approved | <sha> | APPROVED / must-fix … | A: REAL; B: CORRECT |
+
+## ID map (new IDs: only the lead allocates; agents propose `<AREA>-NEW<n>`)
+| Proposed | By | Allocated |
+|----------|----|-----------|
 
 ## Fable spend (cap: 2 runs = 1 plan + 1 approval batch; after the cap, a fable limit or an account move: opus)
 | When | Agent | What | ~tokens |

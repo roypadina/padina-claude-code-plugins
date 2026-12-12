@@ -32,7 +32,7 @@ STATUS = {"FAIL": ("❌", "Failed", "bad", 0), "BROKEN": ("🛠️", "Test broke
           "NOTINPLAN": ("➕", "Added later", "muted", 7)}
 RED = {"FAIL", "BROKEN", "XPASS", "NORESULT", "FLAKY"}
 WORST = {"FAIL": 5, "XPASS": 4, "XFAIL": 3, "PASS": 2, "SKIP": 1}   # several tests on one ID: the worst wins
-EXTERNAL = {"live": "Automated (live tier, outside qa.sh)", "agent": "Agent-inspected", "manual": "Manual"}
+EXTERNAL = {"live": "Automated (live tier, outside qa.sh)", "screen": "On-screen (only with the owner's OK)", "agent": "Agent-inspected", "manual": "Manual"}
 STEP_KIND = [(re.compile(r"^(HARNESS)", re.I), "setup check"), (re.compile(r"^(Given|Setup|Arrange|Precondition)", re.I), "setup"),
              (re.compile(r"^(When|Action|Act|Steps?|Do)\b", re.I), "action"),
              (re.compile(r"^(Then|Expect|Expected|Assert|Result|Verify)", re.I), "check")]
@@ -401,6 +401,16 @@ code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85em
 img{max-width:100%;border:1px solid var(--line);border-radius:6px}a.id{font-family:ui-monospace,Menlo,monospace;font-size:.9em;text-decoration:none}
 .topic{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
 .plan-s{border-top:1px solid var(--line);padding:10px 0}.plan-s:target{background:var(--warnb)}
+.tab{display:none}.tab:target,.tab:has(:target){display:block}
+body:not(:has(:target)) #tab-summary{display:block}
+nav.tabs{position:sticky;top:0;z-index:5;display:flex;gap:4px;flex-wrap:wrap;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 0;margin:0 0 8px}
+nav.tabs a{padding:6px 14px;border-radius:8px;text-decoration:none;color:var(--fg);font-weight:600;font-size:.95em}
+nav.tabs a:hover{background:var(--bg2)}
+body:not(:has(:target)) nav.tabs a[href="#tab-summary"],body:has(#tab-summary:target,#tab-summary :target) nav.tabs a[href="#tab-summary"],
+body:has(#tab-tests:target,#tab-tests :target) nav.tabs a[href="#tab-tests"],body:has(#tab-bugs:target,#tab-bugs :target) nav.tabs a[href="#tab-bugs"],
+body:has(#tab-plan:target,#tab-plan :target) nav.tabs a[href="#tab-plan"],body:has(#tab-evidence:target,#tab-evidence :target) nav.tabs a[href="#tab-evidence"]{background:var(--link);color:var(--bg)}
+tr.plan-s:target td{background:var(--warnb)}:target{scroll-margin-top:64px}tr.plan-s td:first-child{white-space:nowrap}table.plan details summary{cursor:pointer;font-weight:600}
+@media print{.tab{display:block!important}nav.tabs{display:none}}
 ul.files{margin:4px 0;padding-left:20px}
 """
 
@@ -461,7 +471,7 @@ def fallback_summary(o, ob, nruns):
             "FLAKY": "Passed in some runs and failed in others.",
             "NORESULT": "Has a plan entry but produced no result in these runs.",
             "SKIP": "Skipped in these runs.",
-            "NOTRUN": "Not decided by the automatic suite: it runs as a separate live or manual check.",
+            "NOTRUN": "Not decided by the automatic suite: it runs as a separate live, on-screen or manual check.",
             "WAITING": "Its evidence is collected; an agent or the owner still has to judge it.",
             "DEFERRED": "Planned; no test written yet."}.get(st, "")
     if ob and ob["status"] not in ("PASS", "NOTINPLAN") and st == "PASS":
@@ -620,40 +630,54 @@ def test_row(ctx, sid, o, ob, bug, rounds, nruns, hist_ok):
     for d in s["steps"] + s["details"]:
         tech += f"<p><b>{E(d['key'])}:</b> {E(d['text'])}</p>"
     if bug:
-        tech += f"<p><b>Commits:</b> {' '.join('<code>' + E(c) + '</code>' for c in bug.get('commits', [])) or '—'} · <b>Review:</b> {E(bug.get('review', '—'))}</p>"
+        tech += f"<p><b>Commits:</b> {' '.join('<code>' + E(c) + '</code>' for c in bug.get('commits', [])) or '—'} · <b>Review:</b> {E(bug.get('review', '—'))} · <b>Independent check:</b> {E(bug.get('check', '—'))}</p>"
     return h + f"<details class=tech><summary>Technical details</summary><div class=in>{tech}</div></details></div></details>"
 
 
-def render_plan(ctx):
+def plan_table(ctx):
     r, sc = ctx.r, ctx.r["scenarios"]
-    h = "<h2 id=plan>Test plan</h2><p class=note>The plan as it stood at the end of this round, by topic. Every scenario ID in this report links here.</p>"
     groups = OrderedDict()
     for sid in sc:
         groups.setdefault(letters(sid), []).append(sid)
+    h = "<p class=note>The plan as it stood at the end of this round, by topic. Open a row for purpose, steps and the expected result. Every scenario ID in this report links here.</p>"
     for top, ids in groups.items():
         about = r["topics"].get(top, {}).get("about")
-        h += f"<h3 id='plan-topic-{E(top)}'>{E(ctx.topic_name(ids[0]))}</h3>" + (f"<p>{E(about)}</p>" if about else "")
+        h += f"<h3 id='plan-topic-{E(top)}'>{E(ctx.topic_name(ids[0]))}</h3>" + (f"<p class=note>{E(about)}</p>" if about else "")
+        h += "<table class=plan><tr><th>ID</th><th>Scenario (open for details)</th><th>How it runs</th><th>Implemented by</th></tr>"
         for sid in ids:
             s, t = sc[sid], r.get("tests", {}).get(sid, {})
-            h += f"<div class=plan-s id='plan-{E(sid)}'><b>{E(sid)}</b> · {E(ctx.name(sid))} <span class=note>· {E(s['priority'])} · {E(how_it_runs(s))}</span>"
-            purpose = t.get("purpose") or next((plain(d["text"]) for d in s["details"] if d["key"].lower().startswith(("purpose", "evidence", "why"))), "")
-            if purpose:
-                h += f"<p class=note><b>Purpose:</b> {E(purpose)}</p>"
-            if s["steps"]:
-                h += "<ul>" + "".join(f"<li><b>{E(st['key'])}:</b> {E(plain(st['text']))}</li>" for st in s["steps"]) + "</ul>"
-            exp = [plain(st["text"]) for st in s["steps"] if st["kind"] == "check"]
-            if exp:
-                h += f"<p class=note><b>Expected:</b> {E(' '.join(exp))}</p>"
             locs = r.get("locations", {}).get(sid, [])
             tests = sorted({name for x in r["after"]["runs"] + r["before"]["runs"] for name, _ in x["tests"].get(sid, [])})
             if locs:
-                h += "<p class=note><b>Implemented by:</b> " + "; ".join(f"{E(name)} ({source_link(r, path)})" for path, name in locs) + "</p>"
+                impl = "<br>".join(f"{E(name)} ({source_link(r, path)})" for path, name in locs)
             elif tests:
-                h += "<p class=note><b>Implemented by:</b> " + "; ".join(f"<code>{E(x)}</code>" for x in tests) + " (no file location recorded)</p>"
+                impl = "<br>".join(f"<code>{E(x)}</code>" for x in tests) + " <span class=note>(no file location recorded)</span>"
             elif s["label"] == "DEFERRED" or external(s):
-                h += "<p class=note><b>Implemented by:</b> no test in the automatic suite.</p>"
-            h += f"<p class=note><a href='#test-{E(sid)}'>Result in this round</a></p></div>"
+                impl = "<span class=note>no test in the automatic suite</span>"
+            else:
+                impl = "—"
+            body = ""
+            purpose = t.get("purpose") or next((plain(d["text"]) for d in s["details"] if d["key"].lower().startswith(("purpose", "evidence", "why"))), "")
+            if purpose:
+                body += f"<p class=note><b>Purpose:</b> {E(purpose)}</p>"
+            if s["steps"]:
+                body += "<ul>" + "".join(f"<li><b>{E(st['key'])}:</b> {E(plain(st['text']))}</li>" for st in s["steps"]) + "</ul>"
+            exp = [plain(st["text"]) for st in s["steps"] if st["kind"] == "check"]
+            if exp:
+                body += f"<p class=note><b>Expected:</b> {E(' '.join(exp))}</p>"
+            body += f"<p class=note><a href='#test-{E(sid)}'>Result in this round</a></p>"
+            # the anchor sits on the row (always visible), never inside the closed details
+            h += (f"<tr class=plan-s id='plan-{E(sid)}'><td><b>{E(sid)}</b></td><td><details><summary>{E(ctx.name(sid))} "
+                  f"<span class=note>· {E(s['priority'])}</span></summary>{body}</details></td><td>{E(how_it_runs(s))}</td><td>{impl}</td></tr>")
+        h += "</table>"
     return h
+
+
+def fixed_in(b, rounds):
+    for lr in rounds:
+        if any(x["id"] == b["id"] and x.get("status") == "fixed" for x in lr.get("bugs", [])):
+            return f"round {lr['round']}"
+    return b.get("status", "open")
 
 
 def render_round(r, rounds, prev, hist):
@@ -665,6 +689,17 @@ def render_round(r, rounds, prev, hist):
         for s in b.get("scenarios", []):
             bug_of.setdefault(s, b)
     hist_ok = lambda rel: os.path.isdir(os.path.join(hist, rel))
+    ca = Counter(o["status"] for o in after.values())
+    built = sum(1 for o in after.values() if o["status"] not in ("DEFERRED", "NOTRUN", "WAITING"))
+    fixed_now = [i for i in sc if before.get(i, {}).get("status") not in (None, "PASS", "NOTINPLAN") and after[i]["status"] == "PASS"]
+    open_bugs = [b for b in bugs if b["state"] in ("open", "fixed, NOT verified")]
+    reds = sum(ca[s] for s in RED)
+    nruns = len(r["after"]["runs"])
+    groups = OrderedDict()
+    for sid in sc:
+        groups.setdefault(letters(sid), []).append(sid)
+
+    # ---- Summary
     h = f"<h1>{E(r['app'])}: QA report, round {n}</h1><p class=sub>{E(r['date'])} · {E(r.get('build', ''))}</p>"
     if r.get("scope"):
         h += f"<p>{E(r['scope'])}</p>"
@@ -679,11 +714,6 @@ def render_round(r, rounds, prev, hist):
     if r.get("capOverride"):
         h += f" <span class=bad>Judged above that: {E(r['capOverride'])}</span>"
     h += "</p>"
-    ca = Counter(o["status"] for o in after.values())
-    built = sum(1 for o in after.values() if o["status"] not in ("DEFERRED", "NOTRUN", "WAITING"))
-    fixed_now = [i for i in sc if before.get(i, {}).get("status") not in (None, "PASS", "NOTINPLAN") and after[i]["status"] == "PASS"]
-    open_bugs = [b for b in bugs if b["state"] in ("open", "fixed, NOT verified")]
-    reds = sum(ca[s] for s in RED)
     cards = [("Passed", f"{ca['PASS']} of {built}", "ok"), ("Failed or flaky", str(reds), "bad" if reds else "ok"),
              ("Known bugs still failing", str(ca["XFAIL"] + ca["DECISION"]), "warn" if ca["XFAIL"] + ca["DECISION"] else "ok"),
              ("Fixed this round", str(len(fixed_now)), "ok"), ("Open bug reports", str(len(open_bugs)), "warn" if open_bugs else "ok"),
@@ -694,24 +724,25 @@ def render_round(r, rounds, prev, hist):
         cell = ", ".join(ctx.idlink(i) if i in sc else E(i) for i in items)
         h += f"<tr><td>{E(name)}</td><td>{'✅ yes' if not items else '❌ no'}</td><td>{cell}</td></tr>"
     h += "</table>"
-    h += "<details class=tech><summary>Runs behind these results</summary><div class=in><table><tr><th>Side</th><th>Run</th><th>Kind</th><th>Command</th><th>Started</th><th>Seconds</th><th>Exit</th><th>Commit</th></tr>"
-    for sname in ("before", "after"):
-        for run in r[sname]["runs"]:
-            d = run.get("details") or {}
-            kind = ("summary only" + ("" if run["complete"] else ", per-test results not recoverable")) if run["summaryOnly"] else "per-test results"
-            if run.get("evidence"):
-                ev = run["evidence"]
-                kind += (f' · <a href="{E(ev["dir"])}/run.json">run details</a>' if hist_ok(ev["dir"]) else " · evidence rotated out")
-                kind += " · evidence trimmed at the size cap" if ev.get("trimmed") else ""
-            ex = d.get("testExit", (run["counts"] or {}).get("exit", ""))
-            h += (f"<tr><td>{sname}</td><td>{E(os.path.basename(run['file']))}</td><td>{kind}</td><td>{E(d.get('command', ''))}</td>"
-                  f"<td>{E(d.get('started', ''))}</td><td>{E(str(d.get('seconds', '')))}</td><td>{E(str(ex))}</td><td><code>{E(d.get('commit', ''))}</code></td></tr>")
-    h += "</table><p class=note>Run details list the names of the variables the runner removed, never their values.</p></div></details>"
-    h += "<h2>Tests by topic</h2><p class=note>Problems first in each topic. Open a test for its steps, evidence, bug and technical details.</p>"
-    groups = OrderedDict()
-    for sid in sc:
-        groups.setdefault(letters(sid), []).append(sid)
-    nruns = len(r["after"]["runs"])
+    if bugs:
+        h += "<h2>Bugs found and fixed</h2><ul>"
+        for b in bugs:
+            h += f"<li><b>{E(b['id'])}</b> {E(b.get('title', ''))} · {E(b['state'])} · fixed in: {E(fixed_in(b, rounds))}</li>"
+        h += "</ul><p class=note>Details: <a href='#tab-bugs'>Bugs &amp; fixes</a>.</p>"
+    if r.get("decisions"):
+        h += "<h2>Product decisions</h2>" + ("<p class=note>From the test plan's decision table.</p>" if r.get("decisionsFromPlan") else "")
+        h += "<table><tr><th>Decision</th><th>Question</th><th>Answer the tests expect</th><th>Status</th><th>Tests</th></tr>"
+        for d in r["decisions"]:
+            h += (f"<tr><td>{E(d.get('id', ''))}</td><td>{E(plain(d.get('question', '')))}</td><td>{E(plain(d.get('default', '')))}</td>"
+                  f"<td>{E(d.get('status', 'see the tests'))}</td><td>{ctx.idlinks(d.get('scenarios', []))}</td></tr>")
+        h += "</table>"
+    for key, title in (("risks", "Residual risks"), ("notCovered", "Not covered"), ("manualChecks", "Manual checks for the owner")):
+        if r.get(key):
+            h += f"<h2>{title}</h2><ul>" + "".join(f"<li>{E(x)}</li>" for x in r[key]) + "</ul>"
+    summary = h
+
+    # ---- Tests
+    h = "<h2>Tests by topic</h2><p class=note>Problems first in each topic. Open a test for its steps, evidence, bug and technical details.</p>"
     for top, ids in groups.items():
         c = Counter(after[i]["status"] for i in ids)
         parts = [f"{c[s]} {STATUS[s][1].lower()}" for s in sorted(c, key=lambda s: STATUS[s][3])]
@@ -720,20 +751,25 @@ def render_round(r, rounds, prev, hist):
             h += f"<p class=note>{E(r['topics'][top]['about'])}</p>"
         for sid in sorted(ids, key=lambda i: (STATUS[after[i]["status"]][3], i)):
             h += test_row(ctx, sid, after[sid], before.get(sid), bug_of.get(sid), rounds, nruns, hist_ok)
+    tests = h
+
+    # ---- Bugs & fixes
+    h = "<h2>Bugs &amp; fixes</h2>"
     if bugs:
-        h += "<h2>Bugs this round</h2><table><tr><th>Bug</th><th>What was wrong</th><th>Tests</th><th>Status</th><th>Cause</th><th>Fix</th><th>Ticket</th></tr>"
+        h += ("<table><tr><th>Bug</th><th>Priority</th><th>Root cause</th><th>Fix commits</th><th>Fixed in</th><th>Review</th><th>Independent check</th></tr>")
         for b in bugs:
-            h += (f"<tr><td>{E(b['id'])} <span class=note>{E(b.get('severity', ''))}</span></td><td>{E(b.get('title', ''))}</td><td>{ctx.idlinks(b.get('scenarios', []))}</td>"
-                  f"<td>{E(b['state'])}</td><td>{E(b.get('rootCause', ''))}</td><td>{E(b.get('fix', '—'))}</td>"
-                  f"<td>{link(b['ticket']) if b.get('ticket') else '—'}</td></tr>")
+            tk = f" · ticket {link(b['ticket'])}" if b.get("ticket") else ""
+            commits = " ".join(f"<code>{E(c)}</code>" for c in b.get("commits", [])) or "—"
+            h += (f"<tr id='bug-{E(b['id'])}'><td><b>{E(b['id'])}</b> {E(b.get('title', ''))}<br><span class=note>{E(b['state'])} · tests {ctx.idlinks(b.get('scenarios', []))}{tk}</span></td>"
+                  f"<td>{E(b.get('severity', '—'))}</td><td>{E(b.get('rootCause', '—'))}<br><span class=note>Fix: {E(b.get('fix', '—'))}</span></td><td>{commits}</td>"
+                  f"<td>{E(fixed_in(b, rounds))}</td><td>{E(b.get('review', '—'))}</td><td>{E(b.get('check', '—'))}</td></tr>")
         h += "</table>"
-    if r.get("decisions"):
-        h += "<h2>Product decisions</h2>" + ("<p class=note>From the test plan's decision table.</p>" if r.get("decisionsFromPlan") else "")
-        h += "<table><tr><th>Decision</th><th>Question</th><th>Answer the tests expect</th><th>Status</th><th>Tests</th></tr>"
-        for d in r["decisions"]:
-            h += (f"<tr><td>{E(d.get('id', ''))}</td><td>{E(plain(d.get('question', '')))}</td><td>{E(plain(d.get('default', '')))}</td>"
-                  f"<td>{E(d.get('status', 'see the tests'))}</td><td>{ctx.idlinks(d.get('scenarios', []))}</td></tr>")
-        h += "</table>"
+    else:
+        h += "<p class=note>No bugs recorded in this round.</p>"
+    bugs_tab = h
+
+    # ---- Test plan
+    h = "<h2>Test plan</h2>" + plan_table(ctx)
     h += "<h2>Changes to the plan</h2><ul>"
     if prev:
         added = [i for i in sc if i not in prev["scenarios"]]
@@ -746,13 +782,31 @@ def render_round(r, rounds, prev, hist):
         if ids:
             h += f"<li>{E(STATUS[st][1])}: {ctx.idlinks(ids)}</li>"
     h += "</ul>"
-    for key, title in (("risks", "Residual risks"), ("notCovered", "Not covered"), ("manualChecks", "Manual checks for the owner")):
-        if r.get(key):
-            h += f"<h2>{title}</h2><ul>" + "".join(f"<li>{E(x)}</li>" for x in r[key]) + "</ul>"
-    h += render_plan(ctx)
-    h += ("<p class=note>Step results come from the test result: the test records one result plus its failure messages, "
-          "not a result per step. Generated by padina-qa qa-report.py. <a href=\"index.html\">All rounds</a></p>")
-    return page(f"{r['app']} QA round {n}", h)
+    plan_tab = h
+
+    # ---- Evidence & runs
+    h = "<h2>Runs behind these results</h2><table><tr><th>Side</th><th>Run</th><th>Kind</th><th>Command</th><th>Started</th><th>Seconds</th><th>Exit</th><th>Commit</th></tr>"
+    for sname in ("before", "after"):
+        for run in r[sname]["runs"]:
+            d = run.get("details") or {}
+            kind = ("summary only" + ("" if run["complete"] else ", per-test results not recoverable")) if run["summaryOnly"] else "per-test results"
+            if run.get("evidence"):
+                ev = run["evidence"]
+                kind += (f' · <a href="{E(ev["dir"])}/run.json">run details</a>' if hist_ok(ev["dir"]) else " · evidence rotated out")
+                kind += " · evidence trimmed at the size cap" if ev.get("trimmed") else ""
+            ex = d.get("testExit", (run["counts"] or {}).get("exit", ""))
+            h += (f"<tr><td>{sname}</td><td>{E(os.path.basename(run['file']))}</td><td>{kind}</td><td>{E(d.get('command', ''))}</td>"
+                  f"<td>{E(d.get('started', ''))}</td><td>{E(str(d.get('seconds', '')))}</td><td>{E(str(ex))}</td><td><code>{E(d.get('commit', ''))}</code></td></tr>")
+    h += "</table><p class=note>Run details list the names of the variables the runner removed, never their values. Per-test evidence is in the rows of the <a href='#tab-tests'>Tests</a> tab.</p>"
+    evidence_tab = h
+
+    tabs = [("summary", "Summary", summary), ("tests", f"Tests ({len(sc)})", tests), ("bugs", f"Bugs &amp; fixes ({len(bugs)})", bugs_tab),
+            ("plan", "Test plan", plan_tab), ("evidence", "Evidence &amp; runs", evidence_tab)]
+    out = "<nav class=tabs>" + "".join(f"<a href='#tab-{k}'>{lab}</a>" for k, lab, _ in tabs) + "</nav><main>"
+    out += "".join(f"<section class=tab id='tab-{k}'>{body}</section>" for k, _, body in tabs) + "</main>"
+    out += ("<p class=note>Step results come from the test result: the test records one result plus its failure messages, "
+            "not a result per step. Generated by padina-qa qa-report.py. <a href=\"index.html\">All rounds</a></p>")
+    return page(f"{r['app']} QA round {n}", out)
 
 
 def render_index(rounds):
