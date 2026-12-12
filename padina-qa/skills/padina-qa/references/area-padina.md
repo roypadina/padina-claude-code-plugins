@@ -66,7 +66,8 @@ fable. Any other fable use: ask Roy. Fable limit hit → opus planner, and say s
   ClaudWork, so later rounds find earlier ones). Pages: `round-NN.html`, `index.html`.
 - Tickets: none by default (bugs live in the ledger and the plan). When Roy asks for GitHub issues, file them as
   `roypadina` and put each in the bug's `ticket` (`{"label": "#12", "url": "https://github.com/roypadina/<repo>/issues/12"}`).
-- The round page as a Live page (`ghostex show <history dir>/round-NN.html`, see `ghostex agent-guide`) when in
-  Ghostex, else open it in Edge. Decisions (push/PR, PD table, manual checks) as `ghostex needs-you add … --answer`.
+- The round page is a local file for Edge (Ghostex refuses it as a Live page: worker pages must use its v2 kit).
+  In Ghostex, publish a short v2 status page (`ghostex visual build`, see `ghostex agent-guide`): the verdict
+  before/after, the recommendation, the counts and the round page's full path; else open the round page in Edge. Decisions (push/PR, PD table, manual checks) as `ghostex needs-you add … --answer`.
 Controlled worker of another session: generate the round page, do not open it, use no `ghostex`; give the parent
 its path; send the decisions to the parent session as one message, which publishes them.
