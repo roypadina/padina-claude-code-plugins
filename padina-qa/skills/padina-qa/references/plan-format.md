@@ -24,7 +24,8 @@ The plan is committed: no real topics, URLs, home or run-dir paths, or user data
    one is not (hard-coded path, `UserDefaults.standard`), say so — it becomes a harness task in batch B1.
 2. **Scenario catalogue** — one block per scenario, grouped by area letter (`Q`, `T`, `J` …; one to three
    capital letters per area). Start with "2.0 Already covered (do not duplicate)": existing tests mapped to
-   what they guard.
+   what they guard. Each area starts with a heading `### <LETTERS> — <plain name>` and one plain line on what
+   it covers (the round report shows both as the topic, and next to every ID).
 3. **Harness** — what the tests need that does not exist yet (fakes, stubs, sandbox hooks), smallest first.
 4. **Product decisions** — PD table (below).
 5. **Batches** — B1..Bn: which IDs, which files, which harness pieces; each batch is one implementer run and
@@ -45,10 +46,16 @@ XFAIL; `- Was: …` after the fix), and the PD id for DECISION.
 |---|---|
 | ID | `<AREA>-<NN>[a-z]`, e.g. `Q-01`, `Q-01b`. The test is named `test_<AREA><NN>[a-z]_<camelCase>` (`test_Q01_…`). Never reuse an ID; retired ones stay with status `DEFERRED` and a note. |
 | Priority | `P0` reproduces a confirmed incident class or guards a core promise. `P1` suspected bug with real impact, or an important guard. `P2` edge. |
-| Layer | `unit` = pure call into the core module, no process. `it` = the built app/CLI against fakes. `it-slow` = same, over 10 s, runs only in `qa.sh full` (`slowOnly()`). `live` = opt-in, real dependencies, separate script, never in `qa.sh`. |
+| Layer | How the check is decided. Automated by `qa.sh`: `unit` = pure call into the core module, no process; `it` = the built app/CLI against fakes; `it-slow` = same, over 10 s, runs only in `qa.sh full` (`slowOnly()`). Automated outside `qa.sh`: `live` = opt-in, real dependencies, its own script. Not decided by a script: `agent` = a test (or script) collects the evidence, an agent judges it (a screenshot, a log's wording); `manual` = a person runs it, steps in the body. `live`, `agent` and `manual` need no `qa.sh` test (coverage lists them apart). |
 | Status | `GUARD` correct today, must stay. `XFAIL-C` fails today, bug confirmed by forensics/field evidence. `XFAIL-S` expected to fail, suspected from code or docs; the first run confirms. `DECISION` asserts the recommended default of an open product decision (PD-n). `CONTRACT` records a fact about an outside dependency that a fake imitates (tests the fake's honesty). `DEFERRED` planned, no test yet (coverage allows it). |
 
 ## Rules
+
+- **Scripts decide, agents inspect.** Make every check `unit`/`it`/`it-slow` when a script can decide it. Use
+  `agent` only for a judgement a script cannot make, `manual` only for what needs a person or the real Mac
+  (GUI, hardware, real accounts). An agent never turns a red script result green.
+- Every scenario test attaches its key input and output as evidence (STACK.md § Evidence), named `given-…`,
+  `when-…`, `then-…` so the report shows it under that step. Never secrets or real user data.
 
 - A `DECISION` whose default differs from today wraps its assert in `knownBug("<ID>", "PD-n open")`; `qa.sh`
   counts it as XFAIL; the release gate lists open PDs separately from bugs.

@@ -1,6 +1,6 @@
 ---
 name: padina-qa
-description: Run a full QA loop on an app (built for Roy's Padina Mac apps; area profile references/area-padina.md) - forensics on real logs and reports, a scenario-ID test plan, test suites with strict coverage and a runner (Scripts/qa.sh), then run → fix → review → re-test with regression until green. This session is the QA lead; cheap worker agents (haiku/sonnet) do the work, opus plans and reviews, fable only within Roy's standing grant. Use for /padina-qa <app>, "QA this app", "build a test suite for <app>", "find and fix the bugs in <app>", "resume the QA run", or "QA status".
+description: Run a full QA loop on an app (built for Roy's Padina Mac apps; area profile references/area-padina.md) - forensics on real logs and reports, a scenario-ID test plan, test suites with strict coverage and a runner (Scripts/qa.sh), then run → fix → review → re-test with regression until green. This session is the QA lead; scripts run the tests and decide pass/fail, sonnet workers write tests and fixes, opus plans and reviews, fable only within Roy's standing grant; an HTML report after every round. Use for /padina-qa <app>, "QA this app", "build a test suite for <app>", "find and fix the bugs in <app>", "resume the QA run", or "QA status".
 argument-hint: "<app repo dir or path> [resume|status]"
 ---
 
@@ -31,6 +31,9 @@ ledger's state, phases and Next step, nothing else.
 6. **Verify one claim per worker report** cheaply (a grep, a `git show --stat`, a filtered `qa.sh` run). Workers
    say "passes" about tests they never ran.
 7. Bounded output: `| tail -n`, `head`, grep the log; `set -o pipefail` (a `cmd | tail` hides the exit code).
+8. **Scripts decide pass/fail, agents inspect.** Runs go through `scripts/qa-runs.sh` (Bash, background), which
+   keeps results and evidence and prints GREEN/RED and the flakes. An agent is dispatched only to diagnose a red
+   run or a flake, or to judge an `agent`-layer check; it never decides what a script can.
 
 ## Roles
 
@@ -39,7 +42,7 @@ ledger's state, phases and Next step, nothing else.
 | `qa-forensics` | opus | read-only → `forensics.md` |
 | `qa-architect` | opus; `fable` within the grant | read-only → `test-plan.md` (+ amendments) |
 | `qa-implementer` | sonnet | worktree, one batch → commit + `batch-reports.md` |
-| `qa-runner` | haiku | runs `qa.sh` → `runs/<nn>-<what>.md` |
+| `qa-runner` | sonnet | read-only: diagnoses a RED run or a flake from logs + evidence → `runs/<prefix>-diagnosis.md` |
 | `qa-rnd-lead` | opus | read-only → `fix-plan.md` (one section per bug group) |
 | `qa-fixer` | sonnet | worktree, one fix group → commit(s) + `fixes-report.md` |
 | `qa-reviewer` | opus; `fable` for batched fix approval within the grant | read-only → `reviews.md` |
@@ -92,10 +95,12 @@ After each report: spot-check (rule 6), tick the ledger, dispatch the next batch
 flips (plan-format § Rules) come back in the report: accept XFAIL-S → GUARD; a red GUARD → the lead decides in the same turn (plan-format § Rules: fix the test, or new row F-n with the bug assert in `knownBug`, header `XFAIL-S`; the batch stays green);
 a passing XFAIL-C → re-check the evidence before anything else.
 
-## Phase 4 — Full run + triage (runner haiku, lead triage)
+## Phase 4 — Full run + triage (script, lead triage)
 
-Dispatch `qa-runner`: `Scripts/qa.sh full` + `fast` ×3, run files named `runs/r<round>-before-*` (they keep
-`.results` for the round report's "before"). The `deferred:` list must equal the IDs the plan defers on purpose (their body says why); any other ID = an unbuilt batch → dispatch it. Triage from its report: FAIL (real bug or broken test —
+Run in the background (Bash `run_in_background`): `<skill dir>/scripts/qa-runs.sh <wt> <run dir>/runs r<round>-before-full full 1`,
+then the same with `r<round>-before-fast fast 3`. Each run keeps `.results`, `.notes` and `.evidence/` for the
+round report's "before"; `<prefix>.summary.md` has the verdict and the flakes. A failure you cannot place from the
+summary and the failure notes → dispatch `qa-runner` (diagnosis) on that prefix. The `deferred:` list must equal the IDs the plan defers on purpose (their body says why); any other ID = an unbuilt batch → dispatch it. Triage from its report: FAIL (real bug or broken test —
 look), XPASS (fixed → implementer flips label), XFAIL (open bugs → group them by root cause into F-n rows in
 the ledger, P0 first), flakes (pass/fail across the 3 runs → a stabilisation item, not a bug).
 
@@ -119,10 +124,12 @@ rnd-lead plans F-n+1 ──────┘                                    fi
 5. Ledger row: fixed sha, review verdict. Bugs found during the loop (review, run, user) → new ID; the lead writes its plan header, the implementer the test with the bug assert in `knownBug` (red before the fix).
 6. A REJECTED fix commit: the lead decides revert or re-plan (rnd-lead, opus re-approval). The must-fixes of the last fixer run get one more short fixer run. A DECISION XFAIL in triage goes to the PD table, not the Bugs table.
 
-## Phase 6 — Stabilise (runner)
+## Phase 6 — Stabilise (script)
 
-`qa.sh fast` ×10 (and ×3 with `QA_WORKERS=8` as a load run) + `full` ×1, clean, run files named
-`runs/r<round>-after-*` (the report's "after"; a re-stabilise after a flake fix overwrites them). A 1-in-N flake is a bug in the
+`qa-runs.sh` (background): `r<round>-after-fast fast 10`, `r<round>-after-load fast 3 QA_WORKERS=8`,
+`r<round>-after-full full 1`; every summary GREEN (the report's "after"; a re-stabilise after a flake fix
+overwrites them). `agent`-layer checks: dispatch one agent to judge their evidence and write the verdicts for
+`round.json` `inspections`; `manual` checks go to the user as steps (their answers become inspections). A 1-in-N flake is a bug in the
 test or the app: fix it (implementer/fixer), then repeat the 10×. Workers' "3 clean runs" missed 1-in-4 flakes.
 
 ## Phase 7 — Report (lead)
@@ -130,7 +137,7 @@ test or the app: fix it (implementer/fixer), then repeat the 10×. Workers' "3 c
 Branch hygiene: privacy grep over `git diff <base>..HEAD` (paths, names, tokens), remove process-only plan text, note whether the app's CI runs the new timing-based tests. Copy `<wt>/docs/qa/test-plan.md` back over `<run dir>/test-plan.md`.
 Round report (`references/report-format.md`): write `<run dir>/round.json` (judgement before/after with the reason,
 recommendation, bugs from the ledger with the one-line root cause/fix lines, PDs, risks, not covered, manual
-checks), then `python3 <skill dir>/scripts/qa-report.py <run dir>/round.json --history <history dir>`; exit 1 →
+checks, the plain-language `tests` lines for every scenario that did not pass or has a bug, topic lines, `source`), then `python3 <skill dir>/scripts/qa-report.py <run dir>/round.json --history <history dir>`; exit 1 →
 fix the record (a refused judgement means the results do not support it). Publish the round page (area file
 § Report) with, beside it: flakes fixed, fable/opus spend. Decisions to the user: push/PR of the `qa/<topic>`
 branch, PD defaults, open bugs. Ledger state `WAITING` (or `DONE` once decided). Area profile § Setup

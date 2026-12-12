@@ -26,11 +26,12 @@ tests that stay honest about open bugs, a review gate on every fix, and state on
 | Piece | What it does |
 |---|---|
 | Skill `padina-qa` | The QA lead's procedure: setup + baseline, forensics, plan, test batches, full run + triage, fix loop, stabilisation, report. Phases, rules, resume and amend steps. |
-| 7 agents | `qa-forensics` (opus, read-only), `qa-architect` (opus; fable within the grant), `qa-implementer` (sonnet), `qa-runner` (haiku), `qa-rnd-lead` (opus, read-only), `qa-fixer` (sonnet), `qa-reviewer` (opus; fable for batched fix approval within the grant). Their standing rules live in the definitions, so each dispatch is a few lines. |
+| 7 agents | `qa-forensics` (opus, read-only), `qa-architect` (opus; fable within the grant), `qa-implementer` (sonnet), `qa-runner` (sonnet, diagnoses red runs and flakes), `qa-rnd-lead` (opus, read-only), `qa-fixer` (sonnet), `qa-reviewer` (opus; fable for batched fix approval within the grant). Their standing rules live in the definitions, so each dispatch is a few lines. |
 | `templates/qa.sh` | The app's runner: scrubs the session environment, gives tests a temp sandbox, prints PASS / XFAIL / XPASS / FAIL / SKIP per scenario ID, and fails on any FAIL, any XPASS, a test not in the plan, a plan ID with no test (unless `DEFERRED`), a test that produced no result, a plan label that no longer matches the result, or (in `full`) any SKIP. `fast` and `full` tiers. |
 | `templates/swift/` | `STACK.md` (test naming, sandbox and settings rules, test command) and `QACase.swift`, the XCTest base class: one result line per scenario, `knownBug(id) { }` (strict expected failure: green while the bug lives, red the day it is fixed so the label must flip), `slowOnly()`, a per-test `sandbox` dir. |
 | `references/plan-format.md` | The plan register: `#### <ID> \| P0 \| layer \| STATUS \| title`, labels GUARD / XFAIL-C / XFAIL-S / DECISION / CONTRACT / DEFERRED, the first-run rule, the product-decision table, batches. |
 | `references/ledger-template.md` | The run ledger: phases, "Next step" + `dispatched:` line, bugs, fable spend. |
+| `scripts/qa-runs.sh` | Repeats `qa.sh` N times without an agent, keeps each run's results and evidence, and decides GREEN/RED and the flakes. Agents only diagnose what it finds. |
 | `scripts/qa-report.py` + `references/report-format.md` | The round report: after every round the lead writes a small `round.json` (verdict before/after, recommendation, bugs with root cause and fix); the script adds the plan's steps and the kept per-test results and failure messages, and writes one self-contained HTML page per round plus an index across rounds (see below). |
 | `references/area-padina.md` | Everything specific to Roy's setup: app locations, setup (run dir, claims, usage), forensics sources, isolation, accounts, fable grant, report. |
 
@@ -43,14 +44,19 @@ One page per round (a round = phases 4–6 of a first or amendment run), plain H
   ready for GA) and the highest level the results allow — the script refuses a judgement above it.
 - **Results** before vs after, **exit criteria** (fails, flakes, open P0/P1/P2, fixes re-tested and reviewed,
   open decisions, coverage, stabilise runs), **changes to the plan**, residual risks, not covered, manual checks.
-- **Tests:** one collapsible row per scenario (`<details>`), problems first: status, ID, priority, title, comment.
-  Open a row for the plan's Given/When/Then steps with their result and evidence (failure messages with
-  file:line, logs, screenshots), the bug with its ticket link, root cause, fix, commits and review, the change
-  from before to after, and whether a later round fixed it.
+- **Tests by topic:** one section per plan area, problems first. Each test is one collapsible row in plain
+  words: status badge (icon + word), name, priority, how it runs (automated / agent-inspected / manual). Open it
+  for what was checked and what happened, a step table (step, expected, actual, result) with each step's evidence,
+  the bug (cause, fix, ticket), and a collapsed "Technical details" part (labels, per-run results, test source,
+  failure messages, commits).
+- **Evidence for every test, PASS and FAIL:** what the test attached (inputs, outputs, screenshots of sandboxed
+  UI), its timing, and per run the command, commit and timings; scrubbed, size-capped, kept for the last 5 rounds.
+- **Test plan:** the plan as it stood that round, by topic, with each scenario's purpose, steps, expected result
+  and the tests that implement it (linked on GitHub at the round's commit). Every ID links to it.
 - **Index:** every round with its verdict, a per-scenario history across rounds, bugs across rounds.
 
-Step results are derived from the test result (the helpers record one result per test plus its failure messages):
-Then steps carry the result, Given/When show "ran". Home paths, tokens and emails are scrubbed; a page that
+Scripts decide pass/fail; an agent only inspects (diagnoses a red run or a flake, judges an `agent`-layer check).
+Step results come from the test result, never invented. Home paths, tokens and emails are scrubbed; a page that
 still has one is not written. Format and field producers: `references/report-format.md`.
 
 What one run leaves behind, in the app repo on a local `qa/<topic>` branch (never pushed by the plugin):
@@ -59,7 +65,8 @@ forensics, plans, batch/fix/review reports and run logs.
 
 ## How it keeps cost down
 
-- haiku runs tests, sonnet writes tests and fixes, opus does forensics, plans and reviews; `model` is passed on
+- scripts run the tests and decide pass/fail (`qa.sh`, `qa-runs.sh`); sonnet writes tests and fixes and diagnoses
+  red runs, opus does forensics, plans and reviews; `model` is passed on
   every dispatch.
 - Fable only where the area profile allows (here: the first test plan per app and batched fix approval, one
   agent at a time); when the fable limit is hit, an opus planner.
@@ -84,14 +91,22 @@ why in both READMEs.
 
 Port items for the twin (not built there yet):
 - 0.2.0 round report: `scripts/qa-report.py`, `references/report-format.md`, `QA_KEEP_RESULTS` in `qa.sh`,
-  failure notes in the stack helper (`QA_NOTES`), the runner/rnd-lead/fixer report lines, and the area profile's
-  § Report (history dir; tickets: Jira there, so the bug's `ticket` link is the Jira issue).
+  failure notes in the stack helper (`QA_NOTES`), the rnd-lead/fixer report lines, and the area profile's
+  § Report (history dir; tickets: Jira there, so the bug's `ticket` link is the Jira issue; `source.url` = the
+  Reeco repo host).
+- 0.2.0 evidence and agentless runs: `QA_EVIDENCE` + `run.json`/`tests.tsv` in `qa.sh`, the stack helper's
+  `evidence(...)` (the Reeco stack needs its own), `scripts/qa-runs.sh`, `qa-runner` as diagnostician, the
+  `live`/`agent`/`manual` layers and "scripts decide, agents inspect" in plan-format and SKILL.md.
+- 0.2.0 readable report: plain `tests` lines and topics in `round.json`, tests grouped by topic, the test-plan
+  section with ID links, step tables, technical details collapsed.
 
 ## Self-test
 
 `scripts/selftest.sh` builds a throwaway Swift package from the templates and checks the runner's summary,
-coverage and exit codes, the kept results and failure notes, and the round report (escaping, links, no external
-assets, refused over-judgement) (~1 min, temp dir only).
+coverage and exit codes, the kept results, failure notes and evidence (caps, scrubbing, run details without
+values), `qa-runs.sh`, and the round report (several tests per ID, live/agent statuses, Setup/Expect steps,
+summary-only runs, imports, rotation, plain headlines, ID links, escaping, no external assets, refused
+over-judgement) (~2 min, temp dir only).
 
 ## Layout
 
@@ -101,6 +116,7 @@ agents/qa-*.md                      the 7 worker/coordinator agents
 skills/padina-qa/SKILL.md           the QA lead's procedure
 skills/padina-qa/references/        plan format, ledger template, report format, area profile (Padina)
 skills/padina-qa/scripts/qa-report.py  round report generator (HTML per round + index)
+skills/padina-qa/scripts/qa-runs.sh    agentless repeat runner (GREEN/RED, flakes)
 skills/padina-qa/templates/         qa.sh runner, swift/ (STACK.md, QACase.swift, QACaseSelfTest.swift)
 scripts/selftest.sh                 template self-test
 ```

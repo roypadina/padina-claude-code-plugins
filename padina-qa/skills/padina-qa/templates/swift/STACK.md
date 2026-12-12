@@ -33,6 +33,16 @@ The lead copies this file into `<run dir>/ref/STACK.md`; implementers, fixers an
 - Swift Testing (`@Test`) suites are not covered by `QACase`; write scenario tests in XCTest (both can live in
   one target).
 
+## Evidence
+- `evidence("when-request.txt", text)` / `evidence("then-screen", png: data)` in a `QACase` test: kept in
+  `$QA_EVIDENCE/<ID>/` for PASS and FAIL, linked in the round report (under the step its name starts with).
+  Attach the key input and output of every scenario (a request, a state file before/after, a rendered value).
+  Text over 64 KB is cut, a PNG over 2 MB is dropped. Fake data only: never tokens, real topics or user content.
+- Screenshots only of UI the test itself drives in the sandbox (a view rendered to an image, or an app-hosted UI
+  test the user OKed); never the real desktop.
+- The helper also writes `test-<name>.json` (result, seconds) per test; `qa.sh` adds `run.json` (command,
+  timings, exit, commit, names of scrubbed variables) and `tests.tsv` (ID → file:line) when `QA_KEEP_RESULTS` is set.
+
 ## Baseline (phase 0, before qa.sh is installed)
 - Command: `env -i HOME="$HOME" PATH="$PATH" TMPDIR="$(mktemp -d)" <app state-dir variable>=<tmp> swift test >
   <run dir>/runs/00-baseline.log 2>&1`. Exclude a GUI/app-hosted test target with `--skip <Target>` (add the same to `run_tests` in qa.sh).

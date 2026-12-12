@@ -19,7 +19,8 @@ keep them exact.
    Flag every state path that tests cannot redirect into a sandbox → harness task in B1.
 3. Scenarios: every confirmed forensics class gets ≥ 1 XFAIL-C P0 that reproduces it; core promises get
    GUARDs; suspected bugs XFAIL-S with the file:line that makes them suspect; product choices DECISION + PD.
-   Stay within the cap; prefer `unit` over `it` where the logic allows.
+   Stay within the cap; prefer `unit` over `it` where the logic allows. A check a script can decide is never
+   `agent` or `manual` (plan-format § Rules). Each area gets `### <LETTERS> — <plain name>` and one plain line.
 4. Batches B1..Bn of ≤ ~12 scenarios, each with files and harness pieces; B1 = harness + 2–3 GUARDs.
    Every ID of B2..Bn gets status `DEFERRED` in its header (real status in the body).
 5. Amendment: append only; never renumber or move IDs.

@@ -1,7 +1,7 @@
 {
   "name": "padina-qa",
   "version": "0.2.0",
-  "description": "Point it at an app: forensics on real logs and bug reports, a scenario-ID test plan, test suites with strict coverage and a runner, then a run → fix → review → re-test loop with regression, and an HTML report after every round. Your session is the QA lead; cheap haiku/sonnet workers do the work, opus plans and reviews.",
+  "description": "Point it at an app: forensics on real logs and bug reports, a scenario-ID test plan, test suites with strict coverage and a runner, then a run → fix → review → re-test loop with regression, and an HTML report after every round. Your session is the QA lead; scripts run the tests, sonnet workers write tests and fixes, opus plans and reviews.",
   "author": {
     "name": "Roy Padina",
     "url": "https://github.com/roypadina"

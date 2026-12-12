@@ -7,10 +7,10 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
-### Added
-- padina-qa 0.2.0: an HTML report after every QA round — verdict before and after the round with a recommendation (keep testing, back to dev, beta, GA) checked against the results, results before vs after, exit criteria, one collapsible row per test with the plan's steps, failure messages, evidence, bug, ticket link, root cause, fix and later-round status, plus an index across rounds (`scripts/qa-report.py`, `references/report-format.md`). `qa.sh` keeps per-test results with `QA_KEEP_RESULTS`, and `QACase` records failure messages (file:line) per scenario.
-
 ## 2026-12-12
+
+### Added
+- padina-qa 0.2.0: an HTML report after every QA round (`scripts/qa-report.py`, `references/report-format.md`) — verdict before and after the round with a recommendation (keep testing, back to dev, beta, GA) checked against the results, exit criteria, tests grouped by topic in plain words (status badge, name, step table with expected/actual, evidence, bug, root cause, fix, ticket, later-round status; technical details collapsed), the round's test plan with every ID linked to it and tests linked to their source, and an index across rounds. Evidence is kept for every test, PASS and FAIL (`QACase.evidence(...)`, run details without secrets, size caps, rotation). Tests run without an agent: `scripts/qa-runs.sh` repeats `qa.sh` and decides GREEN/RED and flakes; `qa-runner` now only diagnoses; the plan's layer marks `live`, `agent` and `manual` checks. Historical runs can be imported (`"import": true`, summary-only logs).
 
 ### Fixed
 - padina-qa 0.1.1: the runner fails a `full` run that skips a test, says how to run a filter that matches only non-scenario tests (`QA_ALLOW_EMPTY=1`), and its self-test no longer leaves logs in the temp dir; the implementer updates the plan header and Totals before verifying; amendment runs have a setup checklist, a two-group fixer run is allowed, an interrupted runner resumes from its report, and the architect keeps process wording out of the shipped plan.

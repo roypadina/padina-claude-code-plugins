@@ -64,6 +64,10 @@ fable. Any other fable use: ask Roy. Fable limit hit → opus planner, and say s
 ## Report
 - History dir (round reports, `references/report-format.md`): `~/.local/share/padina-qa/<app>/` (outside repos and
   ClaudWork, so later rounds find earlier ones). Pages: `round-NN.html`, `index.html`.
+- Evidence: kept per run by `qa.sh` (`QA_EVIDENCE_MAX_KB`, default 5 MB per run) and copied per round into the
+  history dir (scrubbed, 50 MB per round, the newest 5 rounds keep their files). `source.url` in `round.json` =
+  `https://github.com/roypadina/<repo>` (test links at the round's commit; a local-only commit gives a dead link,
+  the path stays readable).
 - Tickets: none by default (bugs live in the ledger and the plan). When Roy asks for GitHub issues, file them as
   `roypadina` and put each in the bug's `ticket` (`{"label": "#12", "url": "https://github.com/roypadina/<repo>/issues/12"}`).
 - The round page is a local file for Edge (Ghostex refuses it as a Live page: worker pages must use its v2 kit).

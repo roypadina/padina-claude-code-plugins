@@ -295,9 +295,10 @@ Point it at an app. Forensics on its real logs, crash reports and bug reports co
 scenario IDs, test suites with a strict plan-to-test coverage check and a runner, then a loop: run → plan a fix →
 approve → fix → review → re-test with full regression. Open bugs stay in the suite as expected failures that turn
 red the day they are fixed. Your session is the QA lead and keeps the ledger on disk, so a run survives restarts;
-haiku and sonnet workers do the work, opus plans and reviews. After every round it writes a self-contained HTML
-report: the verdict before and after, a recommendation, and one expandable row per test with its steps, evidence,
-bug, root cause and fix, plus an index across rounds.
+scripts decide pass/fail, sonnet workers write tests and fixes, opus plans and reviews. After every round it
+writes an HTML report in plain words: the verdict before and after, a recommendation, tests grouped by topic with
+their steps, evidence (kept for every test), bug, root cause and fix, the test plan itself, and an index across
+rounds.
 
 → [Plugin README](padina-qa/README.md)
 

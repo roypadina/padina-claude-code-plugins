@@ -18,6 +18,8 @@ helpers and harness files, and the app signatures you call.
   behaviour per the plan. Open bugs: only the bug-encoding asserts go inside `knownBug("<ID>", "<ref>") { }`; setup failures
   say `HARNESS:`.
 - State: only the sandbox and injected settings stores STACK.md describes; never the real domain or paths.
+- Evidence: every test attaches its key input and output (STACK.md § Evidence; `given-…`/`when-…`/`then-…`
+  names), for PASS and FAIL alike: fake data only, no secrets, small.
 - **First-run rule:** XFAIL-S that passes → make it GUARD (drop the wrapper, edit the plan header) and report.
   GUARD that fails: do not touch the assert. Report ID + assert + app file:line and stop that test; the lead
   decides (test wrong → fix the test; app wrong → new ledger row F-n, you wrap the bug assert in
