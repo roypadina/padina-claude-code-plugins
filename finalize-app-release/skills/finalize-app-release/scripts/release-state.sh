@@ -85,6 +85,10 @@ if [ -n "$REMOTE" ]; then
     *) gap "commit email '$EMAIL' — GitHub email privacy rejects the push; set the repo-local noreply address" ;; esac
 fi
 
+# Parallel sessions: optional registry CLI (APPS_ROOT/.claude/bin/app-work); absent → no line. Its `check` exits 0 only for the release lead.
+AW=${FAR_APP_WORK:-$APPS_ROOT/.claude/bin/app-work}
+[ -x "$AW" ] && { AWS=$("$AW" check "$(basename "$R")" 2>&1) && ok "app-work: $AWS" || gap "app-work: $AWS"; }
+
 # ---------- plugin marketplace: its own checks, then stop (the app sections below do not apply) ----------
 if [ -f .claude-plugin/marketplace.json ]; then
   MKT=$(jq -r .name .claude-plugin/marketplace.json)

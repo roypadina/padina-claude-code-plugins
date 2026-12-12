@@ -10,6 +10,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## 2026-12-12
 
 ### Changed
+- finalize-app-release 0.9.9: `release-state.sh` GAPs when another session is still working on or leading the same app, or when this session has not claimed it and run `app-work ready` (optional registry CLI `$APPS_ROOT/.claude/bin/app-work`; no line when it is absent).
 - agents-session-hopper 0.5.0: idle guard commands (guard done/wait/on/off/status) for AgentsSessionHopper 1.30.0
 - maccyplus-clipboard 0.1.1: the label comes from the Ghostex session title instead of agentctl.
 - session-management 0.11.0: no more agentctl. The close marks the session done with `claudwork done` (was `agentctl done` + `claudwork touch`); the recap and the close check this session's Agent Reminders (`agent-reminders list --session self`) instead of agentctl annotations.
