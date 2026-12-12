@@ -37,6 +37,7 @@ for v in $(env | sed -nE "s/${SCRUB_RE}.*/\\1/p"); do unset "$v"; done
 # Tests write state only under QA_SANDBOX (temp, removed at exit) and append result lines to QA_RESULTS.
 export QA_SANDBOX; QA_SANDBOX=$(mktemp -d "${TMPDIR:-/tmp}/qa-sandbox.XXXXXX")
 export QA_RESULTS="$QA_SANDBOX/results.txt"
+export QA_NOTES="$QA_SANDBOX/notes.txt"   # failure messages per scenario ID (file:line + message)
 : > "$QA_RESULTS"
 trap 'rm -rf "$QA_SANDBOX"' EXIT
 [ "$tier" = full ] && export QA_SLOW=1
@@ -98,6 +99,11 @@ else
     echo "  coverage: no plan at $PLAN"; cov_err=1
 fi
 
+# QA_KEEP_RESULTS=<file>: keep the per-test results (and the failure notes as <file>.notes) for the round report.
+if [ -n "${QA_KEEP_RESULTS:-}" ]; then
+    sort "$QA_RESULTS" > "$QA_KEEP_RESULTS"
+    if [ -f "$QA_NOTES" ]; then cp "$QA_NOTES" "$QA_KEEP_RESULTS.notes"; else : > "$QA_KEEP_RESULTS.notes"; fi
+fi
 if [ "$rc" -ne 0 ]; then
     grep -E 'error:|failed \(|Test .* failed' "$log" | head -40
 fi

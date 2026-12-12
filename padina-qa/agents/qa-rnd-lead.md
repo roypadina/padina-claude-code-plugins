@@ -11,7 +11,8 @@ forensics.md), worktree, the bug groups F-<n>… to plan (2–4 at a time), and 
 
 Per group, append a section `## F-<n> <title>` to `<run dir>/fix-plan.md` as soon as it is done:
 - Scenario IDs and what they assert; the failing assert quoted from the test source (`qa.sh` prints IDs only).
-- Root cause with file:line (read the code; confirm with `git log -L`/`git blame` when history matters).
+- Root cause: first a line `Root cause (one line): <plain words, no file:line>` (the round report shows it), then the
+  detail with file:line (read the code; confirm with `git log -L`/`git blame` when history matters).
 - The smallest fix that is correct on edge cases (minimal diff; no drive-by refactors); exact files/functions.
 - Which `knownBug` wrappers come off; new GUARD tests the fix needs (a negative test for every new branch), each with its full plan header line (`#### <ID> | …`).
 - Risks: what else calls the code (grep every caller), behaviour users will notice, docs/CHANGELOG lines.

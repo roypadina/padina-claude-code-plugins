@@ -45,7 +45,7 @@ Then install whichever you want:
 | [`mac-design`](mac-design) | Design, build and review native macOS UI (SwiftUI + AppKit) to Apple quality, with a ranked-fix audit mode | nothing (`curl`, `jq`, `rg` for live checks and audits) | macOS 14–27 apps |
 | [`ghostex-control`](ghostex-control) | Teaches Claude the Ghostex CLI: own session, new terminal and agent sessions, send, read, wait, close — safely | macOS, Ghostex, `jq` | Ghostex |
 | [`maccabi-health`](maccabi-health) | Maccabi (Kupat Holim) records, lab results explained, appointments; every change waits for your OK | Node 20+, macOS or Linux | Maccabi Online |
-| [`padina-qa`](padina-qa) | QA loop for an app: forensics, scenario-ID plan, suites + runner, run → fix → review → re-test with cheap worker agents | git; the app's test toolchain (Swift/XCTest adapter bundled) | Swift apps (others with an adapter) |
+| [`padina-qa`](padina-qa) | QA loop for an app: forensics, scenario-ID plan, suites + runner, run → fix → review → re-test with cheap worker agents, HTML report per round | git, python3; the app's test toolchain (Swift/XCTest adapter bundled) | Swift apps (others with an adapter) |
 
 Minimum Claude Code version: not pinned. The plugins use only commands, skills, hooks and agents, so any
 release with plugin marketplaces works.
@@ -295,7 +295,9 @@ Point it at an app. Forensics on its real logs, crash reports and bug reports co
 scenario IDs, test suites with a strict plan-to-test coverage check and a runner, then a loop: run → plan a fix →
 approve → fix → review → re-test with full regression. Open bugs stay in the suite as expected failures that turn
 red the day they are fixed. Your session is the QA lead and keeps the ledger on disk, so a run survives restarts;
-haiku and sonnet workers do the work, opus plans and reviews.
+haiku and sonnet workers do the work, opus plans and reviews. After every round it writes a self-contained HTML
+report: the verdict before and after, a recommendation, and one expandable row per test with its steps, evidence,
+bug, root cause and fix, plus an index across rounds.
 
 → [Plugin README](padina-qa/README.md)
 
@@ -319,7 +321,7 @@ obsidian-vault-manager/           plugin: scripts/, skills/
 mac-design/                       plugin: skills/ (with references and a HIG fetch script)
 ghostex-control/                  plugin: skills/ (with a CLI reference)
 maccabi-health/                   plugin: scripts/ (Node CLI + vendored sign-in module), skills/
-padina-qa/                        plugin: agents/, scripts/ (template self-test), skills/ (with templates)
+padina-qa/                        plugin: agents/, scripts/ (template self-test), skills/ (with templates, report script)
 ```
 
 Each plugin directory is self-contained and follows the standard Claude Code plugin layout —

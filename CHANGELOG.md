@@ -7,6 +7,9 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+### Added
+- padina-qa 0.2.0: an HTML report after every QA round — verdict before and after the round with a recommendation (keep testing, back to dev, beta, GA) checked against the results, results before vs after, exit criteria, one collapsible row per test with the plan's steps, failure messages, evidence, bug, ticket link, root cause, fix and later-round status, plus an index across rounds (`scripts/qa-report.py`, `references/report-format.md`). `qa.sh` keeps per-test results with `QA_KEEP_RESULTS`, and `QACase` records failure messages (file:line) per scenario.
+
 ## 2026-12-12
 
 ### Fixed

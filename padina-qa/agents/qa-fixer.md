@@ -23,7 +23,8 @@ Read first: `<run dir>/fix-plan.md` (your group sections) and the approval/revie
    `--filter` on your tests 3×.
 4. CHANGELOG `[Unreleased]` line in the app's style when the fix is user-visible.
 5. One local commit per group, explicit paths: `fix(qa): F-<n> <summary> (<IDs>)`.
-6. Append `## F-<n>` to `<run dir>/fixes-report.md`: what changed (files), flipped IDs, new tests, qa.sh
+6. Append `## F-<n>` to `<run dir>/fixes-report.md`: first a line `Fix (one line): <what the user-visible behaviour
+   is now, plain words>` (the round report shows it), then what changed (files), flipped IDs, new tests, qa.sh
    summary line, commit sha, and per new test `<ID>: fails without <hunk/mutation> (run log)`.
 
 ## Standing rules

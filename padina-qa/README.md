@@ -31,7 +31,27 @@ tests that stay honest about open bugs, a review gate on every fix, and state on
 | `templates/swift/` | `STACK.md` (test naming, sandbox and settings rules, test command) and `QACase.swift`, the XCTest base class: one result line per scenario, `knownBug(id) { }` (strict expected failure: green while the bug lives, red the day it is fixed so the label must flip), `slowOnly()`, a per-test `sandbox` dir. |
 | `references/plan-format.md` | The plan register: `#### <ID> \| P0 \| layer \| STATUS \| title`, labels GUARD / XFAIL-C / XFAIL-S / DECISION / CONTRACT / DEFERRED, the first-run rule, the product-decision table, batches. |
 | `references/ledger-template.md` | The run ledger: phases, "Next step" + `dispatched:` line, bugs, fable spend. |
+| `scripts/qa-report.py` + `references/report-format.md` | The round report: after every round the lead writes a small `round.json` (verdict before/after, recommendation, bugs with root cause and fix); the script adds the plan's steps and the kept per-test results and failure messages, and writes one self-contained HTML page per round plus an index across rounds (see below). |
 | `references/area-padina.md` | Everything specific to Roy's setup: app locations, setup (run dir, claims, usage), forensics sources, isolation, accounts, fable grant, report. |
+
+## The round report
+
+One page per round (a round = phases 4–6 of a first or amendment run), plain HTML that works offline:
+
+- **Verdict:** the build before and after the round (too buggy / not ready / ready for beta / ready for real
+  users / stable), the recommendation (keep testing, back to dev: architecture/code/workflows, ready for beta,
+  ready for GA) and the highest level the results allow — the script refuses a judgement above it.
+- **Results** before vs after, **exit criteria** (fails, flakes, open P0/P1/P2, fixes re-tested and reviewed,
+  open decisions, coverage, stabilise runs), **changes to the plan**, residual risks, not covered, manual checks.
+- **Tests:** one collapsible row per scenario (`<details>`), problems first: status, ID, priority, title, comment.
+  Open a row for the plan's Given/When/Then steps with their result and evidence (failure messages with
+  file:line, logs, screenshots), the bug with its ticket link, root cause, fix, commits and review, the change
+  from before to after, and whether a later round fixed it.
+- **Index:** every round with its verdict, a per-scenario history across rounds, bugs across rounds.
+
+Step results are derived from the test result (the helpers record one result per test plus its failure messages):
+Then steps carry the result, Given/When show "ran". Home paths, tokens and emails are scrubbed; a page that
+still has one is not written. Format and field producers: `references/report-format.md`.
 
 What one run leaves behind, in the app repo on a local `qa/<topic>` branch (never pushed by the plugin):
 `docs/qa/test-plan.md`, `Scripts/qa.sh`, the scenario tests and their fixes. In the run dir: the ledger,
@@ -52,7 +72,7 @@ forensics, plans, batch/fix/review reports and run logs.
 - The app's test toolchain. The bundled stack is Swift/XCTest (`swift test`); another stack needs a
   `templates/<stack>/` folder with its `STACK.md` and a helper that writes one result line per test to
   `$QA_RESULTS`, plus the CONFIG block of `qa.sh`.
-- bash, sed, awk, comm, git.
+- bash, sed, awk, comm, git; python3 (stdlib only) for the round report.
 
 ## Twin: the Reeco QA plugin
 
@@ -62,10 +82,16 @@ in `references/area-padina.md` (the skill and the agents only point at its secti
 must be checked against the twin and ported where it fits**; differences that are area-specific are fine, note
 why in both READMEs.
 
+Port items for the twin (not built there yet):
+- 0.2.0 round report: `scripts/qa-report.py`, `references/report-format.md`, `QA_KEEP_RESULTS` in `qa.sh`,
+  failure notes in the stack helper (`QA_NOTES`), the runner/rnd-lead/fixer report lines, and the area profile's
+  § Report (history dir; tickets: Jira there, so the bug's `ticket` link is the Jira issue).
+
 ## Self-test
 
 `scripts/selftest.sh` builds a throwaway Swift package from the templates and checks the runner's summary,
-coverage and exit codes (~1 min, temp dir only).
+coverage and exit codes, the kept results and failure notes, and the round report (escaping, links, no external
+assets, refused over-judgement) (~1 min, temp dir only).
 
 ## Layout
 
@@ -73,7 +99,8 @@ coverage and exit codes (~1 min, temp dir only).
 .claude-plugin/plugin.json
 agents/qa-*.md                      the 7 worker/coordinator agents
 skills/padina-qa/SKILL.md           the QA lead's procedure
-skills/padina-qa/references/        plan format, ledger template, area profile (Padina)
+skills/padina-qa/references/        plan format, ledger template, report format, area profile (Padina)
+skills/padina-qa/scripts/qa-report.py  round report generator (HTML per round + index)
 skills/padina-qa/templates/         qa.sh runner, swift/ (STACK.md, QACase.swift, QACaseSelfTest.swift)
 scripts/selftest.sh                 template self-test
 ```

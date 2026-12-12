@@ -47,7 +47,10 @@ cat > "$w/docs/qa/test-plan.md" <<'EOF'
 #### A-01 | P0 | unit | GUARD | add works
 #### A-02 | P1 | unit | XFAIL-C | open bug
 #### A-03 | P1 | unit | XFAIL-S | fixed bug
-#### A-04 | P2 | unit | GUARD | real failure
+#### A-04 | P2 | unit | GUARD | real failure <script>
+- Given: two numbers
+- When: they are added
+- Then: the sum is 5
 #### A-05 | P2 | unit | DEFERRED | not written yet
 #### A-06 | P2 | unit | GUARD | slow tier
 #### A-08 | P1 | unit | GUARD | session env scrubbed
@@ -59,7 +62,8 @@ cat > "$w/docs/qa/test-plan.md" <<'EOF'
 #### A-14 | P2 | unit | GUARD | not a QACase
 EOF
 
-out=$(cd "$w" && CLAUDE_CODE_QA_SELFTEST_LEAK=1 QA_WORKERS=2 Scripts/qa.sh fast 2>&1); rc=$?
+mkdir -p "$w/runs"
+out=$(cd "$w" && CLAUDE_CODE_QA_SELFTEST_LEAK=1 QA_KEEP_RESULTS="$w/runs/01.results" QA_WORKERS=2 Scripts/qa.sh fast 2>&1); rc=$?
 echo "$out" | head -12
 check "$out" 'PASS +5 ' "5 PASS (A-01, A-08 env scrubbed, B-01, A-12, A-13)"
 check "$out" 'XPASS +2 +A-03 A-10' "XPASS A-03 + A-10 (two passing knownBug blocks)"
@@ -73,6 +77,36 @@ check "$out" 'FAIL +1 +A-04' "FAIL A-04"
 check "$out" 'coverage: 12/13 plan IDs have a test; missing: none; orphans: B-01; deferred: A-05 A-13' "coverage: A-05/A-13 deferred listed, B-01 orphan reported"
 logf=$(sed -n 's/^log: //p' <<<"$out"); [ -n "$logf" ] && [ -f "$logf" ] && { echo "ok   red run keeps + prints its log"; rm -f "$logf"; } || { echo "FAIL red run log"; fail=1; }
 [ "$rc" = 1 ] && echo "ok   exit 1 on XPASS/FAIL" || { echo "FAIL exit $rc, want 1"; fail=1; }
+
+# Round report from the kept results (QA_KEEP_RESULTS) + the plan.
+check "$(cat "$w/runs/01.results" 2>/dev/null)" '^A-04 FAIL ' "kept results file has per-test lines"
+check "$(cat "$w/runs/01.results.notes" 2>/dev/null)" '^A-02	DemoTests.swift:[0-9]+	' "notes keep expected-failure messages (file:line, no path)"
+check "$(cat "$w/runs/01.results.notes" 2>/dev/null)" '^A-04	DemoTests.swift:[0-9]+	.*not equal' "notes keep real failure messages"
+cp "$w/docs/qa/test-plan.md" "$w/plan.md"
+sed 's/^A-01 PASS/A-01 FAIL/' "$w/runs/01.results" > "$w/runs/02.results"; : > "$w/runs/02.results.notes"
+cat > "$w/round.json" <<'EOF2'
+{"app": "Demo", "round": 1, "date": "2026-01-01", "build": "selftest", "plan": "plan.md",
+ "before": {"runs": ["runs/01.results"], "judgement": "not-ready", "why": "first run"},
+ "after": {"runs": ["runs/0*.results"], "judgement": "not-ready", "why": "A-04 fails"},
+ "recommendation": "back-to-dev", "backToDev": "code", "recommendationWhy": "fix A-04",
+ "bugs": [{"id": "F-1", "title": "open bug", "scenarios": ["A-02"], "severity": "P1", "status": "open",
+           "rootCause": "sum is off", "ticket": {"label": "#1", "url": "javascript:alert(1)"}}]}
+EOF2
+out=$(python3 "$tpl/../scripts/qa-report.py" "$w/round.json" --history "$w/hist" 2>&1); rc=$?
+[ "$rc" = 0 ] && echo "ok   report generated" || { echo "FAIL report exit $rc: $out"; fail=1; }
+page=$(cat "$w/hist/round-01.html" 2>/dev/null)
+check "$page" '<details><summary><span class="b bad">Fail</span> <span class=id>A-04</span>' "report: FAIL row first, collapsible"
+check "$page" 'real failure &lt;script&gt;' "report: plan text is escaped"
+check "$page" 'Then:</b> the sum is 5 — <span class=bad>fail</span>' "report: Then step carries the failure"
+check "$page" 'Known bug \(open\)' "report: XFAIL shown as an open known bug"
+check "$page" 'Flaky \(PASS 1×, FAIL 1×\)</span> <span class=id>A-01' "report: a result that differs between runs is Flaky"
+grep -q 'href="javascript' <<<"$page" && { echo "FAIL report: non-http link kept"; fail=1; } || echo "ok   report: only http(s) links"
+grep -qE '(src|href)="https?://' <<<"$page" && { echo "FAIL report: external asset"; fail=1; } || echo "ok   report: no external assets"
+grep -q "$HOME" <<<"$page" && { echo "FAIL report: home path leaked"; fail=1; } || echo "ok   report: no home path"
+[ -f "$w/hist/index.html" ] && echo "ok   index.html written" || { echo "FAIL no index.html"; fail=1; }
+sed -i '' 's/"judgement": "not-ready", "why": "A-04 fails"/"judgement": "beta", "why": "x"/' "$w/round.json"
+out=$(python3 "$tpl/../scripts/qa-report.py" "$w/round.json" --history "$w/hist" 2>&1); rc=$?
+[ "$rc" = 1 ] && check "$out" 'above what the results allow' "report refuses a judgement above the results" || { echo "FAIL over-judgement exit $rc"; fail=1; }
 
 echo '#### B-01 | P2 | unit | GUARD | now in plan' >> "$w/docs/qa/test-plan.md"
 mkdir "$w/tmp"

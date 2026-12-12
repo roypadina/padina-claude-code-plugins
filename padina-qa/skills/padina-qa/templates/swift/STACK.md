@@ -44,5 +44,6 @@ The lead copies this file into `<run dir>/ref/STACK.md`; implementers, fixers an
 
 ## Running
 Only `Scripts/qa.sh fast|full [--filter '<Class or test regex>']` — it scrubs the environment and sets
-`QA_SANDBOX` / `QA_RESULTS`. A plain `swift test` skips the result lines and the coverage check.
+`QA_SANDBOX` / `QA_RESULTS` / `QA_NOTES` (failure messages per ID; `QA_KEEP_RESULTS=<file>` keeps both for the round
+report). A plain `swift test` skips the result lines and the coverage check.
 Isolation is a denylist (`SCRUB_RE` in qa.sh) while the baseline starts from `env -i`: grep the app for env gates (§ Baseline) and add each to `SCRUB_RE`, else it reaches the tests through qa.sh.

@@ -2,6 +2,7 @@
 
 Run dir: <abs path>   Worktree: <abs path> (local branch `qa/<topic>` from <base sha>, <version>)
 App repo: <abs path>   Lead session: <session name>   State: ACTIVE | WAITING (<on what>) | BLOCKED (<why>) | DONE
+Round: <n> (round 1 = first run on this app; an amendment run = previous round + 1)   Report history: <history dir>
 Budget: scenario cap <n>, batches <n>, fable cap 2 (spent <n>)   Lead model / ~tokens: <opus / n>
 
 ## Phases

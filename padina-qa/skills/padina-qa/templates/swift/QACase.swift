@@ -1,6 +1,7 @@
 // padina-qa template (XCTest, macOS). Copy into each test target that holds scenario tests.
 // Scenario tests are named test_<LETTERS><DIGITS>_<what>, e.g. test_Q01_confirmedMoveIsSilent,
-// and subclass QACase. Each writes "<ID> <RESULT> <test name>" to $QA_RESULTS (set by Scripts/qa.sh).
+// and subclass QACase. Each writes "<ID> <RESULT> <test name>" to $QA_RESULTS and every failure message
+// (expected ones too) as "<ID>\t<file:line>\t<message>" to $QA_NOTES (both set by Scripts/qa.sh).
 import Foundation
 import XCTest
 
@@ -26,6 +27,11 @@ class QACase: XCTestCase {
             : (testRun?.hasBeenSkipped == true ? "SKIP" : (qaMark ?? "PASS"))
         QAResults.record(name, result)
         super.tearDown()
+    }
+
+    override func record(_ issue: XCTIssue) {
+        QAResults.note(name, issue)
+        super.record(issue)
     }
 
     /// Slow scenarios run only in `qa.sh full`.
@@ -63,11 +69,27 @@ final class BugFlags: @unchecked Sendable { var bug = false; var harness = false
 enum QAResults {
     /// One O_APPEND write per line, so parallel test workers never interleave.
     static func record(_ testName: String, _ result: String) {
-        guard let path = ProcessInfo.processInfo.environment["QA_RESULTS"], !path.isEmpty,
-              let re = try? NSRegularExpression(pattern: "test_([A-Z]+)([0-9]+[a-z]?)_"),
+        guard let id = scenarioID(testName) else { return }
+        append("QA_RESULTS", "\(id) \(result) \(testName)\n")
+    }
+
+    /// Failure message for the round report: file name (no path) and line, one line, capped.
+    static func note(_ testName: String, _ issue: XCTIssue) {
+        guard let id = scenarioID(testName) else { return }
+        let loc = issue.sourceCodeContext.location.map { "\($0.fileURL.lastPathComponent):\($0.lineNumber)" } ?? "-"
+        let msg = issue.compactDescription.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\t", with: " ")
+        append("QA_NOTES", "\(id)\t\(loc)\t\(msg.prefix(400))\n")
+    }
+
+    private static func scenarioID(_ testName: String) -> String? {
+        guard let re = try? NSRegularExpression(pattern: "test_([A-Z]+)([0-9]+[a-z]?)_"),
               let m = re.firstMatch(in: testName, range: NSRange(testName.startIndex..., in: testName)),
-              let a = Range(m.range(at: 1), in: testName), let b = Range(m.range(at: 2), in: testName) else { return }
-        let line = "\(testName[a])-\(testName[b]) \(result) \(testName)\n"
+              let a = Range(m.range(at: 1), in: testName), let b = Range(m.range(at: 2), in: testName) else { return nil }
+        return "\(testName[a])-\(testName[b])"
+    }
+
+    private static func append(_ variable: String, _ line: String) {
+        guard let path = ProcessInfo.processInfo.environment[variable], !path.isEmpty else { return }
         let fd = open(path, O_WRONLY | O_APPEND | O_CREAT, 0o644)
         guard fd >= 0 else { return }
         _ = line.withCString { write(fd, $0, strlen($0)) }

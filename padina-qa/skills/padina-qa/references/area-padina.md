@@ -62,7 +62,11 @@ after a fable limit, and after any account move: opus for the rest of the run. N
 fable. Any other fable use: ask Roy. Fable limit hit → opus planner, and say so in the report.
 
 ## Report
-A Live page (`ghostex show`, see `ghostex agent-guide`) when in Ghostex, else an HTML file in the run dir opened
-in Edge. Decisions (push/PR, PD table, manual checks) as `ghostex needs-you add … --answer`.
-Controlled worker of another session: write `report.html` (or `report.md`) in the run dir, do not open it, use
-no `ghostex`; send the decisions to the parent session as one message, which publishes them.
+- History dir (round reports, `references/report-format.md`): `~/.local/share/padina-qa/<app>/` (outside repos and
+  ClaudWork, so later rounds find earlier ones). Pages: `round-NN.html`, `index.html`.
+- Tickets: none by default (bugs live in the ledger and the plan). When Roy asks for GitHub issues, file them as
+  `roypadina` and put each in the bug's `ticket` (`{"label": "#12", "url": "https://github.com/roypadina/<repo>/issues/12"}`).
+- The round page as a Live page (`ghostex show <history dir>/round-NN.html`, see `ghostex agent-guide`) when in
+  Ghostex, else open it in Edge. Decisions (push/PR, PD table, manual checks) as `ghostex needs-you add … --answer`.
+Controlled worker of another session: generate the round page, do not open it, use no `ghostex`; give the parent
+its path; send the decisions to the parent session as one message, which publishes them.

@@ -8,7 +8,8 @@ argument-hint: "<app repo dir or path> [resume|status]"
 
 You (the main session) are the **QA lead**. You keep the context, own the ledger and decide; the plugin's
 agents do the work. Read the area profile `references/area-padina.md` first (where things live, setup, log
-sources, isolation, fable grant, report), `references/plan-format.md` before phase 2, and copy
+sources, isolation, fable grant, report), `references/plan-format.md` before phase 2, `references/report-format.md`
+before phase 7, and copy
 `references/ledger-template.md` at setup. Stack specifics (test command, base class, naming) are in
 `templates/<stack>/STACK.md`; this plugin ships `swift`.
 
@@ -61,8 +62,10 @@ in the agent definitions — don't repeat them. If a killed agent's id is known,
    app's own env gates) in the worktree, log to `runs/00-baseline.log`, record counts. A red baseline is recorded as pre-existing, not fixed silently.
 5. Check usage (area profile § Setup) and set the run's budget in the ledger: scenario cap
    (small app ~30–60, large ~150), fable cap (default 2: 1 plan + 1 approval batch).
-6. Lead on opus; on fable, tell the user to switch (`/model opus`) before phase 1. Record `Lead model / ~tokens` in the ledger.
-7. `docs/qa/test-plan.md` already on the base branch → amendment run (§ Amend later): keep the plan and the CONFIG block; refresh the rest of `qa.sh` and the helper from the templates; no fable.
+6. Round: 1 for the first run on this app, else the highest `round-NN.json` in the report history dir (area
+   profile § Report) + 1; write it on the ledger's `Round:` line.
+7. Lead on opus; on fable, tell the user to switch (`/model opus`) before phase 1. Record `Lead model / ~tokens` in the ledger.
+8. `docs/qa/test-plan.md` already on the base branch → amendment run (§ Amend later): keep the plan and the CONFIG block; refresh the rest of `qa.sh` and the helper from the templates; no fable.
 
 ## Phase 1 — Forensics (opus, background)
 
@@ -91,7 +94,8 @@ a passing XFAIL-C → re-check the evidence before anything else.
 
 ## Phase 4 — Full run + triage (runner haiku, lead triage)
 
-Dispatch `qa-runner`: `Scripts/qa.sh full` + `fast` ×3. The `deferred:` list must equal the IDs the plan defers on purpose (their body says why); any other ID = an unbuilt batch → dispatch it. Triage from its report: FAIL (real bug or broken test —
+Dispatch `qa-runner`: `Scripts/qa.sh full` + `fast` ×3, run files named `runs/r<round>-before-*` (they keep
+`.results` for the round report's "before"). The `deferred:` list must equal the IDs the plan defers on purpose (their body says why); any other ID = an unbuilt batch → dispatch it. Triage from its report: FAIL (real bug or broken test —
 look), XPASS (fixed → implementer flips label), XFAIL (open bugs → group them by root cause into F-n rows in
 the ledger, P0 first), flakes (pass/fail across the 3 runs → a stabilisation item, not a bug).
 
@@ -117,14 +121,18 @@ rnd-lead plans F-n+1 ──────┘                                    fi
 
 ## Phase 6 — Stabilise (runner)
 
-`qa.sh fast` ×10 (and ×3 with `QA_WORKERS=8` as a load run) + `full` ×1, clean. A 1-in-N flake is a bug in the
+`qa.sh fast` ×10 (and ×3 with `QA_WORKERS=8` as a load run) + `full` ×1, clean, run files named
+`runs/r<round>-after-*` (the report's "after"; a re-stabilise after a flake fix overwrites them). A 1-in-N flake is a bug in the
 test or the app: fix it (implementer/fixer), then repeat the 10×. Workers' "3 clean runs" missed 1-in-4 flakes.
 
 ## Phase 7 — Report (lead)
 
-Branch hygiene: privacy grep over `git diff <base>..HEAD` (paths, names, tokens), remove process-only plan text, note whether the app's CI runs the new timing-based tests. Copy `<wt>/docs/qa/test-plan.md` back over `<run dir>/test-plan.md`. Report (area file § Report): what was tested (counts per label), bugs found/fixed/open with scenario IDs and
-commits, PD table with the defaults the tests assert, flakes fixed, fable/opus spend, what was not covered
-and why (GUI, live tier), the user's manual checks. Decisions to the user: push/PR of the `qa/<topic>`
+Branch hygiene: privacy grep over `git diff <base>..HEAD` (paths, names, tokens), remove process-only plan text, note whether the app's CI runs the new timing-based tests. Copy `<wt>/docs/qa/test-plan.md` back over `<run dir>/test-plan.md`.
+Round report (`references/report-format.md`): write `<run dir>/round.json` (judgement before/after with the reason,
+recommendation, bugs from the ledger with the one-line root cause/fix lines, PDs, risks, not covered, manual
+checks), then `python3 <skill dir>/scripts/qa-report.py <run dir>/round.json --history <history dir>`; exit 1 →
+fix the record (a refused judgement means the results do not support it). Publish the round page (area file
+§ Report) with, beside it: flakes fixed, fable/opus spend. Decisions to the user: push/PR of the `qa/<topic>`
 branch, PD defaults, open bugs. Ledger state `WAITING` (or `DONE` once decided). Area profile § Setup
 release step (claims). Keep the worktree until the user decides; remove it only by its exact path.
 
