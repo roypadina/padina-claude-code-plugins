@@ -10,6 +10,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## 2026-12-14
 
 ### Changed
+- finalize-app-release 0.9.16: KeyCut per-app row (signing identity, version source); `pending-release reset` takes the app name; deleting a pending branch whose commits reached main only as a squash
 - finalize-app-release 0.9.15: dead `app-work` peer after a takeover; ASH integration tests run locally with `swift test --parallel`
 
 ### Changed
