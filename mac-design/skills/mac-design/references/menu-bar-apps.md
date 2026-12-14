@@ -1,6 +1,6 @@
 # Menu-bar apps (status items)
 
-Read this when you build or review an app whose main entry is a status item. Explains MBX-1 to MBX-22 in [rules.md](rules.md). Code marked "house code" is not SDK.
+Read this when you build or review an app whose main entry is a status item. Explains MBX-1 to MBX-23 in [rules.md](rules.md). Code marked "house code" is not SDK.
 
 Contents: decision guide · MenuBarExtra limits · status item + popover · panel variant · clicks · icon, text, states · macOS 26/27 facts · activation policy · Settings · menu order · launch at login · welcome window · data freshness · notifications · ControlWidget · alert-window actions in the menu · test checklist · sources
 
@@ -372,6 +372,18 @@ When the core of the app is one toggle or button, offer a `ControlWidget` (macOS
 
 Every action on a floating panel or alert window (Join, Snooze, Dismiss…) is also an item in the status menu, so keyboard-only and VoiceOver users can act without reaching the window. Enable or disable the items with the state of the window (dimmed when nothing is pending). Compare the window's button titles with the menu items (review.md, MNU-2 parity).
 
+## Close on leaving (MBX-23)
+
+A popover or panel from the menu bar is a transient surface. It closes itself when:
+
+- the user clicks anywhere outside it (another app, the desktop, another status item, another window of this app);
+- Settings, About or any other window of the app opens (call the close before `makeKeyAndOrderFront`, in the one function every window goes through);
+- the user switches apps (`NSApplication.didResignActiveNotification`).
+
+How, by surface: `NSPopover` with `behavior = .transient` plus a global mouse-down monitor and the resign-active observer (`.transient` alone missed clicks in other apps); a custom `NSPanel` closes in `resignKey()`; a window-style `MenuBarExtra` has no close API, so cancel its expanded-interface session (the same SPI as opening it) or `performClick` on macOS 26 and earlier. A menu-style `MenuBarExtra` or `NSMenu` already does all of this.
+
+When it hides, drop its expanded or detail state: build the content view fresh on each open (a new `NSHostingController`) or reset the model in `onDisappear`. Do not close for clicks inside the surface's own menus: those events come from menu windows, not main-capable windows.
+
 ## Test checklist
 
 On a clean launch, notched display, crowded bar:
@@ -379,6 +391,7 @@ On a clean launch, notched display, crowded bar:
 - Icon reads in light, dark and tinted bars; states differ by shape; tooltip and VoiceOver give name and state (MBX-4 to MBX-6).
 - Left click opens the UI, right and Control-click the menu, Escape closes a popover (MBX-13). Menu ends Settings…, About, Quit; a panel has Settings and Quit (MBX-11, MBX-12).
 - Every action on a floating window also sits in the status menu (MBX-22).
+- With the popover open: click another app, the desktop, then open Settings from inside it, then switch apps with Command-Tab. It closes each time, and reopens collapsed (MBX-23).
 - With another app frontmost: Settings opens in front and is still in front 2 s later; the first menu in the popover or panel stays open on the first click; the Dock icon shows while a window is open, then goes (MBX-15, MBX-16).
 - Drag the icon out or turn it off in System Settings > Menu Bar: the app lives, the toggle shows off, you can still reach it (MBX-8 to 10).
 - Launch at login: on, off, requires approval (MBX-17). Reduce Motion: no animation (MBX-20).

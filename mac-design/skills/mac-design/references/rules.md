@@ -220,6 +220,7 @@ Format: `ID` rule. `severity` · version gate (only when version-specific) · [s
 - **MBX-20** Animate the icon only during real activity, honor Reduce Motion, no SwiftUI animation in the status item. `P3` · [Forum] → menu-bar-apps.md
 - **MBX-21** Offer a `ControlWidget` when the core is one toggle wanted in Control Center or the menu bar. `P3` · macOS 26+ · [Docs] → menu-bar-apps.md
 - **MBX-22** Every action on a floating panel or alert window (Join, Snooze, Dismiss…) is also in the status menu, so keyboard-only users can act. `P1` · [HIG Accessibility] → menu-bar-apps.md
+- **MBX-23** A menu-bar popover or panel closes itself on any click outside it, when Settings or any other window of the app opens, and when the user switches apps; expanded or detail state inside it collapses when it hides. `P1` · [House] → menu-bar-apps.md
 
 ## FLW · Onboarding, permissions, states, notifications, words
 

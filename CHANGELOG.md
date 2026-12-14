@@ -7,6 +7,9 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+### Added
+- mac-design: rule MBX-23 — a menu-bar popover or panel closes itself on any outside click, when Settings or another window opens and on app switch, and its expanded state collapses (how per surface in `menu-bar-apps.md`).
+
 ## 2026-12-13
 
 ### Added

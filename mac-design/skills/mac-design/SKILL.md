@@ -108,6 +108,7 @@ The full list is in [rules.md](references/rules.md). These catch most real probl
 - MBX-1: a click opens a menu unless content truly needs a panel.
 - MBX-8, MBX-12: another way in besides the icon; Settings and Quit always reachable.
 - MBX-16: open Settings through your own window in a menu-bar-only app.
+- MBX-23: a menu-bar popover or panel closes on any outside click, when a window opens and on app switch; its expanded state resets.
 
 **Flows and access**
 - FLW-5, FLW-9: ask for permissions at first use; Settings-only grants get a reason, a state and one deep link.
