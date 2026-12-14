@@ -308,7 +308,7 @@ check "$out" 'PASS +1 ' "caller package: --filter reaches the caller; a filter m
 check "$out" 'test command exit 0' "caller package: the unmatched app filter does not turn the test command red"
 hk=$here/hooks/hooks.json
 out=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["hooks"]["SessionStart"][0]["hooks"][0]["command"])' "$hk" 2>&1) && out=$(sh -c "$out" 2>&1)
-case $out in *"/padina-qa:padina-qa"*"Never start the QA workflow"*) echo "ok   hooks.json is valid JSON; the SessionStart hook offers the command only" ;;
+case $out in *"/padina-qa:padina-qa"*"run it yourself"*"every gate"*) echo "ok   hooks.json is valid JSON; the SessionStart hook tells agents to run the command themselves, gates kept" ;;
     *) echo "FAIL SessionStart hook output: $out"; fail=1 ;; esac
 sk=$here/skills/padina-qa/SKILL.md
 grep -q 'ref/change.md' "$sk" && grep -q 'ref/change.md' "$here/agents/qa-architect.md" && grep -q 'old ones are the regression' "$sk" && grep -q 'In the session that built the change' "$sk" && echo "ok   rounds target the change under test, the existing plan re-runs as regression" || { echo "FAIL change-under-test focus missing"; fail=1; }

@@ -26,8 +26,11 @@ Built for Roy's setup (his Mac apps, ClaudWork folders, AgentsSessionHopper): ev
 ```
 
 Then: `/padina-qa:padina-qa <app repo dir or path> [<focus>]` (also `resume`, `status`), or just ask Claude to "QA <app>".
-A `SessionStart` hook (`hooks/hooks.json`) tells Claude the command exists, so when you finish a change it offers to
-run it there; it never starts the workflow on its own.
+Agents run it themselves: after finishing a code change in one of your apps, before a PR, QA hand-off or release, or
+when asked to QA, test or bug-hunt an app. The skill description says so and a `SessionStart` hook
+(`hooks/hooks.json`) tells Claude the command exists and when to run it. A run an agent starts follows every gate of
+one you start (read-only forensics, no prod writes, approvals, on-screen OKs); a step that needs you is asked
+through the normal question path.
 
 It builds on earlier QA work: before planning it looks for test plans and scenario tests already in the repo, on QA
 branches (remote and local) and in earlier runs, and amends them instead of starting over. The worktree is cut from
@@ -51,7 +54,7 @@ tests that stay honest about open bugs, a review gate on every fix, and state on
 | `references/plan-format.md` | The plan register: `#### <ID> \| P0 \| layer \| STATUS \| title`, labels GUARD / XFAIL-C / XFAIL-S / DECISION / CONTRACT / DEFERRED, the first-run rule, the product-decision table, batches. |
 | `references/ledger-template.md` | The run ledger: phases, "Next step" + `dispatched:` line, bugs, fable spend. |
 | `scripts/qa-runs.sh` | Repeats `qa.sh` N times without an agent, keeps each run's results and evidence, and decides GREEN/RED and the flakes (`QA_RUNS_FRESH=1` re-runs a prefix from scratch). Agents only diagnose what it finds. |
-| `hooks/hooks.json` | `SessionStart`: adds one line to Claude's context, that the `/padina-qa:padina-qa` command exists, so Claude offers it when a change is finished and never starts it unasked. |
+| `hooks/hooks.json` | `SessionStart`: adds one line to Claude's context, that the `/padina-qa:padina-qa` command exists and that an agent runs it itself when it has finished a change (gates unchanged). |
 | `scripts/qa-report.py` + `references/report-format.md` | The round report: after every round the lead writes a small `round.json` (verdict before/after, recommendation, bugs with root cause and fix); the script adds the plan's steps and the kept per-test results and failure messages, and writes one self-contained HTML page per round plus an index across rounds (see below). |
 | `references/area-padina.md` | Everything specific to Roy's setup: app locations, setup (run dir, claims, usage), forensics sources, isolation, accounts, fable grant, report. |
 
@@ -131,7 +134,7 @@ note why in both READMEs. Deliberate drift as of 0.4.0:
 | Two test stacks, a `CONFIG.sh` per stack between marker lines in `qa.sh` | Swift/XCTest only; the CONFIG block sits inline in `templates/qa.sh` | One stack; no block to swap |
 | Optional caller test project in the CONFIG (a consuming service's test project; only its scenario tests run) | `CALLER_TEST_DIR`: another SwiftPM package of the repo, only its `test_<AREA><NN>_` tests (with `--filter`, whatever the filter matches there) | Filter by test name instead of a namespace |
 | Repo-root paths in `tests.tsv` via `git rev-parse --show-prefix` | Already repo-root: `qa.sh` lives at the repo root | A unit inside a monorepo does not exist here |
-| Skill is user-only (`disable-model-invocation`); agent descriptions say "internal step" | Skill stays model-invocable; the hook only offers the command | Not decided for this plugin; the hook text forbids starting it unasked |
+| Skill is user-only (`disable-model-invocation`); agent descriptions say "internal step" | Until 0.4.0 the hook only offered the command. Since 0.5.0 agents run it themselves: skill description and hook say when (after a finished change, before PR / QA / release, or when asked to QA), every gate kept | Roy, 2026-12-14. The twin gets the same change in its own session, so this row should disappear once it lands |
 | "List the other units the change touches; each is its own run" | Not needed: one package per run | A run covers one app repo |
 | "Another engineer's unmerged QA branch: tell the user" | Not ported | Single-user area |
 | Diagnostician agent renamed to avoid a clash with the plugin's new name | Still `qa-runner` | No clash here |

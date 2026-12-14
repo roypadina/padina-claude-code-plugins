@@ -1,6 +1,6 @@
 ---
 name: padina-qa
-description: Run a full QA loop on an app (built for Roy's Padina Mac apps; area profile references/area-padina.md) - forensics on real logs and reports, a scenario-ID test plan, test suites with strict coverage and a runner (Scripts/qa.sh), then run → fix → review → re-test with regression until green, with an independent reality check of the bugs and the fixes. This session is the QA lead; scripts run the tests and decide pass/fail, sonnet workers write tests and fixes, opus plans and reviews, fable only within Roy's grant; an HTML report after every round. Use for /padina-qa <app>, "QA this app", "QA the change I just built", "build a test suite for <app>", "find and fix the bugs in <app>", "resume the QA run", or "QA status".
+description: Run a full QA loop on an app (built for Roy's Padina Mac apps; area profile references/area-padina.md) - forensics on real logs and reports, a scenario-ID test plan, test suites with strict coverage and a runner (Scripts/qa.sh), then run → fix → review → re-test with regression until green, with an independent reality check of the bugs and the fixes. This session is the QA lead; scripts run the tests and decide pass/fail, sonnet workers write tests and fixes, opus plans and reviews, fable only within Roy's grant; an HTML report after every round. Agents run it themselves: after finishing a code change (feature, bug fix) in one of the user's apps and before opening a PR, sending it to QA or releasing, and whenever asked to QA, test or bug-hunt an app. Also for /padina-qa <app>, "QA this app", "QA the change I just built", "build a test suite for <app>", "find and fix the bugs in <app>", "resume the QA run", or "QA status".
 argument-hint: "<app repo dir or path> [<focus>] | resume | status"
 ---
 
@@ -10,6 +10,12 @@ argument-hint: "<app repo dir or path> [<focus>] | resume | status"
 the change is merged and released. The round tests that change: every behaviour it adds or alters gets new
 scenarios, and the app's existing test plan and scenario tests re-run as regression. The plan stays in the repo, so
 each change adds to it. Without an open change (the work is already merged) it tests the app as a whole.
+
+Who starts it: **an agent runs it on its own** once it has finished a code change (feature, bug fix) in one of the
+user's apps and before it opens a PR, sends the change to QA or releases it, or when asked to QA, test or bug-hunt
+an app; the user can also type the command. A run started by an agent follows exactly the same gates as one the
+user started: nothing below is relaxed. A step that needs the user (an approval, a product decision, an on-screen
+check, a model switch) is asked through the normal question path and waits for the answer; never assume it.
 
 Two ways to start it:
 - **In the session that built the change (the main way).** You already hold the context: the issue, the branch, what

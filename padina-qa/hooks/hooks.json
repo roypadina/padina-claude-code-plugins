@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'padina-qa plugin: a user-run QA command exists: /padina-qa:padina-qa <app>[ <focus>] | resume | status (tests a finished code change: new scenario tests for what changed, the existing QA plan as regression, fix loop and a round report). When the user finishes a feature, bug fix or other code change in one of their apps (before a release), or wants to QA, test or bug-hunt an app, tell them this command exists and offer to run it here, where the change was built. Never start the QA workflow or dispatch its qa-* agents yourself unless the user runs the command or explicitly asks you to.'"
+            "command": "echo 'padina-qa plugin: the QA command /padina-qa:padina-qa <app>[ <focus>] | resume | status tests a finished code change: new scenario tests for what changed, the existing QA plan as regression, fix loop and a round report. When you finish a feature, bug fix or other code change in one of the user'\\''s apps, run it yourself in the session that built the change, before opening a PR, sending it to QA or releasing; also run it when asked to QA, test or bug-hunt an app. It keeps every gate of a user-started run (read-only forensics, no prod writes, approvals and on-screen OKs): ask the user through the normal question path when a step needs them.'"
           }
         ]
       }
