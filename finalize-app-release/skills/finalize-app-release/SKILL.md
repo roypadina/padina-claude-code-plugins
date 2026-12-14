@@ -89,6 +89,8 @@ result goes to the user before anything else (B4b).
 - Bump the build number too (CFBundleVersion / `BUILD_NUMBER` / `CURRENT_PROJECT_VERSION` — wherever the repo
   keeps it): Sparkle compares `sparkle:version` (the build), never the version string. Same build as the
   previous release = no update offered (ASH 1.8.1–1.11.0 all shipped build 10). Step 1 GAPs on it.
+  The build must be an integer above the last release's: Roy's Mac may run a pending build `<last build>.<N>`
+  (`pending-release`, § F), which only a higher integer replaces (KeyCut 0.1.0 shipped build `1`).
 - **Guide stamps** (apps with `GuideContent.swift`, § B4c): `sed -i '' 's/"NEXT"/"X.Y.Z"/g' <GuideContent.swift>`, then
   re-run the guide tests. Step 1 GAPs on a leftover `NEXT`. Never write a quoted NEXT stamp in a comment there: this
   `sed` rewrites it (MaccyPlus 2.12.0).
@@ -405,6 +407,14 @@ how-to: its `README.md`, `docs/design.md`, `CLAUDE.md`. Skip when the app has no
       (a second, non-agent copy). If quitting it changes the user's state (VaultBar locks open vaults), leave
       the upgrade + restart to the user.
     - Verify with Step 1: `installed … is X.Y.Z`, one PID running from `/Applications`, no quarantine.
+
+    **Pending build** (batched releases, `~/Code/Padina/CLAUDE.md`): Roy's Mac may run a local `pending-release`
+    build (`CFBundleVersion` `<last build>.<N>`, Info.plist `PendingReleaseCommit`). Path A replaces it like any
+    older build. After the official version is installed and verified:
+    - `~/Code/Padina/.claude/bin/pending-release reset <repo-dir>` deletes the local `pending-release` branch, so the
+      official build is what runs. It refuses while the branch holds commits not on main: push those first.
+    - `origin/main` already ahead of the new tag (work pushed during the release) → `pending-release install <repo-dir>`
+      to put it back on the Mac. `pending-release status` shows every app's state.
 
 ### G. Wrap-up
 
