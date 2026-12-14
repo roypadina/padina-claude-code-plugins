@@ -7,6 +7,11 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-14
+
+### Changed
+- finalize-app-release 0.9.15: dead `app-work` peer after a takeover; ASH integration tests run locally with `swift test --parallel`
+
 ### Changed
 - finalize-app-release 0.9.14: gotchas from the AgentsSessionHopper 1.31.0 release — pre-check a release worktree outside the apps folder with `APPS_ROOT` / `SITE_WORK`; the review gate keeps notes and a verdict draft on disk so a fresh reviewer can continue after a session restart; tip-card proposals go to the gate as a ready patch, and a lost needs-you answer is asked from the coordinator; compare every mirrored wiki page; background jobs and account moves; more AgentsSessionHopper notes (CI timing flakes, pane heights, `pooled {}` in every long loop).
 - agents-session-hopper 0.5.1: the skill answers "sessionhopper uses a lot of memory" / a "High memory use" alert (`sessionhopper doctor` lists the sessions to restart) and "why is this account never picked" (weekly hold in `sessionhopper status`), for AgentsSessionHopper 1.31+.
