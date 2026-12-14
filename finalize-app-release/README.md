@@ -39,6 +39,7 @@ forgotten — and a tap push that silently failed still upgrades your own Mac, s
   release's `appcast.xml`, cask `auto_updates true`); the state script flags a missing feed asset or an unsigned item.
   A Sparkle app's local install goes through its own updater (you click Check for Updates → Install Update,
   or Claude runs it with your OK), not `brew upgrade`; brew stays for apps without Sparkle and CLIs.
+  A local pending build (`pending-release`, build `<last build>.<N>`) is replaced by the release, then its branch is reset.
 - **Support popup** — apps with the in-app Ko-fi tip popup (`SupportPrompt*`, rolling out app by app): on every
   version one Opus reviewer asks whether a change would bring in more tips — first, before the version bump,
   so approved changes ship in the same version. Proposed changes always wait for your OK and the release waits
