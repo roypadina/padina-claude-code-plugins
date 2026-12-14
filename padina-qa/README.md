@@ -132,6 +132,8 @@ note why in both READMEs. Deliberate drift as of 0.4.0:
 | Optional caller test project in the CONFIG (a consuming service's test project; only its scenario tests run) | `CALLER_TEST_DIR`: another SwiftPM package of the repo, only its `test_<AREA><NN>_` tests (with `--filter`, whatever the filter matches there) | Filter by test name instead of a namespace |
 | Repo-root paths in `tests.tsv` via `git rev-parse --show-prefix` | Already repo-root: `qa.sh` lives at the repo root | A unit inside a monorepo does not exist here |
 | Skill is user-only (`disable-model-invocation`); agent descriptions say "internal step" | Skill stays model-invocable; the hook only offers the command | Not decided for this plugin; the hook text forbids starting it unasked |
+| "List the other units the change touches; each is its own run" | Not needed: one package per run | A run covers one app repo |
+| "Another engineer's unmerged QA branch: tell the user" | Not ported | Single-user area |
 | Diagnostician agent renamed to avoid a clash with the plugin's new name | Still `qa-runner` | No clash here |
 | A ticket key in branch, run and commit names; its own data home; ticket-system probes in setup | Branch `qa/<topic>`, report history `~/.local/share/padina-qa/<app>/` | No tickets; Roy's ClaudWork layout |
 

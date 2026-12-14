@@ -33,7 +33,7 @@ final class DemoTests: QACase {
     }
     func test_A02_openBug() { knownBug("A-02", "demo bug") { XCTAssertEqual(sum(1, 1), 3) } }
     func test_A03_fixedBug() { knownBug("A-03", "fixed") { XCTAssertEqual(sum(1, 1), 2) } }
-    func test_A04_realFailure() { evidence("when-input.txt", "2 + 2, token tk_abcdefgh12345678, /Users/alice/x, Sources/Users/Bob.swift"); XCTAssertEqual(sum(2, 2), 5) }
+    func test_A04_realFailure() { evidence("when-input.txt", "2 + 2, token tk_abcdefgh12345678, /Users/alice/x, Sources/Users/Bob.swift, /System/Volumes/Data/Users/alice/y, /Volumes/Ext/Users/alice/z"); XCTAssertEqual(sum(2, 2), 5) }
     func test_A15_partOne() { XCTAssertTrue(true) }
     func test_A15_partTwo() { XCTAssertEqual(1, 2) }
     func test_A06_slow() throws { try slowOnly(); XCTAssertTrue(FileManager.default.fileExists(atPath: sandbox.path)) }
@@ -162,6 +162,7 @@ cp="$w/hist/round-01/evidence/after-01/A-04/when-input.txt"
 grep -q '\[redacted\]' "$cp" 2>/dev/null && ! grep -q tk_abcdef "$cp" && echo "ok   report: token in evidence scrubbed" || { echo "FAIL token not scrubbed in evidence copy"; fail=1; }
 ec=$(cat "$cp" 2>/dev/null)
 check "$ec" '~/x, Sources/Users/Bob.swift' "report: home path scrubbed, a repo dir named Users stays (anchored)"
+check "$ec" '~/y, ~/z' "report: home paths behind a mount prefix are scrubbed too"
 python3 - "$w/hist/round-01.html" <<'PY' && echo "ok   report: plain headlines, every ID link resolves, live not red" || fail=1
 import re, sys
 t = open(sys.argv[1]).read()
@@ -243,16 +244,20 @@ out=$(cd "$w" && TMPDIR="$w/tmp" QA_WORKERS=2 Scripts/qa.sh full --filter 'test_
 grep -q 'app build' <<<"$out" && { echo "FAIL filtered full ran the app build"; fail=1; } || echo "ok   filtered full skips the app build"
 sed 's/^    swift build    #/    echo "error: boom-marker"; false    #/' "$w/Scripts/qa.sh" > "$w/Scripts/qa-badbuild.sh"
 sed 's/^FAIL_RE=.*/FAIL_RE=zzz-no-match/' "$w/Scripts/qa-badbuild.sh" > "$w/Scripts/qa-badre.sh"
+grep -v '^FAIL_RE=' "$w/Scripts/qa-badbuild.sh" > "$w/Scripts/qa-oldconfig.sh"
 awk '/^build_app\(\)/ { skip = 1 } skip && /^}/ { skip = 0; next } !skip' "$w/Scripts/qa.sh" > "$w/Scripts/qa-nobuild.sh"
-chmod +x "$w/Scripts/qa-badbuild.sh" "$w/Scripts/qa-nobuild.sh" "$w/Scripts/qa-badre.sh"
+chmod +x "$w/Scripts/qa-badbuild.sh" "$w/Scripts/qa-nobuild.sh" "$w/Scripts/qa-badre.sh" "$w/Scripts/qa-oldconfig.sh"
 out=$(cd "$w" && TMPDIR="$w/tmp" QA_BUILD=1 QA_WORKERS=2 Scripts/qa-badbuild.sh fast --filter 'test_A01' 2>&1); rc=$?
 [ "$rc" = 1 ] && check "$out" 'app build: FAILED' "a failing app build fails the run" || { echo "FAIL bad build exit $rc"; fail=1; }
 check "$out" 'boom-marker' "FAIL_RE: the failing build's matching log line is printed"
 out=$(cd "$w" && TMPDIR="$w/tmp" QA_BUILD=1 QA_WORKERS=2 Scripts/qa-badre.sh fast --filter 'test_A01' 2>&1)
 grep -q 'boom-marker' <<<"$out" && { echo "FAIL FAIL_RE ignored: unmatched line printed"; fail=1; } || echo "ok   FAIL_RE decides which log lines are printed"
+out=$(cd "$w" && TMPDIR="$w/tmp" QA_BUILD=1 QA_WORKERS=2 Scripts/qa-oldconfig.sh fast --filter 'test_A01' 2>&1)
+check "$out" 'boom-marker' "an old CONFIG block without FAIL_RE falls back to the default"
+grep -q 'unbound' <<<"$out" && { echo "FAIL old CONFIG: unbound variable"; fail=1; } || echo "ok   no unbound-variable error without FAIL_RE"
 out=$(cd "$w" && TMPDIR="$w/tmp" QA_BUILD=1 QA_WORKERS=2 Scripts/qa-nobuild.sh fast --filter 'test_A01' 2>&1); rc=$?
 [ "$rc" = 1 ] && check "$out" 'no build_app in the CONFIG block' "an old CONFIG without build_app fails the build step" || { echo "FAIL missing build_app exit $rc"; fail=1; }
-rm -f "$w/Scripts/qa-badbuild.sh" "$w/Scripts/qa-nobuild.sh" "$w/Scripts/qa-badre.sh" "$w"/tmp/qa-*.log
+rm -f "$w/Scripts/qa-badbuild.sh" "$w/Scripts/qa-nobuild.sh" "$w/Scripts/qa-badre.sh" "$w/Scripts/qa-oldconfig.sh" "$w"/tmp/qa-*.log
 cp "$w/docs/qa/test-plan.md" "$w/plan.bak"
 echo '#### A-01 | P2 | unit | GUARD | reused ID' >> "$w/docs/qa/test-plan.md"
 out=$(cd "$w" && TMPDIR="$w/tmp" QA_WORKERS=2 Scripts/qa.sh fast --filter 'test_A01' 2>&1); rc=$?
@@ -298,8 +303,9 @@ out=$(cd "$c" && QA_WORKERS=2 Scripts/qa.sh fast 2>&1); rc=$?
 check "$out" 'PASS +2 ' "caller package: its scenario test runs and reports through the same QA_RESULTS"
 check "$out" 'coverage: 2/2 plan IDs have a test; missing: none; orphans: none' "caller package: its scenario IDs count in coverage"
 [ "$rc" = 0 ] && echo "ok   caller package: its non-scenario test is not run (exit 0)" || { echo "FAIL caller package run exit $rc"; echo "$out" | tail -5; fail=1; }
-out=$(cd "$c" && QA_WORKERS=2 Scripts/qa.sh fast --filter 'test_C01' 2>&1)
+out=$(cd "$c" && QA_WORKERS=2 Scripts/qa.sh fast --filter 'test_C01' 2>&1); rc=$?
 check "$out" 'PASS +1 ' "caller package: --filter reaches the caller; a filter matching nothing in the app is no error"
+check "$out" 'test command exit 0' "caller package: the unmatched app filter does not turn the test command red"
 hk=$here/hooks/hooks.json
 out=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["hooks"]["SessionStart"][0]["hooks"][0]["command"])' "$hk" 2>&1) && out=$(sh -c "$out" 2>&1)
 case $out in *"/padina-qa:padina-qa"*"Never start the QA workflow"*) echo "ok   hooks.json is valid JSON; the SessionStart hook offers the command only" ;;
@@ -319,7 +325,7 @@ elif [ -z "$mv" ]; then echo "skip marketplace entry has no version field (plugi
 elif [ "$mv" = "$ver" ]; then echo "ok   marketplace entry version $mv matches plugin.json $ver"
 else echo "FAIL plugin.json $ver vs marketplace $mv"; fail=1; fi
 if [ -f "$here/../CHANGELOG.md" ]; then grep -q "padina-qa $ver" "$here/../CHANGELOG.md" && echo "ok   CHANGELOG has an entry for padina-qa $ver" || { echo "FAIL CHANGELOG lacks padina-qa $ver"; fail=1; }; fi
-grep -q '^Reeco twin: ' "$here/README.md" && grep -q '^## Twin and differences' "$here/README.md" && echo "ok   README has the twin line and the Twin and differences section" || { echo "FAIL README twin text missing"; fail=1; }
+grep -q 'twin: ' "$here/README.md" && grep -q '^## Twin and differences' "$here/README.md" && echo "ok   README has the twin line and the Twin and differences section" || { echo "FAIL README twin text missing"; fail=1; }
 
 n=$(for f in "$here"/agents/*.md; do sed -n '/^## Standing rules/,/^Return /p' "$f" | grep -v '^Return '; done | sort | uniq -c | awk '{print $1}' | sort -u | tr '\n' ' ')
 nf=$(ls "$here"/agents/*.md | wc -l | tr -d ' ')

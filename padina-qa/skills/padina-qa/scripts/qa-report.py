@@ -39,7 +39,7 @@ STEP_KIND = [(re.compile(r"^(HARNESS)", re.I), "setup check"), (re.compile(r"^(G
 PRIVACY = [(re.compile(r"\b(gh[pousr]_|github_pat_|xox[abpr]-|sk-(ant-)?|tk_)[A-Za-z0-9_-]{8,}"), "[redacted]"),
            (re.compile(r"(?i)bearer\s+[A-Za-z0-9._~+/=-]{8,}"), "Bearer [redacted]"),
            (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "[email]"),
-           (re.compile(r"(?<![\w.~-])/(Users|home)/[^/\s\"'<>]+"), "~")]   # anchored: repo dirs like Models/Users/ or pages/home/ stay
+           (re.compile(r"(?<![\w.~-])(?:/System/Volumes/Data|/Volumes/[^/\s\"'<>]+)?/(Users|home)/[^/\s\"'<>]+"), "~")]   # anchored: repo dirs like Models/Users/ or pages/home/ stay
 FILE_CAP, ROUND_CAP = 256 * 1024, 50 * 1024 * 1024
 
 

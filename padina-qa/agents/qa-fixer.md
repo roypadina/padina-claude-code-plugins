@@ -19,12 +19,12 @@ Read first: `<run dir>/fix-plan.md` (your group sections) and the approval/revie
    wrapper); add the planned guard tests and append a plan header (GUARD, layer, priority from fix-plan) for each
    to `<wt>/docs/qa/test-plan.md`, same commit, with the IDs the lead allocated (ledger § ID map; never your own). Each new test must fail against the unfixed code OR a plausible
    wrong fix (negative tests use the mutation; name it) — check it by running it.
-3. A fix that edits an existing (non-scenario) test file: run that test class's tests for the touched files (`<run dir>/ref/STACK.md` § Running) and report the result and the file names in `fixes-report.md` (the lead lists them in the ledger).
+3. A fix that edits an existing (non-scenario) test file: run that test class's tests for the touched files (`<run dir>/ref/STACK.md` § Running; a class in an excluded app-hosted/GUI target is not run: say so) and report the result and the file names in `fixes-report.md` (the lead lists them in the ledger).
 4. Regression: `QA_BUILD=1 Scripts/qa.sh fast` clean except remaining known XFAILs (`QA_BUILD=1` also compiles
    the app, so a fix outside the test package is built); then `--filter` on your tests 3×.
 5. User-visible fix: the extras of the area profile § Fixes (e.g. a CHANGELOG `[Unreleased]` line in the app's
    style, a guide/What's New note), same commit.
-6. One local commit per group, explicit paths: `fix(qa): F-<n> <summary> (<IDs>)`.
+6. One local commit per group, explicit paths: `fix(qa): F-<n> <summary> (<IDs>)`; when the lead says the group waits on an open PD but is built anyway, end the header with ` (PD-n pending)` and add a `Pending: PD-n (droppable)` line to the report section.
 7. Append `## F-<n>` to `<run dir>/fixes-report.md`: first a line `Fix (one line): <what the user-visible behaviour
    is now, plain words>` (the round report shows it), then what changed (files), flipped IDs, new tests, qa.sh
    summary line, commit sha, and per new test `<ID>: fails without <hunk/mutation> (run log)`.

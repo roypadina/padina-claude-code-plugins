@@ -27,13 +27,14 @@ build_app() {   # Compile the WHOLE app, compile-only: no install, no release si
     swift build    # Runs in an unfiltered `full` and whenever QA_BUILD=1, so app files outside the test package are compiled.
 }
 test_ids() {    # print one scenario ID per line (ID = LETTERS-DIGITS[letter]) for every test in TEST_DIR
-    grep -rhoE 'func test_[A-Z]+[0-9]+[a-z]?_' "$TEST_DIR" ${CALLER_TEST_DIR:+"$CALLER_TEST_DIR"} | sed -E 's/func test_([A-Z]+)([0-9]+[a-z]?)_/\1-\2/'
+    grep -rhoE --exclude-dir=.build 'func test_[A-Z]+[0-9]+[a-z]?_' "$TEST_DIR" ${CALLER_TEST_DIR:+"$CALLER_TEST_DIR"} | sed -E 's/func test_([A-Z]+)([0-9]+[a-z]?)_/\1-\2/'
 }
 test_locations() {   # "<ID><TAB><repo path>:<line><TAB><test name>" per test, for the round report's links
-    grep -rnoE 'func test_[A-Z]+[0-9]+[a-z]?_[A-Za-z0-9_]*' "$TEST_DIR" ${CALLER_TEST_DIR:+"$CALLER_TEST_DIR"} |
+    grep -rnoE --exclude-dir=.build 'func test_[A-Z]+[0-9]+[a-z]?_[A-Za-z0-9_]*' "$TEST_DIR" ${CALLER_TEST_DIR:+"$CALLER_TEST_DIR"} |
         sed -E 's/^([^:]+):([0-9]+):func (test_([A-Z]+)([0-9]+[a-z]?)_[A-Za-z0-9_]*)/\4-\5	\1:\2	\3/'
 }
 # ------------------------------------------------------------------------------------------------
+: "${FAIL_RE:=error:|failed \(|Test .* failed}"   # an older CONFIG block without FAIL_RE keeps working
 
 tier=fast
 filter=

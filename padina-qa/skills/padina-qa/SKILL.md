@@ -84,7 +84,7 @@ in the agent definitions — don't repeat them. A named running agent reads a ne
 2. Area profile § Setup (claims, run dir). Copy the ledger template to `<run dir>/ledger.md` (state ACTIVE),
    and copy `references/area-*.md`, `references/plan-format.md` and `templates/<stack>/STACK.md` into
    `<run dir>/ref/`: agents cannot read plugin paths, only the run dir.
-3. Worktree: `git -C <repo> worktree add --no-track -b qa/<topic> <run dir>/wt <base>` (`<base>` = the branch under test, `origin/<branch>` when it is pushed; `<repo base>` below = the repo's default branch).
+3. Worktree, after step 8's search (so you know about any earlier QA branch): `git -C <repo> worktree add --no-track -b qa/<topic> <run dir>/wt <base>` (`<base>` = the branch under test: the local branch when it is ahead of its remote (`git rev-list --count origin/<branch>..<branch>` > 0), else `origin/<branch>`; `<repo base>` below = the repo's default branch). When step 8 found a plan only on an unmerged QA branch that does not contain the change, still cut from the branch under test, then bring that QA branch's `docs/qa` and scenario tests in (merge or rebase) and say which in the ledger.
 4. Look at what each test target does before running anything (app-hosted, on-screen, network, GUI → excluded
    from qa.sh; on-screen ones become `screen` checks, § On-screen checks). Then the baseline: the stack's baseline command (STACK.md § Baseline: env scrub, counts, the
    app's own env gates) in the worktree, log to `runs/00-baseline.log`, record counts. A red baseline is recorded as pre-existing, not fixed silently.
@@ -98,17 +98,17 @@ in the agent definitions — don't repeat them. A named running agent reads a ne
    - plans: `git ls-tree -r --name-only <ref> | grep '/qa/test-plan.md$'` on the branch under test and on
      `origin/<repo base>`; then every QA branch, remote and local (`git branch -a --list '*qa/*'`), with
      `git log -1 <branch> -- docs/qa`;
-   - scenario tests already in the app (`grep -rlE 'func test_[A-Z]+[0-9]+[a-z]?_' Tests`) and earlier runs of this app
+   - scenario tests already in the app (`grep -rlE 'func test_[A-Z]+[0-9]+[a-z]?_'` over the `TEST_DIR` and `CALLER_TEST_DIR` of its `Scripts/qa.sh`, else `Tests` and `tests`) and earlier runs of this app
      (the report history dir `round-*.json`, `qa-<app>/` run dirs in earlier ClaudWork folders).
    Write what you found on the ledger's `Prior QA:` line. A plan for this app exists → amendment run (§ Amend later):
    keep the plan, its IDs and the CONFIG block, append to it; refresh the rest of `qa.sh` and the helper from the
-   templates; no fable. It exists only on an unmerged QA branch: stack on it (two plans for one app collide on IDs).
+   templates; no fable. It exists only on an unmerged QA branch: stack on it as step 3 says (two plans for one app collide on IDs).
    A fresh plan only when nothing exists; say so in the ledger.
-9. **The change under test.** `<repo base>...<base>` (merge base to the branch under test): `git log --oneline
-   <repo base>..<base>`, `git diff --stat <repo base>...<base>`, then the diff itself, read by you. Write
+9. **The change under test.** `origin/<repo base>...<base>` (merge base to the branch under test): `git log --oneline
+   origin/<repo base>..<base>`, `git diff --stat origin/<repo base>...<base>`, then the diff itself, read by you. Write
    `<run dir>/ref/change.md`: the commits, the files, and one line per behaviour the change adds or alters (new
    logic, flows, branches, settings, file or data formats), each with file:line. No commits (the branch under test
-   is the repo base) → the commits of the issue or PR (`git log --grep '#<n>' <repo base>`) when there are any, else
+   is the repo base) → the commits of the issue or PR (`git log --grep '#<n>' origin/<repo base>`) when there are any, else
    `change.md` says `whole app` and the round covers the app. A `<focus>` narrows or widens it (`entire app` →
    `whole app`). Above the behaviour lines, an **Intent** section: what the change must do (acceptance criteria),
    decisions and why, edge cases already discussed, what was left out on purpose, known risks. Its source: this
@@ -198,8 +198,8 @@ rnd-lead plans F-n+1 ──────┘                                    fi
    number of its area (`grep -E '^#### <AREA>-' <wt>/docs/qa/test-plan.md`) and write the map in the ledger
    (§ ID map). `qa.sh` fails a plan with a duplicate ID.
 6. A REJECTED fix commit: the lead decides revert or re-plan (rnd-lead, opus re-approval). The must-fixes of the last fixer run get one more short fixer run. A DECISION XFAIL in triage goes to the PD table, not the Bugs table.
-7. A fix group that edits an existing (non-scenario) test file: the fixer runs that test class's tests (STACK.md § Running) and reports it;
-   list those files in the ledger ("Touched existing tests").
+7. A fix group that edits an existing (non-scenario) test file: the fixer runs that test class's tests (STACK.md § Running) and reports it,
+   unless the class sits in a target phase 0 step 4 excluded (app-hosted, GUI): then skip it and say so; list those files in the ledger ("Touched existing tests").
 8. A fix group that depends on an open PD waits for the user's PD answer before the fixer runs (ledger: `blocked: PD-n`).
    The user wants it built anyway → the commit header ends with `(PD-n pending)` and the report lists it as droppable.
 9. User-visible fixes carry the area profile § Fixes extras (CHANGELOG `[Unreleased]` line, guide note); say so in
@@ -209,7 +209,7 @@ rnd-lead plans F-n+1 ──────┘                                    fi
 
 `qa-runs.sh` (background): `r<round>-after-fast fast 10`, `r<round>-after-load fast 3 QA_WORKERS=8`,
 `r<round>-after-full full 1`, plus one run of the ledger's "Touched existing tests" (STACK.md § Running); every summary GREEN (the report's "after"; a re-stabilise after a flake fix
-runs with `QA_RUNS_FRESH=1`, which deletes the old `<prefix>-*` runs first, else it reprints them). `agent`-layer checks: dispatch one agent to judge their evidence and write the verdicts for
+runs with `QA_RUNS_FRESH=1`, which deletes the old `<prefix>-<n>.*` runs first, else it reprints them). `agent`-layer checks: dispatch one agent to judge their evidence and write the verdicts for
 `round.json` `inspections`; `manual` checks go to the user as steps (their answers become inspections). A 1-in-N flake is a bug in the
 test or the app: fix it (implementer/fixer), then repeat the 10×. Workers' "3 clean runs" missed 1-in-4 flakes.
 
@@ -251,8 +251,8 @@ Don't re-plan. `qa-architect` (opus) appends (to the worktree plan copy) scenari
 the new IDs only. Every run (phases 4 and 6) runs the whole plan, old IDs and new: the old ones are the regression
 for the change, and a red old GUARD is a regression bug of this change.
 
-Setup of an amendment run (stacked on an earlier QA branch): worktree from that `qa/*` branch (from
-`origin/<repo base>` once it is merged); refresh `<run dir>/ref/` from the installed plugin; a refreshed `qa.sh` keeps
+Setup of an amendment run (stacked on an earlier QA branch): worktree from that `qa/*` branch when it contains the change under test (from
+`origin/<repo base>` once it is merged), else from the branch under test with the QA branch brought in (phase 0 step 3); refresh `<run dir>/ref/` from the installed plugin; a refreshed `qa.sh` keeps
 the old CONFIG block: add `build_app` and `FAIL_RE` to it if missing (an unfiltered `full` fails without `build_app`); continue the ledger with
 a new section; the lead commits the amended plan (phase 2 rule); after the earlier PR is squash-merged, rebase
 the new branch onto `origin/<repo base>`.

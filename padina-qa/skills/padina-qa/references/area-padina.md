@@ -12,7 +12,8 @@ outside them, check whether the twin needs it too. The lead copies this file int
 ## Setup
 - Run dir: inside the session's ClaudWork folder (`~/.claude/bin/claudwork init …`, global CLAUDE.md), as
   `<ClaudWork>/qa-<app>/`. The branch under test holds the change to test: default the app's current feature
-  branch (the one with commits ahead of `origin/main`, or the branch of the issue/PR), else `origin/main`.
+  branch (the one with commits ahead of `origin/main`, or the branch of the issue/PR), else `origin/main`. Use the local
+  branch when it is ahead of its `origin/<branch>`, else `origin/<branch>`.
   Worktree: `<run dir>/wt` on a local branch `qa/<topic>` from the branch under test (`git fetch` first;
   `git worktree add --no-track -b …`, else the branch tracks its start point). The QA branch descends from it, so
   Roy can fast-forward the scenario tests and fixes into his own branch or stack a PR on it.
@@ -39,7 +40,7 @@ outside them, check whether the twin needs it too. The lead copies this file int
    `env -u GITHUB_TOKEN GH_TOKEN="$(command gh auth token -u roypadina)" command gh issue list --repo
    roypadina/<repo> --state all --label from-app --limit 30 --json number,title,labels,state,createdAt`
    (again with `--label bug --state open`).
-5. History: `CHANGELOG.md` "Fixed" lines and `git log --oneline -n 60 -i -E --grep='fix|bug|crash'` — fixed
+5. History: `CHANGELOG.md` "Fixed" lines and `git log --oneline -n 60 -i -E --grep='fix|bug|crash' <base>` (the branch under test) — fixed
    bugs without a regression test are GUARD candidates.
 6. Memory: Padina memory `project_<app>.md` (gotchas, known bugs).
 
