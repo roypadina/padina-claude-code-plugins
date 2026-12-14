@@ -36,6 +36,8 @@ only the account changes.
 | "what are the thresholds" | `… config` (read only) |
 | "warm-up status", "why did my window start early" | `… warmup status` (`--json`: per profile `profile`, `enabled`, `delivery`, `verdict` send\|wait\|skip, `why`, `until`, `scheduled`, `cloudJob`, `cloudTime`); sends show in `… log` as type `warmup` |
 | "which cloud jobs does this account have" | `… warmup cloud list <profile>` (read only; costs one small `claude -p` on that account) |
+| "sessionhopper uses a lot of memory", a "High memory use" alert | `… doctor` (its "memory" line lists every session whose `sessionhopper` process holds too much, each with its resume command; the cure is to restart that session: `/exit`, then that command. AgentsSessionHopper 1.31+) |
+| "why is <profile> never picked", "held" | `… status` (a held account reads "Held: weekly 92% ≥ 90% · resets …"; the weekly hold percent is the user's choice: `config weekly-block`) |
 | "can sessions on other accounts message each other" | `… doctor` (its "cross-account messaging" line; turn on with `… profiles share <profile>`, with no claude running on that profile) |
 
 ## Rules

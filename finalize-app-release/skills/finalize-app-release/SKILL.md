@@ -75,6 +75,9 @@ stale mentions of the previous version, the support popup (B4b), and the install
 
 The script SKIPs any path outside `~/Code/Padina`, including a feature worktree in a ClaudWork folder.
 Run it on the shared clone: before the merge for the docs checks, after the merge for the release.
+A release worktree outside `~/Code/Padina` can still be pre-checked before the merge:
+`APPS_ROOT=<the worktree's parent folder> SITE_WORK=<site worktree> release-state.sh <worktree>`. Its "wiki … no local
+clone" GAP is false there (the wiki clone sits next to the shared clone); tag, release, tap and installed GAPs are expected.
 
 ## Step 2 — version
 
@@ -109,7 +112,9 @@ Top to bottom. Skip what Step 1 already shows as OK.
    `Closes` shuts the issue at merge, before they have tried the build (ASH #43 had to be reopened).
    Right after `gh pr create`, `gh pr checks --watch` prints "no checks reported" and exits non-zero:
    poll `gh pr checks` until a check exists, then watch. A helper script run in the background must not
-   be edited while that run is open (bash reads the file as it goes) — run a copy.
+   be edited while that run is open (bash reads the file as it goes) — run a copy. A background job dies when the session
+   moves to another account (AgentsSessionHopper usage-limit move): after such a resume read its output file before you
+   restart it, and start long builds detached (`perl -MPOSIX -e 'fork and exit; POSIX::setsid(); exec @ARGV' <cmd>`).
    CI may run an older Swift than the Mac: mirror `.github/workflows/*` locally. An app that defines its
    own `State` (or another SwiftUI name) must qualify `@SwiftUI.State` (OVGW 0.5.0 failed CI on this).
    `gh pr create` ends with a gh notice line, so `| tail -1` hides the PR URL: read it back with
@@ -160,6 +165,10 @@ Top to bottom. Skip what Step 1 already shows as OK.
      change and its reason, wait for an explicit OK per change, apply only what they approve, in this version.
      Never change the popup on your own, not even a word. Never ship and leave the proposals for afterwards
      (MeetAlert 1.12.0, 2026-12-07: proposals parked post-release → an extra 1.12.1 release).
+   - While you wait, write each proposed change as a ready patch file (apply, run the popup tests, `git diff > <file>.patch`,
+     revert) and give it to the C2 reviewer as a conditional item: an approval then needs no extra review round.
+   - A Ghostex needs-you answer may never reach the session: the item leaves the open list and nothing arrives (seen twice
+     at ASH 1.31.0, once across an account move). Do not ask a third time: ask the coordinator session what the user clicked.
    - The popup is not a "what's new" panel: no feature lists in it.
    - Rollout (2026-11-14): shipped in MeetAlert 1.10.0, NtfyBar 1.7.0, Window Organizer 0.5.0, LanGuard 1.4.0,
      OVGW 0.5.0, VaultBar 0.5.0, SmartHiddenBar 1.7.0, MaccyPlus 2.11.0, Agents Monitor 1.10.0,
@@ -189,7 +198,8 @@ Top to bottom. Skip what Step 1 already shows as OK.
    branch `master` (MeetAlert: nested `MeetAlert/wiki`). Commit now; after § C2 push by URL:
    `git push git@github-padina:roypadina/<Repo>.wiki.git HEAD:master`. Wiki not initialised → ask the
    user to click "Create the first page" in the web UI once (there is no API), then clone and push.
-   Live but no local clone → clone it next to the repo.
+   Live but no local clone → clone it next to the repo. A repo that mirrors its wiki under `docs/wiki/` (ASH): compare
+   every page with the clone (`cmp` in a loop), not a remembered list: a late doc fix can touch one more page.
 6. **Other docs** that describe changed behaviour: `docs/*.md`, `MANUAL.md`, the repo `CLAUDE.md`,
    `.claude/skills/<app>/SKILL.md`. Where cheap, run what the docs claim (`--help`, CLI examples).
 
@@ -234,7 +244,12 @@ after `APPROVE`. Skip only when the pass changed nothing (Step 1 clean, no new c
     back to re-check. Only `APPROVE` unlocks the first public push (A2, the wiki B5, D, E, E2). Tell it:
     wrap long commands as `perl -e 'alarm shift; exec @ARGV' 600 <cmd>`, view one contact sheet per image
     (its backgrounds side by side, `ffmpeg … hstack`) and one for the demo frames, downscaled to ≤ 1600 px,
-    and give the verdict as its final reply. Also tell it: no `xcodebuild`, no app-packaging script and never launch
+    and give the verdict as its final reply. It must also keep running notes and a verdict draft in a folder under `/tmp`
+    as it goes: a session that moves to another account (AgentsSessionHopper) or restarts kills the reviewer mid-review, and a
+    fresh reviewer then continues from those files instead of starting over (ASH 1.31.0 lost one mid-review this way). Do not end your
+    turn while it runs, never amend or rebase the worktree it is reading, and send each fix round as a commit range. The gate
+    covers everything since the last tag, other sessions' merged features included (ASH 1.31.0: it found a billing
+    regression in an already-merged feature). Also tell it: no `xcodebuild`, no app-packaging script and never launch
     anything (`swift build --scratch-path /tmp/<x>` is fine). An `.app` built under `/tmp` gets registered with
     LaunchServices, and on macOS 27 the installed menu-bar app then runs without a visible icon (2026-11-15: a reviewer's
     `/tmp/am-review-*` build). After any build in this pass, `lsregister -dump | grep "^path:.*<App>.app"` must list
@@ -504,7 +519,7 @@ Summary only — the app's `CLAUDE.md` and memory note win.
 | Agents Monitor | `AgentsMonitor` | Asset must be `AgentsMonitor.zip`; Sparkle since 1.9.0: `Scripts/build-release.sh` also writes `build/appcast.xml` (feed = `releases/latest/download/appcast.xml`, notes = the CHANGELOG section, so the `## [X.Y.Z]` heading must exist before the build) — upload it with the zip; never commit work or topic strings; local install = in-app update (§ F A); on the brew path, after `brew upgrade` extract the release zip to `/tmp`, clear quarantine there, `ditto` it over `/Applications` before launch (Gatekeeper trashes the brew copy); `docs/demo/render.sh` lists app sources by name: a new app source file the pop-up views use (e.g. `PopupSourceTag.swift`, 1.21.1) must be added there in the same PR (NtfyBar's `render.sh` too, 1.14.1 needed a follow-up PR) |
 | agentctl | `agentctl` | CLI-only cask since 0.11.0 (`binary "agentctl/bin/agentctl"`, no app, no About window — Ko-fi lives in `--help`). `main` protected: bump `package.json` + lock + CHANGELOG in a PR, admin-merge; `npm ci` then `sh scripts/build-release.sh` → `release/agentctl.zip` in a throwaway worktree at the merge sha (the script's `npm run build` needs devDeps); CI's `Test (ubuntu, best-effort)` leg flakes, macOS `Test & build` is the gate; local install = `brew upgrade --cask agentctl` only (no xattr, no relaunch) |
 | Obsidian Vault Git Watcher | `ObsidianVaultGitWatcher` | Plain `swiftc` via `build.sh` (no SwiftPM/Xcode), version in `Info.plist`; `./build.sh dist` → `dist/ObsidianVaultGitWatcher.zip`; `main` protected; never push local `backup/pre-public`; after `brew upgrade` reload the LaunchAgent (copy repo plist, `bootout` exact label, `bootstrap`) |
-| AgentsSessionHopper | `AgentsSessionHopper` | `FEEDBACK_ENDPOINT=… RELEASE=1 Scripts/package_app.sh` (1.30.0 shipped without it, fixed in 1.30.1); **Local install (§ F) = every row of `~/Obsidian/Padina/Setup/Claude/AgentsSessionHopper — installs.md`** (Mac via Sparkle, the NAS Hermes container image, work installs per the work-area memory): update each, then its Version column; ASH installed somewhere new → add a row. Version in `Sources/SessionHopperCore/Snapshot.swift` (`static let version`) + `BUILD_NUMBER` in `Scripts/package_app.sh`; `RELEASE=1 Scripts/package_app.sh` → `dist/AgentsSessionHopper.zip` + `dist/appcast.xml`; **also attach the Linux CLI** in the same release (`dist/sessionhopper-linux-x86_64.tar.gz` + `.sha256` from `Scripts/package_linux.sh`): README/wiki install via `releases/latest/download/…`, so a release without it 404s the link (2026-11-15). It needs Docker: `orb status` can say Stopped even when OrbStack was "started" → `orb start`, build, `gh release upload`, then `orb stop` only when `docker ps -q` is empty (other sessions' containers; another session may also have stopped it mid-run); check the binary embeds the new version on the extracted file (`strings dist/sessionhopper-linux-x86_64/sessionhopper | grep '^X.Y.Z$'`: macOS `strings` fed from a pipe finds nothing) or run it (`docker run --rm --platform linux/amd64 -v <dir>:/x:ro swift:6.4-slim /x/sessionhopper --version`; plain `ubuntu:22.04` fails with `libcurl.so.4: cannot open shared object file`, since the binary links libcurl, also in 1.19.0), and never upload the old tarball left in `dist/`; local tests: `swift test --skip PopoverFitTests` (it calls `orderFrontRegardless`, an on-screen panel); macOS CI `SwitchCrashSignalTests` C09 flaked on a stray `waiter.sb-*` temp file (fixed in 1.30.2, non-atomic waiter write) |
+| AgentsSessionHopper | `AgentsSessionHopper` | `FEEDBACK_ENDPOINT=… RELEASE=1 Scripts/package_app.sh` (1.30.0 shipped without it, fixed in 1.30.1); **Local install (§ F) = every row of `~/Obsidian/Padina/Setup/Claude/AgentsSessionHopper — installs.md`** (Mac via Sparkle, the NAS Hermes container image, work installs per the work-area memory): update each, then its Version column; ASH installed somewhere new → add a row. Version in `Sources/SessionHopperCore/Snapshot.swift` (`static let version`) + `BUILD_NUMBER` in `Scripts/package_app.sh`; `RELEASE=1 Scripts/package_app.sh` → `dist/AgentsSessionHopper.zip` + `dist/appcast.xml`; **also attach the Linux CLI** in the same release (`dist/sessionhopper-linux-x86_64.tar.gz` + `.sha256` from `Scripts/package_linux.sh`): README/wiki install via `releases/latest/download/…`, so a release without it 404s the link (2026-11-15). It needs Docker: `orb status` can say Stopped even when OrbStack was "started" → `orb start`, build, `gh release upload`, then `orb stop` only when `docker ps -q` is empty (other sessions' containers; another session may also have stopped it mid-run); check the binary embeds the new version on the extracted file (`strings dist/sessionhopper-linux-x86_64/sessionhopper | grep '^X.Y.Z$'`: macOS `strings` fed from a pipe finds nothing) or run it (`docker run --rm --platform linux/amd64 -v <dir>:/x:ro swift:6.4-slim /x/sessionhopper --version`; plain `ubuntu:22.04` fails with `libcurl.so.4: cannot open shared object file`, since the binary links libcurl, also in 1.19.0), and never upload the old tarball left in `dist/`; local tests: `swift test --skip PopoverFitTests` (it calls `orderFrontRegardless`, an on-screen panel); macOS CI `SwitchCrashSignalTests` C09 flaked on a stray `waiter.sb-*` temp file (fixed in 1.30.2, non-atomic waiter write); macOS CI also flakes on 1-second timing tests (M-02, Q-06, K-02, W-08, a different one each run): `gh run rerun <id> --failed`, never tag over red; `Scripts/package_app.sh` prints the `FeedbackEndpoint` value, so filter that line out of any output you show; Settings pane heights are fixed per pane (`SettingsView.Tab.height`): re-pick one when its pane gains rows and re-render its screenshot (1.31.0: Hand-off was cut after Weekly Hold; renders go through the screen-height cap); the Linux tarball can be built from the release PR head while CI runs (same tree as the squash merge); any new long-lived loop in the CLI runs its body in `pooled {}` (issue #79) |
 | PullPing | `PullPing` | Version in `Info.plist` (`CFBundleShortVersionString` + `CFBundleVersion`) + bug_report.yml placeholder; `main` protected → PR, admin-merge; `RELEASE=1 Scripts/package_app.sh` → `dist/PullPing.zip`; README screenshots `RENDER_SCREENSHOTS=$PWD/docs/screenshots swift test --filter ScreenshotRenderTests` (fake data); site WebP = `cwebp -q 85` (main-window `-resize 1600 0`, others native); menu-bar app, Sparkle since 0.6.0: local install = in-app update (§ F A); cask has `binary … target: "pullping"` (the app executable is the `pullping` CLI); a feature branch whose history holds private names (old test fixtures) is squashed to one local commit before the first push |
 | claude-jam | `claude-jam` | Formula from the tag tarball; README and wiki quote the npm tarball version — bump them |
 

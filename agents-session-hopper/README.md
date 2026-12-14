@@ -9,6 +9,7 @@ With it, Claude knows:
 - whether the session is supervised and on which profile it runs;
 - how to switch, cancel a pending move, hold, show usage and the switch log (`sessionhopper status | switch [--cancel] | hold | log`);
 - how messaging sessions on other accounts is turned on (`doctor`, `profiles share`);
+- what to do about a "High memory use" alert (`sessionhopper doctor` lists the sessions to restart) and how to see that an account is on weekly hold (`sessionhopper status`), AgentsSessionHopper 1.31+;
 - what warm-up is and how to read its plan (`sessionhopper warmup status [--json]`), without ever turning it on, off or sending a ping unasked;
 - how to list an account's claude.ai cloud jobs (`sessionhopper warmup cloud list <profile>`), never creating, turning off or replacing one unasked;
 - how to tell the idle guard that its work is finished or that it waits for you (`sessionhopper guard done|wait|on|off|status`, AgentsSessionHopper 1.30+);
