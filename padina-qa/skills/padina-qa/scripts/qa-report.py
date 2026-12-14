@@ -39,7 +39,7 @@ STEP_KIND = [(re.compile(r"^(HARNESS)", re.I), "setup check"), (re.compile(r"^(G
 PRIVACY = [(re.compile(r"\b(gh[pousr]_|github_pat_|xox[abpr]-|sk-(ant-)?|tk_)[A-Za-z0-9_-]{8,}"), "[redacted]"),
            (re.compile(r"(?i)bearer\s+[A-Za-z0-9._~+/=-]{8,}"), "Bearer [redacted]"),
            (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "[email]"),
-           (re.compile(r"/Users/[^/\s\"'<>]+"), "~")]
+           (re.compile(r"(?<![\w.~-])/(Users|home)/[^/\s\"'<>]+"), "~")]   # anchored: repo dirs like Models/Users/ or pages/home/ stay
 FILE_CAP, ROUND_CAP = 256 * 1024, 50 * 1024 * 1024
 
 
@@ -283,10 +283,12 @@ def plan_evidence(r, hist):
                 continue
             stem = os.path.basename(run["file"]).replace(".results", "")
             rel = f"round-{n:02d}/evidence/{side}-{stem}"
-            keep = {i for i in os.listdir(src) if os.path.isdir(os.path.join(src, i))}
+            # Only scenario-ID dirs, only plain files: a helper may write other dirs (e.g. floor/<ID>/) there.
+            keep = {i for i in os.listdir(src) if re.fullmatch(ID, i) and os.path.isdir(os.path.join(src, i))}
             if k:
                 keep = {i for i in keep if run["results"].get(i) != "PASS"}
-            files = {i: sorted(os.listdir(os.path.join(src, i))) for i in sorted(keep)}
+            files = {i: sorted(f for f in os.listdir(os.path.join(src, i)) if os.path.isfile(os.path.join(src, i, f)))
+                     for i in sorted(keep)}
             run["evidence"] = {"dir": rel, "ids": files, "trimmed": os.path.exists(os.path.join(src, "TRIMMED.txt"))}
             jobs.append((src, os.path.join(hist, rel), files))
     return jobs

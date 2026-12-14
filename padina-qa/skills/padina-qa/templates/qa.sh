@@ -14,17 +14,23 @@ TEST_DIR=Tests
 # Environment a developer's or agent's session may carry that must never reach the tests
 # (it would point them at real state). Add the app's own variables (e.g. MYAPP_STATE_DIR).
 SCRUB_RE='^((CLAUDE_CODE_|SESSIONHOPPER_|GHOSTEX_)[A-Za-z0-9_]*|CLAUDECODE|CLAUDE_CONFIG_DIR)='
+FAIL_RE='error:|failed \(|Test .* failed'   # lines of the test log worth printing when the run is red
+CALLER_TEST_DIR=   # optional: another SwiftPM package of the repo whose scenario tests call this app (STACK.md); empty = none
 run_tests() {   # $1 = tier, $2 = filter (may be empty); output goes to the log. Exclude a GUI/app-hosted target: add `--skip <Target>`.
-    swift test --parallel --num-workers "${QA_WORKERS:-4}" ${2:+--filter "$2"}
+    local rc=0
+    swift test --parallel --num-workers "${QA_WORKERS:-4}" ${2:+--filter "$2"} || rc=1
+    # The caller package runs only its scenario tests, also in an unfiltered run (its own suite is not this app's).
+    [ -z "$CALLER_TEST_DIR" ] || (cd "$CALLER_TEST_DIR" && swift test --parallel --num-workers "${QA_WORKERS:-4}" --filter "${2:-test_[A-Z]+[0-9]+[a-z]?_}") || rc=1
+    return $rc
 }
 build_app() {   # Compile the WHOLE app, compile-only: no install, no release signing, no launch (e.g. `CI=1 ./build.sh`).
     swift build    # Runs in an unfiltered `full` and whenever QA_BUILD=1, so app files outside the test package are compiled.
 }
 test_ids() {    # print one scenario ID per line (ID = LETTERS-DIGITS[letter]) for every test in TEST_DIR
-    grep -rhoE 'func test_[A-Z]+[0-9]+[a-z]?_' "$TEST_DIR" | sed -E 's/func test_([A-Z]+)([0-9]+[a-z]?)_/\1-\2/'
+    grep -rhoE 'func test_[A-Z]+[0-9]+[a-z]?_' "$TEST_DIR" ${CALLER_TEST_DIR:+"$CALLER_TEST_DIR"} | sed -E 's/func test_([A-Z]+)([0-9]+[a-z]?)_/\1-\2/'
 }
 test_locations() {   # "<ID><TAB><repo path>:<line><TAB><test name>" per test, for the round report's links
-    grep -rnoE 'func test_[A-Z]+[0-9]+[a-z]?_[A-Za-z0-9_]*' "$TEST_DIR" |
+    grep -rnoE 'func test_[A-Z]+[0-9]+[a-z]?_[A-Za-z0-9_]*' "$TEST_DIR" ${CALLER_TEST_DIR:+"$CALLER_TEST_DIR"} |
         sed -E 's/^([^:]+):([0-9]+):func (test_([A-Z]+)([0-9]+[a-z]?)_[A-Za-z0-9_]*)/\4-\5	\1:\2	\3/'
 }
 # ------------------------------------------------------------------------------------------------
@@ -84,7 +90,7 @@ awk -v tier="$tier" -v rc="$rc" -v secs="$secs" -v st="$st" '
     }' <(sort "$QA_RESULTS")
 case "$build" in
     ok) echo "  app build: ok" ;;
-    failed) echo "  app build: FAILED (build_app in the CONFIG block)"; grep -E 'error:' "$log" | head -20 ;;
+    failed) echo "  app build: FAILED (build_app in the CONFIG block)"; grep -E "$FAIL_RE" "$log" | head -20 ;;
     missing) echo "  app build: no build_app in the CONFIG block (a full run must compile the whole app; add it from the template)" ;;
 esac
 bad=$(awk -v st="$st" '($2 == "XPASS" || $2 == "FAIL") && !($1 ~ /^ZZ-/ && st != "1")' "$QA_RESULTS" | wc -l | tr -d ' ')
@@ -151,7 +157,7 @@ if [ -n "${QA_KEEP_RESULTS:-}" ]; then
     fi
 fi
 if [ "$rc" -ne 0 ]; then
-    grep -E 'error:|failed \(|Test .* failed' "$log" | head -40
+    grep -E "$FAIL_RE" "$log" | head -40
 fi
 # The log is kept (and printed) only when something is red; a clean run leaves nothing in $TMPDIR.
 case "$build" in failed|missing) bad=$(( bad + 1 )) ;; esac

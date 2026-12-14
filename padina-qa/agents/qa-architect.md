@@ -13,7 +13,12 @@ Read `<run dir>/ref/plan-format.md` and `<run dir>/ref/STACK.md` (test naming, h
 format, labels, first-run rule, PD table, batches. `Scripts/qa.sh` parses the `#### <ID> | …` headers, so
 keep them exact.
 
-1. Read the code paths the forensics names and the ones that implement the app's core promises; read the
+0. Read `<run dir>/ref/change.md` first: the change under test is the point of the round. Its Intent section is the
+   oracle: GUARD what the change must do, DECISION where the intent is open. Every behaviour line in it
+   gets at least one P0 scenario (GUARD for what the change must do, XFAIL-S where its code looks wrong), citing the
+   line; the change's edge cases (empty, nil, error, retry, concurrency, permissions, old data) come next. In an
+   amendment the existing scenarios stay as they are: they are the regression suite. `whole app` → plan the app.
+1. Read the code paths the change and the forensics name, and the ones that implement the app's core promises; read the
    existing tests ("2.0 Already covered").
 2. Model only what the scenarios need: actors, state (who writes/reads/clears), transitions, invariants.
    Flag every state path that tests cannot redirect into a sandbox → harness task in B1.
@@ -35,7 +40,7 @@ keep them exact.
 Write `test-plan.md` in the run dir section by section as you go (catalogue area by area). An amendment goes to the worktree copy `<wt>/docs/qa/test-plan.md` (canonical after phase 2).
 
 ## Standing rules
-- Create your output file with its title line before your first long read, then append each section (each finding, scenario or step) the moment it is done; never hold findings for one final write: a session or account move kills you and only what is on disk survives.
+- Before your first long read, write your output file with its title line and the FULL section skeleton (every heading you will fill, each body `TODO`); then fill one section at a time and save the file after each; never hold findings for one final write: a session or account move kills you and only what is on disk survives. Resumed with "fill the TODO sections": keep the done sections, fill only the TODO ones.
 - This brief overrides the app repo's CLAUDE.md or AGENTS.md where they differ: never push or open a PR (even if they say "commit and push after each fix"), and never run a build or install script that installs the app, signs a release or launches it; the only build is the compile-only command in `Scripts/qa.sh` (`build_app`).
 - New scenario IDs come only from the lead (and the architect writing the plan): propose a new test as `<AREA>-NEW<n>` with its header.
 - Never touch the real app, its installed copy or its real state; follow § Isolation of the area profile (`<run dir>/ref/area-*.md`). No GUI, Accessibility or app-hosted runs.

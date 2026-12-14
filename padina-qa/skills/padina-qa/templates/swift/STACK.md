@@ -10,6 +10,12 @@ The lead copies this file into `<run dir>/ref/STACK.md`; implementers, fixers an
   `func test_<AREA><NN>[a-z]_`. Xcode-project apps: replace `run_tests` with the `xcodebuild test` line the repo
   already uses (no host app; app-hosted runs need the user's OK) and `build_app` with its `xcodebuild build` line.
 
+## App consumed by another package of the repo
+Scenarios about the calling side (a shared library package, an app-side wrapper) can live in the caller's own
+SwiftPM package. Set `CALLER_TEST_DIR=<package dir, relative to the repo root>` in the CONFIG: `run_tests` then also
+runs `swift test` there, only its scenario tests (`test_<AREA><NN>_…`; with `--filter`, the same filter, which may
+also match its other tests), never its whole suite, and `test_ids` / `test_locations` read its dir too. Copy `QACase.swift` into its test target.
+
 ## Apps not built by SwiftPM (swiftc + build script, assert-based self-checks)
 Seen in SmartHiddenBar: sources in the repo root, `build.sh` calls `swiftc`, tests are a `tests/main.swift` of
 preconditions. Recipe:
@@ -71,3 +77,5 @@ Only `Scripts/qa.sh fast|full [--filter '<Class or test regex>']` — it scrubs 
 `QA_SANDBOX` / `QA_RESULTS` / `QA_NOTES` (failure messages per ID; `QA_KEEP_RESULTS=<file>` keeps both for the round
 report). A plain `swift test` skips the result lines and the coverage check.
 Isolation is a denylist (`SCRUB_RE` in qa.sh) while the baseline starts from `env -i`: grep the app for env gates (§ Baseline) and add each to `SCRUB_RE`, else it reaches the tests through qa.sh.
+
+Touched existing tests (phase 5/6): `swift test --filter '<TestClass>'` (or `--filter <TestClass>/<test>`) in the worktree for each non-scenario test file a fix edited, no `qa.sh`; run it in the same `env -i` form as § Baseline.

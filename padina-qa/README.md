@@ -1,6 +1,18 @@
 # padina-qa
 
-A QA loop for an app, run by Claude Code agents. Point it at an app: it mines the real logs and bug reports,
+Reeco twin: reeco-qa-runner (Reeco plugin marketplace); port loop and report changes both ways; its differences are in its README § Twin and differences.
+
+A QA loop for an app, run by Claude Code agents.
+
+**What it is for:** you finished a change (a feature, a bug fix, any code change) and want it tested before it is
+merged and released. Run it on the app you changed: the agents write and run scenario tests for every behaviour
+your change adds or alters, and re-run the app's existing QA plan as regression. The plan and tests stay in the
+repo, so every change adds to them. Run it in the same Claude Code session that built the change: that agent
+already knows what the change must do, the decisions and the edge cases, and passes them to the QA agents
+(`ref/change.md`). It also works in a fresh session: add what to focus on, e.g.
+`/padina-qa:padina-qa window-organizer snap-to-edge retries`, or `entire app`.
+
+Point it at an app: it mines the real logs and bug reports,
 plans the tests with scenario IDs, builds the suites, the coverage check and a runner, then loops
 run → fix → review → re-test with regression until the suite is green. Your session is the QA lead; cheap
 worker agents do the work.
@@ -13,7 +25,14 @@ Built for Roy's setup (his Mac apps, ClaudWork folders, AgentsSessionHopper): ev
 /plugin install padina-qa@padina
 ```
 
-Then: `/padina-qa:padina-qa <app repo dir or path>` (also `resume`, `status`), or just ask Claude to "QA <app>".
+Then: `/padina-qa:padina-qa <app repo dir or path> [<focus>]` (also `resume`, `status`), or just ask Claude to "QA <app>".
+A `SessionStart` hook (`hooks/hooks.json`) tells Claude the command exists, so when you finish a change it offers to
+run it there; it never starts the workflow on its own.
+
+It builds on earlier QA work: before planning it looks for test plans and scenario tests already in the repo, on QA
+branches (remote and local) and in earlier runs, and amends them instead of starting over. The worktree is cut from
+the branch under test (your feature branch), so the QA branch can fast-forward into your own branch. Tests
+accumulate for the next change once a QA branch is merged into the repo base.
 
 ## The problem
 
@@ -31,7 +50,8 @@ tests that stay honest about open bugs, a review gate on every fix, and state on
 | `templates/swift/` | `STACK.md` (test naming, sandbox and settings rules, test command) and `QACase.swift`, the XCTest base class: one result line per scenario, `knownBug(id) { }` (strict expected failure: green while the bug lives, red the day it is fixed so the label must flip), `slowOnly()`, a per-test `sandbox` dir. |
 | `references/plan-format.md` | The plan register: `#### <ID> \| P0 \| layer \| STATUS \| title`, labels GUARD / XFAIL-C / XFAIL-S / DECISION / CONTRACT / DEFERRED, the first-run rule, the product-decision table, batches. |
 | `references/ledger-template.md` | The run ledger: phases, "Next step" + `dispatched:` line, bugs, fable spend. |
-| `scripts/qa-runs.sh` | Repeats `qa.sh` N times without an agent, keeps each run's results and evidence, and decides GREEN/RED and the flakes. Agents only diagnose what it finds. |
+| `scripts/qa-runs.sh` | Repeats `qa.sh` N times without an agent, keeps each run's results and evidence, and decides GREEN/RED and the flakes (`QA_RUNS_FRESH=1` re-runs a prefix from scratch). Agents only diagnose what it finds. |
+| `hooks/hooks.json` | `SessionStart`: adds one line to Claude's context, that the `/padina-qa:padina-qa` command exists, so Claude offers it when a change is finished and never starts it unasked. |
 | `scripts/qa-report.py` + `references/report-format.md` | The round report: after every round the lead writes a small `round.json` (verdict before/after, recommendation, bugs with root cause and fix); the script adds the plan's steps and the kept per-test results and failure messages, and writes one self-contained HTML page per round plus an index across rounds (see below). |
 | `references/area-padina.md` | Everything specific to Roy's setup: app locations, setup (run dir, claims, usage), forensics sources, isolation, accounts, fable grant, report. |
 
@@ -96,37 +116,24 @@ forensics, plans, batch/fix/review reports and run logs.
   `$QA_RESULTS`, plus the CONFIG block of `qa.sh`.
 - bash, sed, awk, comm, git; python3 (stdlib only) for the round report.
 
-## Twin: the Reeco QA plugin
+## Twin and differences
 
-A Reeco twin of this plugin is planned in the Reeco plugin marketplace. Area-specific parts are kept
-in `references/area-padina.md` (the skill and the agents only point at its sections) and stack-specific parts in
-`templates/<stack>/`, so the twin will swap the area file and add its own stack folder. **Once it exists, any change to this plugin
-must be checked against the twin and ported where it fits**; differences that are area-specific are fine, note
-why in both READMEs.
+The twin is named in the line at the top. Area-specific parts are kept in `references/area-padina.md` (the skill and
+the agents only point at its sections) and stack-specific parts in `templates/<stack>/`. **Any change to this
+plugin must be checked against the twin and ported where it fits**; differences that are area-specific are fine,
+note why in both READMEs. Deliberate drift as of 0.4.0:
 
-Port items for the twin (not built there yet):
-- 0.2.0 round report: `scripts/qa-report.py`, `references/report-format.md`, `QA_KEEP_RESULTS` in `qa.sh`,
-  failure notes in the stack helper (`QA_NOTES`), the rnd-lead/fixer report lines, and the area profile's
-  § Report (history dir; tickets: Jira there, so the bug's `ticket` link is the Jira issue; `source.url` = the
-  Reeco repo host).
-- 0.2.0 evidence and agentless runs: `QA_EVIDENCE` + `run.json`/`tests.tsv` in `qa.sh`, the stack helper's
-  `evidence(...)` (the Reeco stack needs its own), `scripts/qa-runs.sh`, `qa-runner` as diagnostician, the
-  `live`/`agent`/`manual` layers and "scripts decide, agents inspect" in plan-format and SKILL.md.
-- 0.2.0 readable report: plain `tests` lines and topics in `round.json`, tests grouped by topic, the test-plan
-  section with ID links, step tables, technical details collapsed.
-- 0.3.0 independent check: `agents/qa-checker.md`, SKILL.md § Independent check (blind check dir, two steps),
-  ledger `Check` column and `Fix base:`, the bug's `check` in `round.json`; the area profile § Independent check
-  picks the model (Reeco: its own model rule).
-- 0.3.0 harness: `build_app` (compile-only whole-app build in `full`) and the duplicate-ID check in `qa.sh`,
-  `scripts/version-check.sh` (phase 0), STACK.md § Apps not built by SwiftPM (the Reeco stack needs its own
-  equivalent), the shared standing rules (repo CLAUDE.md override, file first then append, lead-only IDs),
-  `- Discriminates:` and the PD field-data rule in plan-format, field variants in the reviewer and rnd-lead,
-  area profile § Fixes (Reeco: its own changelog/release-notes rule).
-- 0.3.0 on-screen rule: plan layer `screen` (exempt in `qa.sh`, shown in the report), SKILL.md § On-screen
-  checks (ask before each run, headless first), area profile § Isolation (how Roy is asked).
-- 0.3.0 report tabs: Summary, Tests, Bugs & fixes, Test plan, Evidence & runs (CSS only, deep links switch tab).
-- 0.3.1 report: source links only to pushed commits (else the local file), readable run details and evidence,
-  filters + sorting on Tests / Test plan (inline script, progressive enhancement).
+| Twin has | Here | Why |
+|---|---|---|
+| Every confirmed bug filed in its ticket system each round, with a fix comment and status change | Not ported. Bugs live in the ledger and the plan; GitHub issues on `roypadina/<repo>` only when Roy asks | No ticket system here; the area file's ticket rule stays |
+| Change intent from the ticket | Intent from the conversation, or from the GitHub issue/PR plus the `<focus>` text | Same idea, GitHub instead of a ticket |
+| Forensics on hosted log, error and analytics services | The app's own logs, crash reports, in-app reports (GitHub issues), CHANGELOG | Mac apps have none of those services |
+| Two test stacks, a `CONFIG.sh` per stack between marker lines in `qa.sh` | Swift/XCTest only; the CONFIG block sits inline in `templates/qa.sh` | One stack; no block to swap |
+| Optional caller test project in the CONFIG (a consuming service's test project; only its scenario tests run) | `CALLER_TEST_DIR`: another SwiftPM package of the repo, only its `test_<AREA><NN>_` tests (with `--filter`, whatever the filter matches there) | Filter by test name instead of a namespace |
+| Repo-root paths in `tests.tsv` via `git rev-parse --show-prefix` | Already repo-root: `qa.sh` lives at the repo root | A unit inside a monorepo does not exist here |
+| Skill is user-only (`disable-model-invocation`); agent descriptions say "internal step" | Skill stays model-invocable; the hook only offers the command | Not decided for this plugin; the hook text forbids starting it unasked |
+| Diagnostician agent renamed to avoid a clash with the plugin's new name | Still `qa-runner` | No clash here |
+| A ticket key in branch, run and commit names; its own data home; ticket-system probes in setup | Branch `qa/<topic>`, report history `~/.local/share/padina-qa/<app>/` | No tickets; Roy's ClaudWork layout |
 
 ## Self-test
 
@@ -134,13 +141,16 @@ Port items for the twin (not built there yet):
 coverage and exit codes, the kept results, failure notes and evidence (caps, scrubbing, run details without
 values), `qa-runs.sh`, and the round report (several tests per ID, live/agent statuses, Setup/Expect steps,
 summary-only runs, imports, rotation, plain headlines, ID links, escaping, no external assets, refused
-over-judgement, tabs), the app build step, duplicate plan IDs and the version check (~2 min, temp dir only).
+over-judgement, tabs), the app build step, duplicate plan IDs and the version check, plus the 0.4.0 checks
+(non-ID evidence dirs skipped, anchored home-path scrub, `QA_RUNS_FRESH`, `FAIL_RE`, the caller package, the hook, the
+wiring of the change-focused rounds and version = changelog) (~3 min, temp dir only).
 
 ## Layout
 
 ```
 .claude-plugin/plugin.json
 agents/qa-*.md                      the 8 worker/coordinator/check agents
+hooks/hooks.json                    SessionStart: offers the command when a change is finished
 skills/padina-qa/SKILL.md           the QA lead's procedure
 skills/padina-qa/references/        plan format, ledger template, report format, area profile (Padina)
 skills/padina-qa/scripts/qa-report.py  round report generator (HTML per round + index)

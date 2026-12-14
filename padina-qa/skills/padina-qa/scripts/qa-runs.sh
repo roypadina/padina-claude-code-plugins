@@ -3,7 +3,8 @@
 # Usage: qa-runs.sh <worktree> <runs dir> <prefix> <fast|full> <count> [VAR=value ...]
 #   e.g. qa-runs.sh "$WT" "$RUN/runs" r1-after-fast fast 10    qa-runs.sh "$WT" "$RUN/runs" r1-after-load fast 3 QA_WORKERS=8
 # Per run: <prefix>-<i>.log (qa.sh output), .results/.notes/.evidence (QA_KEEP_RESULTS, for the round report).
-# A run whose log already has its "QA " summary line is kept (resume after an interruption).
+# A run whose log already has its "QA " summary line is kept (resume after an interruption); QA_RUNS_FRESH=1 deletes
+# every <prefix>-* file first (a re-stabilise after a fix must not reprint the old runs).
 # Writes <prefix>.summary.md; exit 0 only when every run exited 0 and no scenario changed result between runs.
 set -uo pipefail
 [ $# -ge 5 ] || { echo "usage: qa-runs.sh <worktree> <runs dir> <prefix> <fast|full> <count> [VAR=value ...]" >&2; exit 2; }
@@ -14,6 +15,7 @@ case "$tier" in fast|full) ;; *) echo "tier must be fast or full" >&2; exit 2 ;;
 mkdir -p "$dir"
 dir=$(cd "$dir" && pwd)
 sum="$dir/$prefix.summary.md"
+[ "${QA_RUNS_FRESH:-0}" = 1 ] && rm -rf "$dir/$prefix"-[0-9]* "$sum"
 bad=0
 {
     echo "# $prefix: Scripts/qa.sh $tier x$count${*:+ ($*)}"

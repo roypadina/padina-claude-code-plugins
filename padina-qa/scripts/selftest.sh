@@ -33,7 +33,7 @@ final class DemoTests: QACase {
     }
     func test_A02_openBug() { knownBug("A-02", "demo bug") { XCTAssertEqual(sum(1, 1), 3) } }
     func test_A03_fixedBug() { knownBug("A-03", "fixed") { XCTAssertEqual(sum(1, 1), 2) } }
-    func test_A04_realFailure() { evidence("when-input.txt", "2 + 2, token tk_abcdefgh12345678"); XCTAssertEqual(sum(2, 2), 5) }
+    func test_A04_realFailure() { evidence("when-input.txt", "2 + 2, token tk_abcdefgh12345678, /Users/alice/x, Sources/Users/Bob.swift"); XCTAssertEqual(sum(2, 2), 5) }
     func test_A15_partOne() { XCTAssertTrue(true) }
     func test_A15_partTwo() { XCTAssertEqual(1, 2) }
     func test_A06_slow() throws { try slowOnly(); XCTAssertTrue(FileManager.default.fileExists(atPath: sandbox.path)) }
@@ -160,6 +160,8 @@ check "$(cat "$w/hist/round-01.html")" "example/demo/blob/$full/Tests/DemoTests/
 [ -f "$w/hist/round-01/evidence/after-01/A-01/screen.png" ] && echo "ok   report: test screenshot copied" || { echo "FAIL screenshot not copied"; fail=1; }
 cp="$w/hist/round-01/evidence/after-01/A-04/when-input.txt"
 grep -q '\[redacted\]' "$cp" 2>/dev/null && ! grep -q tk_abcdef "$cp" && echo "ok   report: token in evidence scrubbed" || { echo "FAIL token not scrubbed in evidence copy"; fail=1; }
+ec=$(cat "$cp" 2>/dev/null)
+check "$ec" '~/x, Sources/Users/Bob.swift' "report: home path scrubbed, a repo dir named Users stays (anchored)"
 python3 - "$w/hist/round-01.html" <<'PY' && echo "ok   report: plain headlines, every ID link resolves, live not red" || fail=1
 import re, sys
 t = open(sys.argv[1]).read()
@@ -172,6 +174,10 @@ PY
 grep -q 'href="javascript' <<<"$page" && { echo "FAIL report: non-http link kept"; fail=1; } || echo "ok   report: only http(s) links"
 grep -qE 'src="https?://' <<<"$page" && { echo "FAIL report: external asset"; fail=1; } || echo "ok   report: no external assets"
 grep -q "$HOME" <<<"$page" && { echo "FAIL report: home path leaked"; fail=1; } || echo "ok   report: no home path"
+# A helper's non-ID dir inside a kept run's evidence (floor/<ID>/x.txt) must not break or show in the report.
+mkdir -p "$w/runs/01.results.evidence/floor/A-01"; echo x > "$w/runs/01.results.evidence/floor/A-01/x.txt"
+python3 "$rep" "$w/round.json" --history "$w/hist" > /dev/null 2>&1; rc=$?
+[ "$rc" = 0 ] && ! grep -q 'floor' "$w/hist/round-01.html" && echo "ok   report: a non-ID evidence dir (floor/) is skipped" || { echo "FAIL report: non-ID evidence dir (rc $rc)"; fail=1; }
 [ -f "$w/hist/index.html" ] && echo "ok   index.html written" || { echo "FAIL no index.html"; fail=1; }
 sed -i '' -e 's/"judgement": "not-ready", "why": "A-04 fails"/"judgement": "beta", "why": "x"/' -e 's/"round": 1,/"round": 2,/' "$w/round.json"
 out2=$(python3 "$rep" "$w/round.json" --history "$w/hist" 2>&1); rc=$?
@@ -190,6 +196,8 @@ out2=$("$tpl/../scripts/qa-runs.sh" "$w" "$w/rr" r fast 2 QA_WORKERS=2 2>&1); rc
 [ "$rc" = 1 ] && check "$out2" 'Verdict: RED' "qa-runs.sh: a red suite is RED, exit 1" || { echo "FAIL qa-runs exit $rc: $out2"; fail=1; }
 check "$out2" 'Flakes \(result differs between runs\): none' "qa-runs.sh: same results twice = no flakes (A-15's two tests are one ID)"
 [ -d "$w/rr/r-2.results.evidence" ] && echo "ok   qa-runs.sh keeps results + evidence per run" || { echo "FAIL qa-runs kept nothing"; fail=1; }
+out2=$(QA_RUNS_FRESH=1 "$tpl/../scripts/qa-runs.sh" "$w" "$w/rr" r fast 1 QA_WORKERS=2 2>&1)
+[ ! -e "$w/rr/r-2.log" ] && [ "$(grep -c '^| [0-9]' "$w/rr/r.summary.md")" = 1 ] && echo "ok   qa-runs.sh QA_RUNS_FRESH=1 drops the old runs of the prefix" || { echo "FAIL QA_RUNS_FRESH kept old runs"; fail=1; }
 out2=$(QA_EVIDENCE_MAX_KB=0 QA_KEEP_RESULTS="$w/runs/cap.results" bash -c "cd '$w' && QA_WORKERS=2 Scripts/qa.sh fast --filter test_A01" 2>&1)
 [ -f "$w/runs/cap.results.evidence/TRIMMED.txt" ] && [ ! -f "$w/runs/cap.results.evidence/A-01/then-output.txt" ] && ls "$w/runs/cap.results.evidence/A-01"/test-*.json >/dev/null 2>&1 \
     && echo "ok   evidence over the size cap: passing tests' files trimmed, records kept" || { echo "FAIL evidence cap"; fail=1; }
@@ -233,14 +241,18 @@ out=$(cd "$w" && TMPDIR="$w/tmp" QA_BUILD=1 QA_WORKERS=2 Scripts/qa.sh fast --fi
 check "$out" 'app build: ok' "QA_BUILD=1 compiles the whole app (build_app)"
 out=$(cd "$w" && TMPDIR="$w/tmp" QA_WORKERS=2 Scripts/qa.sh full --filter 'test_A01' 2>&1)
 grep -q 'app build' <<<"$out" && { echo "FAIL filtered full ran the app build"; fail=1; } || echo "ok   filtered full skips the app build"
-sed 's/^    swift build    #/    false    #/' "$w/Scripts/qa.sh" > "$w/Scripts/qa-badbuild.sh"
+sed 's/^    swift build    #/    echo "error: boom-marker"; false    #/' "$w/Scripts/qa.sh" > "$w/Scripts/qa-badbuild.sh"
+sed 's/^FAIL_RE=.*/FAIL_RE=zzz-no-match/' "$w/Scripts/qa-badbuild.sh" > "$w/Scripts/qa-badre.sh"
 awk '/^build_app\(\)/ { skip = 1 } skip && /^}/ { skip = 0; next } !skip' "$w/Scripts/qa.sh" > "$w/Scripts/qa-nobuild.sh"
-chmod +x "$w/Scripts/qa-badbuild.sh" "$w/Scripts/qa-nobuild.sh"
+chmod +x "$w/Scripts/qa-badbuild.sh" "$w/Scripts/qa-nobuild.sh" "$w/Scripts/qa-badre.sh"
 out=$(cd "$w" && TMPDIR="$w/tmp" QA_BUILD=1 QA_WORKERS=2 Scripts/qa-badbuild.sh fast --filter 'test_A01' 2>&1); rc=$?
 [ "$rc" = 1 ] && check "$out" 'app build: FAILED' "a failing app build fails the run" || { echo "FAIL bad build exit $rc"; fail=1; }
+check "$out" 'boom-marker' "FAIL_RE: the failing build's matching log line is printed"
+out=$(cd "$w" && TMPDIR="$w/tmp" QA_BUILD=1 QA_WORKERS=2 Scripts/qa-badre.sh fast --filter 'test_A01' 2>&1)
+grep -q 'boom-marker' <<<"$out" && { echo "FAIL FAIL_RE ignored: unmatched line printed"; fail=1; } || echo "ok   FAIL_RE decides which log lines are printed"
 out=$(cd "$w" && TMPDIR="$w/tmp" QA_BUILD=1 QA_WORKERS=2 Scripts/qa-nobuild.sh fast --filter 'test_A01' 2>&1); rc=$?
 [ "$rc" = 1 ] && check "$out" 'no build_app in the CONFIG block' "an old CONFIG without build_app fails the build step" || { echo "FAIL missing build_app exit $rc"; fail=1; }
-rm -f "$w/Scripts/qa-badbuild.sh" "$w/Scripts/qa-nobuild.sh" "$w"/tmp/qa-*.log
+rm -f "$w/Scripts/qa-badbuild.sh" "$w/Scripts/qa-nobuild.sh" "$w/Scripts/qa-badre.sh" "$w"/tmp/qa-*.log
 cp "$w/docs/qa/test-plan.md" "$w/plan.bak"
 echo '#### A-01 | P2 | unit | GUARD | reused ID' >> "$w/docs/qa/test-plan.md"
 out=$(cd "$w" && TMPDIR="$w/tmp" QA_WORKERS=2 Scripts/qa.sh fast --filter 'test_A01' 2>&1); rc=$?
@@ -253,6 +265,61 @@ out=$("$here/skills/padina-qa/scripts/version-check.sh" "$w/inst-old.json" 2>&1)
 [ "$rc" = 1 ] && check "$out" "MISMATCH: this session loaded $ver, 0.0.1 is installed" "version check stops on a stale loaded skill" || { echo "FAIL version mismatch exit $rc"; fail=1; }
 out=$("$here/skills/padina-qa/scripts/version-check.sh" "$w/inst-same.json" 2>&1); rc=$?
 [ "$rc" = 0 ] && echo "ok   version check passes when loaded = installed" || { echo "FAIL version same exit $rc: $out"; fail=1; }
+
+# 0.4.0: caller package, hook, change-focused rounds, version = changelog.
+c=$w/caller-repo; mkdir -p "$c/Sources/Demo" "$c/Tests/DemoTests" "$c/Scripts" "$c/docs/qa" "$c/Caller/Tests/CallerTests"
+cp "$tpl/qa.sh" "$c/Scripts/qa.sh"; sed -i '' 's/^CALLER_TEST_DIR=.*/CALLER_TEST_DIR=Caller/' "$c/Scripts/qa.sh"
+cp "$tpl/swift/QACase.swift" "$c/Tests/DemoTests/"; cp "$tpl/swift/QACase.swift" "$c/Caller/Tests/CallerTests/"
+echo 'public func sum(_ a: Int, _ b: Int) -> Int { a + b }' > "$c/Sources/Demo/Demo.swift"
+cat > "$c/Package.swift" <<'EOF'
+// swift-tools-version:5.9
+import PackageDescription
+let package = Package(name: "Demo", products: [.library(name: "Demo", targets: ["Demo"])], targets: [
+    .target(name: "Demo"), .testTarget(name: "DemoTests", dependencies: ["Demo"])])
+EOF
+cat > "$c/Caller/Package.swift" <<EOF
+// swift-tools-version:5.9
+import PackageDescription
+let package = Package(name: "Caller", dependencies: [.package(path: "..")], targets: [
+    .testTarget(name: "CallerTests", dependencies: [.product(name: "Demo", package: "$(basename "$c")")])])
+EOF
+printf 'import XCTest
+final class DemoTests: QACase { func test_A01_ok() { XCTAssertTrue(true) } }
+' > "$c/Tests/DemoTests/DemoTests.swift"
+printf 'import XCTest
+import Demo
+final class CallerTests: QACase {
+    func test_C01_callerWorks() { XCTAssertEqual(sum(1, 1), 2) }
+    func test_plainFails() { XCTFail("not a scenario test: must not run") }
+}
+' > "$c/Caller/Tests/CallerTests/CallerTests.swift"
+printf '#### A-01 | P1 | unit | GUARD | app side\n#### C-01 | P1 | unit | GUARD | caller side\n' > "$c/docs/qa/test-plan.md"
+out=$(cd "$c" && QA_WORKERS=2 Scripts/qa.sh fast 2>&1); rc=$?
+check "$out" 'PASS +2 ' "caller package: its scenario test runs and reports through the same QA_RESULTS"
+check "$out" 'coverage: 2/2 plan IDs have a test; missing: none; orphans: none' "caller package: its scenario IDs count in coverage"
+[ "$rc" = 0 ] && echo "ok   caller package: its non-scenario test is not run (exit 0)" || { echo "FAIL caller package run exit $rc"; echo "$out" | tail -5; fail=1; }
+out=$(cd "$c" && QA_WORKERS=2 Scripts/qa.sh fast --filter 'test_C01' 2>&1)
+check "$out" 'PASS +1 ' "caller package: --filter reaches the caller; a filter matching nothing in the app is no error"
+hk=$here/hooks/hooks.json
+out=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["hooks"]["SessionStart"][0]["hooks"][0]["command"])' "$hk" 2>&1) && out=$(sh -c "$out" 2>&1)
+case $out in *"/padina-qa:padina-qa"*"Never start the QA workflow"*) echo "ok   hooks.json is valid JSON; the SessionStart hook offers the command only" ;;
+    *) echo "FAIL SessionStart hook output: $out"; fail=1 ;; esac
+sk=$here/skills/padina-qa/SKILL.md
+grep -q 'ref/change.md' "$sk" && grep -q 'ref/change.md' "$here/agents/qa-architect.md" && grep -q 'old ones are the regression' "$sk" && grep -q 'In the session that built the change' "$sk" && echo "ok   rounds target the change under test, the existing plan re-runs as regression" || { echo "FAIL change-under-test focus missing"; fail=1; }
+grep -q 'Build on what exists, never start over' "$sk" && grep -qF "git branch -a --list '*qa/*'" "$sk" && echo "ok   setup looks for earlier plans, remote QA branches included" || { echo "FAIL prior-plan search missing"; fail=1; }
+! grep -q 'origin/<base>' "$sk" "$here/skills/padina-qa/references/area-padina.md" && grep -q 'branch under test' "$here/skills/padina-qa/references/area-padina.md" && echo "ok   worktree is cut from the branch under test" || { echo "FAIL branch under test not wired"; fail=1; }
+miss=; for f in "$here"/agents/*.md; do grep -q 'FULL section skeleton' "$f" || miss="$miss $(basename "$f")"; done
+[ -z "$miss" ] && echo "ok   every agent writes the full section skeleton first" || { echo "FAIL skeleton rule missing:$miss"; fail=1; }
+grep -q 'never read the worktree or run git in it' "$here/agents/qa-checker.md" && grep -q 'only raw external excerpts' "$sk" && echo "ok   blind checker: raw excerpts only, never the worktree" || { echo "FAIL blind-checker rules missing"; fail=1; }
+grep -q 'Touched existing tests' "$here/skills/padina-qa/references/ledger-template.md" && grep -q 'PD-n pending' "$sk" && grep -q 'widen what reaches logs' "$here/agents/qa-reviewer.md" && echo "ok   touched tests, pending-PD fixes and the log-widening review are wired" || { echo "FAIL fix-loop rules missing"; fail=1; }
+mk=$here/../.claude-plugin/marketplace.json
+mv=$(python3 -c 'import json,sys; print(next((p.get("version", "") for p in json.load(open(sys.argv[1]))["plugins"] if p["name"] == "padina-qa"), "none"))' "$mk" 2>/dev/null || echo none)
+if [ "$mv" = none ]; then echo "skip marketplace entry not found (running outside the marketplace repo)"
+elif [ -z "$mv" ]; then echo "skip marketplace entry has no version field (plugin.json is the only place; nothing to compare)"
+elif [ "$mv" = "$ver" ]; then echo "ok   marketplace entry version $mv matches plugin.json $ver"
+else echo "FAIL plugin.json $ver vs marketplace $mv"; fail=1; fi
+if [ -f "$here/../CHANGELOG.md" ]; then grep -q "padina-qa $ver" "$here/../CHANGELOG.md" && echo "ok   CHANGELOG has an entry for padina-qa $ver" || { echo "FAIL CHANGELOG lacks padina-qa $ver"; fail=1; }; fi
+grep -q '^Reeco twin: ' "$here/README.md" && grep -q '^## Twin and differences' "$here/README.md" && echo "ok   README has the twin line and the Twin and differences section" || { echo "FAIL README twin text missing"; fail=1; }
 
 n=$(for f in "$here"/agents/*.md; do sed -n '/^## Standing rules/,/^Return /p' "$f" | grep -v '^Return '; done | sort | uniq -c | awk '{print $1}' | sort -u | tr '\n' ' ')
 nf=$(ls "$here"/agents/*.md | wc -l | tr -d ' ')

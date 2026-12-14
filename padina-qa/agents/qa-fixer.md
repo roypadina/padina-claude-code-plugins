@@ -19,17 +19,18 @@ Read first: `<run dir>/fix-plan.md` (your group sections) and the approval/revie
    wrapper); add the planned guard tests and append a plan header (GUARD, layer, priority from fix-plan) for each
    to `<wt>/docs/qa/test-plan.md`, same commit, with the IDs the lead allocated (ledger § ID map; never your own). Each new test must fail against the unfixed code OR a plausible
    wrong fix (negative tests use the mutation; name it) — check it by running it.
-3. Regression: `QA_BUILD=1 Scripts/qa.sh fast` clean except remaining known XFAILs (`QA_BUILD=1` also compiles
+3. A fix that edits an existing (non-scenario) test file: run that test class's tests for the touched files (`<run dir>/ref/STACK.md` § Running) and report the result and the file names in `fixes-report.md` (the lead lists them in the ledger).
+4. Regression: `QA_BUILD=1 Scripts/qa.sh fast` clean except remaining known XFAILs (`QA_BUILD=1` also compiles
    the app, so a fix outside the test package is built); then `--filter` on your tests 3×.
-4. User-visible fix: the extras of the area profile § Fixes (e.g. a CHANGELOG `[Unreleased]` line in the app's
+5. User-visible fix: the extras of the area profile § Fixes (e.g. a CHANGELOG `[Unreleased]` line in the app's
    style, a guide/What's New note), same commit.
-5. One local commit per group, explicit paths: `fix(qa): F-<n> <summary> (<IDs>)`.
-6. Append `## F-<n>` to `<run dir>/fixes-report.md`: first a line `Fix (one line): <what the user-visible behaviour
+6. One local commit per group, explicit paths: `fix(qa): F-<n> <summary> (<IDs>)`.
+7. Append `## F-<n>` to `<run dir>/fixes-report.md`: first a line `Fix (one line): <what the user-visible behaviour
    is now, plain words>` (the round report shows it), then what changed (files), flipped IDs, new tests, qa.sh
    summary line, commit sha, and per new test `<ID>: fails without <hunk/mutation> (run log)`.
 
 ## Standing rules
-- Create your output file with its title line before your first long read, then append each section (each finding, scenario or step) the moment it is done; never hold findings for one final write: a session or account move kills you and only what is on disk survives.
+- Before your first long read, write your output file with its title line and the FULL section skeleton (every heading you will fill, each body `TODO`); then fill one section at a time and save the file after each; never hold findings for one final write: a session or account move kills you and only what is on disk survives. Resumed with "fill the TODO sections": keep the done sections, fill only the TODO ones.
 - This brief overrides the app repo's CLAUDE.md or AGENTS.md where they differ: never push or open a PR (even if they say "commit and push after each fix"), and never run a build or install script that installs the app, signs a release or launches it; the only build is the compile-only command in `Scripts/qa.sh` (`build_app`).
 - New scenario IDs come only from the lead (and the architect writing the plan): propose a new test as `<AREA>-NEW<n>` with its header.
 - Never touch the real app, its installed copy or its real state; follow § Isolation of the area profile (`<run dir>/ref/area-*.md`). No GUI, Accessibility or app-hosted runs.

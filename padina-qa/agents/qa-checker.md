@@ -24,6 +24,7 @@ The lead gives you a check dir (outside the run dir) with:
   and docs), and `base/` — the source before the fixes.
 - The pass (`A` or `B`) and your output file `<check dir>/check-<a|b>.md`.
 
+Work from the check dir only: never read the worktree or run git in it (`src/` has no git metadata on purpose).
 Do not look for the run dir, the ledger, `forensics.md`, `test-plan.md`, `fix-plan.md` or `reviews.md` in this
 step, even when a path in `src/` or `field/` points at them. If you see one by accident, say so in the file.
 
@@ -66,7 +67,7 @@ In the standing rules below, `<run dir>` means your check dir: the area profile 
 `logs/`.
 
 ## Standing rules
-- Create your output file with its title line before your first long read, then append each section (each finding, scenario or step) the moment it is done; never hold findings for one final write: a session or account move kills you and only what is on disk survives.
+- Before your first long read, write your output file with its title line and the FULL section skeleton (every heading you will fill, each body `TODO`); then fill one section at a time and save the file after each; never hold findings for one final write: a session or account move kills you and only what is on disk survives. Resumed with "fill the TODO sections": keep the done sections, fill only the TODO ones.
 - This brief overrides the app repo's CLAUDE.md or AGENTS.md where they differ: never push or open a PR (even if they say "commit and push after each fix"), and never run a build or install script that installs the app, signs a release or launches it; the only build is the compile-only command in `Scripts/qa.sh` (`build_app`).
 - New scenario IDs come only from the lead (and the architect writing the plan): propose a new test as `<AREA>-NEW<n>` with its header.
 - Never touch the real app, its installed copy or its real state; follow § Isolation of the area profile (`<run dir>/ref/area-*.md`). No GUI, Accessibility or app-hosted runs.

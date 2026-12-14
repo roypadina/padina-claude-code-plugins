@@ -11,8 +11,11 @@ outside them, check whether the twin needs it too. The lead copies this file int
 
 ## Setup
 - Run dir: inside the session's ClaudWork folder (`~/.claude/bin/claudwork init …`, global CLAUDE.md), as
-  `<ClaudWork>/qa-<app>/`. Worktree: `<run dir>/wt` on a local branch `qa/<topic>` from `origin/main`
-  (`git fetch` first; `git worktree add --no-track -b …`, else the branch tracks `origin/main`).
+  `<ClaudWork>/qa-<app>/`. The branch under test holds the change to test: default the app's current feature
+  branch (the one with commits ahead of `origin/main`, or the branch of the issue/PR), else `origin/main`.
+  Worktree: `<run dir>/wt` on a local branch `qa/<topic>` from the branch under test (`git fetch` first;
+  `git worktree add --no-track -b …`, else the branch tracks its start point). The QA branch descends from it, so
+  Roy can fast-forward the scenario tests and fixes into his own branch or stack a PR on it.
 - App work registry: before the first edit, `~/Code/Padina/.claude/bin/app-work claim <app> --name "<session
   name>" --task "QA run"`; read its output (peers, SAME CLONE, RELEASE IN PROGRESS). At the end (phase 7):
   `app-work drop <app>` (the QA branch is not a release).
@@ -90,7 +93,7 @@ fable. Any other fable use: ask Roy. Fable limit hit → opus planner, and say s
   history dir (scrubbed, 50 MB per round, the newest 5 rounds keep their files). `source.url` in `round.json` =
   `https://github.com/roypadina/<repo>` (test links at the round's commit; a local-only commit gives a dead link,
   the path stays readable).
-- Tickets: none by default (bugs live in the ledger and the plan). When Roy asks for GitHub issues, file them as
+- Tickets: none by default (bugs live in the ledger and the plan; the intent of a change comes from its GitHub issue/PR, read-only). When Roy asks for GitHub issues, file them as
   `roypadina` and put each in the bug's `ticket` (`{"label": "#12", "url": "https://github.com/roypadina/<repo>/issues/12"}`).
 - The round page is a local file for Edge (Ghostex refuses it as a Live page: worker pages must use its v2 kit).
   In Ghostex, publish a short v2 status page (`ghostex visual build`, see `ghostex agent-guide`): the verdict

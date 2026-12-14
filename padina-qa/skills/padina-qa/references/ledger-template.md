@@ -1,6 +1,7 @@
 # QA ledger — <app> (<YYYY-MM-DD>)
 
-Run dir: <abs path>   Worktree: <abs path> (local branch `qa/<topic>` from <base sha>, <version>)
+Run dir: <abs path>   Worktree: <abs path> (local branch `qa/<topic>` from <base sha>, <version>)   Base: <branch under test>
+Prior QA: <plans, QA branches, earlier runs found, or none>
 App repo: <abs path>   Lead session: <session name>   State: ACTIVE | WAITING (<on what>) | BLOCKED (<why>) | DONE
 Round: <n> (round 1 = first run on this app; an amendment run = previous round + 1)   Report history: <history dir>
 Budget: scenario cap <n>, batches <n>, fable cap 2 (spent <n>), independent check <opus | fable (user OK <when>)>   Lead model / ~tokens: <opus / n>
@@ -30,6 +31,9 @@ dispatched: <agent name/id> <what> <HH:MM>
 ## ID map (new IDs: only the lead allocates; agents propose `<AREA>-NEW<n>`)
 | Proposed | By | Allocated |
 |----------|----|-----------|
+
+## Touched existing tests (non-scenario test files a fix group edited; phase 6 runs them once)
+- <test file or class> (F-n)
 
 ## Fable spend (cap: 2 runs = 1 plan + 1 approval batch; after the cap, a fable limit or an account move: opus)
 | When | Agent | What | ~tokens |
