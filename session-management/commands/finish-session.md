@@ -66,8 +66,34 @@ Only what applies to this session:
   worktrees created (`git worktree list`, but only report ones this session made).
 - **PRs** — `gh pr list --author @me` / `gh pr view` for PRs opened or updated here: state, checks,
   review status, mergeable? Use the right gh account for the repo.
-- **Issue tracker** (Jira, GitHub Issues, Linear…) — tickets touched: current status vs. what the
-  work actually did (needs transition, comment, PR link, due date?).
+- **Tickets** — every ticket or task this session worked on, in any tracker (Jira-style keys like
+  `ABC-123`, Linear issues, GitHub issues and PRs, Notion or todo-app tasks). Find them in the
+  conversation, the session name, and the branches, commits and PR titles this session made — not
+  the repo's whole history. Read each one's real state with the tool loaded for that tracker (MCP
+  or CLI, the right account; a deferred MCP tool is loaded — search for it before skipping). No
+  tool for a tracker → list the key as `unchecked`, no error. Compare with what the work did:
+  - **Recorded?** A comment (or description update) says what was done, with PR / commit links,
+    and what is left.
+  - **State right?** Done when finished; In review when a PR waits; still In progress (its comment
+    lists what is left) otherwise. Follow the transition, assignee and field rules in the user's
+    CLAUDE.md; never propose a reassign or a production write.
+  - Each gap is one open item per ticket: `<key>: comment + move to <state> → update`.
+- **Leftovers** — every future step the work leaves: follow-ups, re-checks after a deploy or a
+  date, steps owed by the user or someone else, parked ideas the user wanted kept. Each gets
+  exactly ONE home, the best fit among the tools that exist here (check at run time — a command
+  on PATH, a loaded or deferred MCP tool; skip silently what is missing):
+  - **agent reminder** — an agent must come back (re-check, retry, resume this work):
+    `agent-reminders`, per its skill (one series per session, resuming this session).
+  - **calendar event** — a dated real-world action for the user.
+  - **todo task** — a personal or work to-do for the user with no fixed time.
+  - **ticket** — undated project work nobody has to be brought back for: a new ticket in the
+    project's tracker.
+  The user's CLAUDE.md routing rules (which app or tracker for which project) win. A ticket
+  comment's "what is left" records a leftover but is not its home — the leftover still gets one.
+  A leftover already in a home (an existing reminder, event, task or ticket) gets nothing new.
+  Best home missing → next best: no calendar or todo tool → a remind-only agent reminder (no
+  `--resume`); only when no tool exists at all does it stay in the report as text. Each is one
+  open item `later: <what> (<when>) → <home>`.
 - **Running things** — background shells, agents, Monitors, CronCreate/loops/ScheduleWakeup,
   port-forwards, preview/QA environments, local servers started this session. Should any be stopped?
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/session-procs.sh"` lists every process this session started
@@ -94,6 +120,7 @@ Only what applies to this session:
   `build <skill|command> <name>: <what it would do, reused where> → create` (at most 3, best first).
 - **Reminders** — if `agent-reminders` is on PATH: `agent-reminders list --session self --json`;
   a reminder this session left that the work made moot → `dismiss <id>`; one still needed → keep it, say when.
+  Never dismiss one that step 4 just created for a leftover.
 
 - **App release** — if the `finalize-app-release` skill is installed: for every repo this session
   changed, run its state script (Step 1 of that skill). It prints `SKIP` for repos it doesn't cover —
@@ -112,7 +139,8 @@ Only what applies to this session:
   clear. Not sure it's worth keeping, or where it goes → open item.
 - Each one is a line under `Done:` in the report (`deleted 3 temp files in /tmp/x`, `saved
   memory: <title>`). Never do anything outward-facing, destructive beyond local cleanup, or
-  outside this session's own work here.
+  outside this session's own work here. Ticket updates and new reminders, events, tasks or
+  tickets are never done here — they are open items.
 
 ## 3. Report — SHORT
 
@@ -120,7 +148,8 @@ The user will ask for detail if they want it.
 - **Recap:** a few one-line bullets.
 - **Open items:** one line each — `<what> → <proposed action>` (path/PR/ticket inline, no evidence
   dumps, no explanations). Only items that need action; skip anything clean.
-- Merge similar items (e.g. "3 temp files in X → delete").
+- Merge similar items (e.g. "3 temp files in X → delete"). One item per ticket (comment + state
+  together); leftovers going to the same home merge into one item.
 - **Disk:** always shown. First line = total size this session leaves on disk (work folder +
   everything else it wrote). Then one line per leftover ≥ 10 MB, biggest first:
   `<size>  <path>  keep|clean (<why>)`. Anything ≥ 1 GB is marked `⚠`. Every `clean` line also
@@ -128,10 +157,11 @@ The user will ask for detail if they want it.
   several (`clean 4 regenerable dirs (2.3 GB) → delete`).
 - Prefix `!` to an item the close would kill or orphan: something started here that is still
   running (background shell or agent, port-forward, local server, Monitor, cron, loop), a lesson
-  step 2b could not save, an unsent draft, uncommitted changes in a worktree this
-  session created. Unpushed commits and edits in a shared clone stay on disk — no `!`.
+  step 2b could not save, an unsent draft, a leftover with no home yet, uncommitted changes in a
+  worktree this session created. Unpushed commits and edits in a shared clone stay on disk — no `!`.
 - No section headers for empty categories, no per-category walkthrough, no draft messages yet —
-  just "notify <who> about <what>". Draft text only when the user picks that item.
+  just "notify <who> about <what>". Draft text only when the user picks that item (exception: the
+  3g form's ticket comments).
 - Whole report fits on one screen.
 
 Format:
@@ -145,7 +175,9 @@ Disk: <total> left by this session
 Open:
 1. <item> → <action>
 2. ! <item> → <action>
-3. clean <what> (<size>) → delete
+3. <key>: comment + move to <state> → update
+4. ! later: <what> (<when>) → agent reminder | calendar event | todo task | ticket
+5. clean <what> (<size>) → delete
 Run which? (all / 1,3 / none / ignore 2) — or "close" to close the session
 ```
 
@@ -170,6 +202,11 @@ agent/session, or this session reports to a parent → keep the text report abov
     when sure), `Skip`, `Ignore forever` (detail: never raised again), plus item-specific
     variants where useful (e.g. `Build, Reeco scope` / `Build, user scope`). Mark exactly one
     recommended. `clean` / delete items get `"preselect": false`.
+  - Ticket item: `detail` holds the exact comment text and the target state (the one draft written
+    before a pick), so picking `Update` approves that text; `Comment only` is the variant;
+    `"preselect": false`, since it posts as the user. Leftover item: the proposed home is the
+    recommended choice and one other home that fits is the variant (e.g. `Agent reminder` /
+    `Todo task`); `detail` says what, when, and why that home.
   - Last question: `Close the <session name> session after running the picks?` — choices
     `Close after picks` (recommended) and `Keep open`; detail says closing re-checks the items,
     marks the session done and closes it, and the work folder stays.
@@ -182,6 +219,17 @@ Execute only the approved items, then one line per item: done / skipped / failed
 re-checks each path is still regenerable (pushed, not edited since), deletes it, and says how much
 it freed (`freed 2.3 GB`). Then update the ledger: drop deleted entries; an entry the user chose to
 keep gets `kept <yyyy-mm-dd>` so it isn't offered again in this session.
+A ticket item (`update`): in the text flow, first show the exact comment and target state and
+post only after the user approves the text (`1,3 then close` pauses here for that OK before step
+5); a form pick of `Update` already approved the text shown in its detail. Then comment and
+transition with the tracker's tool, as the user, under the user's CLAUDE.md rules; one line with
+the link and new state.
+A `later` item creates its home with the tool for it: an agent reminder per the `agent-reminders`
+skill (`add … --resume-self --session-name <session name> --subject <one line> --json`, a
+self-contained prompt, the same series as this session's other reminders; a human action with no
+calendar or todo tool → remind-only, no `--resume`); a calendar event or
+todo task with title, date/time and a line of context; a ticket in the project's tracker. One
+line per item with its id or link and when it fires.
 A `build` item creates the skill or command the way the user's CLAUDE.md says (location, scope,
 inventory rules; a skill-creation skill if installed), generalised from what this session did —
 no session-specific paths, ids or data — then one line with its name and path.
@@ -209,7 +257,8 @@ only in a compact summary, or new work happened since it, re-run steps 2–3 fir
 from a summary.
 
 1. **Check what's left.** Re-check every item from the latest "Open:" list (or form) with a real check (git,
-   gh, the issue tracker, files, processes) — done or not. Items the user didn't pick count as
+   gh, the issue tracker, files, processes) — done or not; a ticket item has its comment and state,
+   a `later` item's reminder, event, task or ticket exists. Items the user didn't pick count as
    skipped: they saw the list and chose to close. Ask only when a `!` item is still open:
    `Closing kills/orphans: <a>; <b>. Close anyway? yes/no` — on no, stop. Otherwise ask nothing.
 2. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/close-own-pane.sh" --dry-run` — says what the close

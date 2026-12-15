@@ -127,8 +127,9 @@ These commands keep track of it:
   and Workflow to a safe stop without losing work, records how to restart each, and says when it
   is safe. `/resume-all` restarts them afterwards.
 - `/finish-session` — before closing: every open, un-done, un-cleaned or owed item with a proposed
-  action, plus routines from the session worth turning into a reusable skill or command; acts only
-  on what you pick. Then say `close`: it marks the session done (`claudwork done`, when present) and
+  action, plus routines from the session worth turning into a reusable skill or command; brings
+  every ticket it worked on up to date (summary comment, right state) and gives every leftover step
+  one home (agent reminder, calendar event, todo task or ticket); acts only on what you pick. Then say `close`: it marks the session done (`claudwork done`, when present) and
   closes the cmux pane — only its own, never someone else's.
 
 **Requires** nothing. `jq`, `agent-reminders` and cmux are used when present.

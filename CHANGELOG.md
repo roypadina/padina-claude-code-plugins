@@ -9,6 +9,9 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## 2026-12-15
 
+### Added
+- session-management 0.12.0: `/finish-session` closes out tickets and leftovers. Step 2 finds every ticket or task the session worked on (Jira-style keys, Linear, GitHub issues/PRs, Notion or todo-app tasks — from the conversation, session name, and this session's branches, commits and PR titles) and checks it with whatever tracker tool is loaded: is there a comment recording what was done and what is left, and is the state right (Done / In review / In progress)? It also gives every leftover future step exactly one home — an Agent Reminders reminder (resuming this session), a calendar event, a todo task or a ticket — chosen from the tools that exist at run time, following the user's CLAUDE.md routing rules. Both become open items (`<key>: comment + move to <state> → update`, `later: <what> (<when>) → <home>`); nothing is written before the user picks it, a comment is posted only after its text is approved (the Ghostex form shows the exact text), and the close re-checks that each update and reminder landed. A leftover with no home yet is a `!` item.
+
 ### Changed
 - finalize-app-release 0.9.17: every What's New now lists the release's bug fixes. The `guide-page` skill always writes the user-facing `### Fixed` lines on one rolling `fixes` news page ("Fixes in this update"), also for a patch release with only fixes; `release-state.sh` GAPs when a version has Fixed lines and that page is not stamped with it (`fixesReviewedFor` when every fix is internal); kit README, B4c and the C2 review gate say the same
 
