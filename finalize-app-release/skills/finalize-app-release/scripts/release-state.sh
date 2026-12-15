@@ -94,7 +94,8 @@ AW=${FAR_APP_WORK:-$APPS_ROOT/.claude/bin/app-work}
   *) gap "app-work: $AWS" ;; esac; }; }
 
 # ---------- plugin marketplace: its own checks, then stop (the app sections below do not apply) ----------
-if [ -f .claude-plugin/marketplace.json ]; then
+# An app repo that also ships its own Claude Code plugin (agents-messager) has a marketplace.json too: app checks win.
+if [ -f .claude-plugin/marketplace.json ] && [ ! -f Package.swift ] && ! compgen -G '*.xcodeproj' >/dev/null; then
   MKT=$(jq -r .name .claude-plugin/marketplace.json)
   WIKI="$(dirname "$R")/$SLUG.wiki"; [ -d "$WIKI/.git" ] || WIKI=""
   WSRV=$(git ls-remote "https://github.com/$OWNER/$SLUG.wiki.git" HEAD 2>/dev/null | cut -f1)
@@ -159,9 +160,9 @@ if [ -z "$VER" ]; then
   done
 fi
 if [ -z "$VER" ]; then
-  # Swift constant read by the package script (AgentsSessionHopper: HopperInfo.version)
-  f=$(grep -rlsE 'static let version = "[0-9]' Sources 2>/dev/null | head -1)
-  [ -n "$f" ] && VER=$(sed -nE 's/.*static let version = "([0-9][^"]*)".*/\1/p' "$f" | head -1) VSRC=$f
+  # Swift constant read by the package script (AgentsSessionHopper: HopperInfo.version; agents-messager: agentsMessagerVersion)
+  f=$(grep -rlsE '(static let version|let [a-z][A-Za-z]*Version) = "[0-9]' Sources 2>/dev/null | head -1)
+  [ -n "$f" ] && VER=$(sed -nE 's/.*(static let version|let [a-z][A-Za-z]*Version) = "([0-9][^"]*)".*/\2/p' "$f" | head -1) VSRC=$f
 fi
 if [ -z "$VER" ]; then
   for f in Info.plist; do
@@ -526,7 +527,9 @@ if [ -n "$APP" ] && [ "$KIND" = Casks ]; then
     else gap "installed $A is $LV, source $VER — upgrade the local install (§ F path B)"; fi
     xattr -p com.apple.quarantine "$A" >/dev/null 2>&1 && warn "$A still quarantined (xattr -dr com.apple.quarantine)"
     EXE=$(pl CFBundleExecutable "$A/Contents/Info.plist")
-    PIDS=$(pgrep -x "$EXE" | tr '\n' ' ')
+    # Only the app itself: an executable that is also the app's CLI (agents-messager `mcp`, `hook wait`) runs inside agent
+    # sessions with their variables by design, so a process with arguments is not the app.
+    PIDS=$(for p in $(pgrep -x "$EXE"); do [ "$(ps -o args= -p "$p")" = "$A/Contents/MacOS/$EXE" ] && echo "$p"; done | tr '\n' ' ')
     if [ -z "$PIDS" ]; then warn "$EXE not running"
     else for p in $PIDS; do C=$(ps -o comm= -p "$p"); case $C in "$A"/*) ok "running pid $p from /Applications"
         LEAK=$(ps eww -o command= -p "$p" | tr ' ' '\n' | grep -oE '^(CLAUDE|SESSIONHOPPER|AGENTCTL|CODEX|GHOSTEX|ZMX|CMUX|AI_AGENT|GITHUB|NPM_CONFIG)[A-Za-z0-9_]*=' | tr -d = | sort -u | tr '\n' ' ')
