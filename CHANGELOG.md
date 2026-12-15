@@ -7,6 +7,11 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-15
+
+### Changed
+- finalize-app-release 0.9.17: every What's New now lists the release's bug fixes. The `guide-page` skill always writes the user-facing `### Fixed` lines on one rolling `fixes` news page ("Fixes in this update"), also for a patch release with only fixes; `release-state.sh` GAPs when a version has Fixed lines and that page is not stamped with it (`fixesReviewedFor` when every fix is internal); kit README, B4c and the C2 review gate say the same
+
 ## 2026-12-14
 
 ### Changed

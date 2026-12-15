@@ -495,6 +495,12 @@ else
     if printf '%s\n' "$SEC" | grep -qE '^### (Added|Changed)' && [ "$NV" -eq 0 ] && [ "$RF" != "$VER" ]; then
       gap "guide: CHANGELOG $VER has Added/Changed but no What's New page is stamped $VER — add one (guide-page skill) or set reviewedFor = \"$VER\""
     fi
+    # fixes are always listed on the rolling `fixes` news page (kit README "Fixes page"); a released version can't be re-stamped
+    FX=$(printf '%s\n' "$NEWS" | grep -F 'news: "fixes",' | stamp_of)
+    FRF=$(sed -nE 's/.*static let fixesReviewedFor = "([^"]+)".*/\1/p' "$GC" | head -1)
+    if [ "$VER" != "$LATEST" ] && printf '%s\n' "$SEC" | grep -q '^### Fixed' && [ "$FX" != "$VER" ] && [ "$FX" != NEXT ] && [ "$FRF" != "$VER" ]; then
+      gap "guide: CHANGELOG $VER has Fixed lines but the What's New \"fixes\" page is not stamped $VER (it is ${FX:-missing}) — list the user-facing fixes on it (guide-page skill 2b) or set fixesReviewedFor = \"$VER\" if all are internal"
+    fi
   fi
   [ "$NN" -gt 12 ] && warn "guide: $NN news pages — prune the oldest (max 12)"
   KIT="$SELF_DIR/../references/guide-kit/Sources/GuideKit"

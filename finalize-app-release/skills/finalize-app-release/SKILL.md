@@ -186,8 +186,10 @@ Top to bottom. Skip what Step 1 already shows as OK.
    Step 1 prints the `guide` block. For every `### Added` / `### Changed` entry of this version decide: a new news
    page, `updated` + `changed` on an existing page, or no page (the `guide-page` skill drafts them); fix every tour page
    the release made untrue; nothing gets a page → set `reviewedFor = "X.Y.Z"`. Run the guide content + render tests and
-   view the renders (light + dark). Fixes get no page. The What's New window is not the support popup and never asks
-   for anything.
+   view the renders (light + dark). **Fixes always get listed** (Roy, 2026-12-15): every user-noticeable `### Fixed`
+   line of this version goes on the rolling `fixes` news page, stamped this version (kit README "Fixes page"; also
+   for a patch release with only fixes); all fixes internal-only → `fixesReviewedFor = "X.Y.Z"`. Step 1 GAPs
+   otherwise. The What's New window is not the support popup and never asks for anything.
    - Kit drift WARN → copy the two canonical kit files into the app unchanged (they are byte-identical everywhere).
      Exception: KeyCut still runs the pilot kit 1.0.0 (own `guide.json` migration): port a kit change by hand there.
    - What's New after updates is always on (GuideKit 1.1.4, Roy 2026-12-10): never add a Settings switch or opt-out.
@@ -237,7 +239,7 @@ after `APPROVE`. Skip only when the pass changed nothing (Step 1 clean, no new c
     - **Version consistency**: source, CHANGELOG, notes, `apps.json` (tag and cask come later; G20's Step 1
       re-run checks them).
     - **Guide** (B4c): `GuideContent.swift` and its diff since the last tag, plus the guide renders (light + dark).
-      Copy rules (README of the kit); every claim, label, key and action name in the pages matches the code (mock
+      The `fixes` page names every user-noticeable `### Fixed` line of this version. Copy rules (README of the kit); every claim, label, key and action name in the pages matches the code (mock
       pictures too — MaccyPlus 2.12.0 shipped invented action names until C2 caught them); pictures show only made-up,
       public-clean data (no employer ticket keys); stamps equal this version; no page describes something removed.
 

@@ -45,7 +45,16 @@ Apps without a test target (`swiftc` builds) rely on this run, which is valid be
 - Title ≤ 40 chars, sentence case, no full stop, never "New:" (except the adoption page). Text ≤ 240 chars, ≤ 3
   sentences, second person, present tense, no "we", no "!", no version numbers. `changed` ≤ 90 chars.
 - One page per feature; a later change sets `updated` + `changed`; a page that became untrue is edited or deleted.
-- `news` ≤ 12 pages; prune the oldest.
+- `news` ≤ 12 pages; prune the oldest (never the `fixes` page).
+- **Fixes page** (Roy, 2026-12-15): every release whose CHANGELOG has `### Fixed` lines a user can notice lists them
+  on ONE rolling news page, id `fixes`, last in `news` (same-version pages show in source order):
+  `GuidePage(news: "fixes", introduced: "NEXT",` the first time, then `updated: "NEXT", changed: "Lists the fixes in
+  this update"` with `text` rewritten to the new fixes. Title `Fixes in this update`; text = the fixes in plain words,
+  what now works, not what was broken (`Windows you open from the list now close it right away.`), same copy limits;
+  more fixes than fit → the most noticeable ones plus `All Release Notes has the rest.`; art = an existing `GuideArt`
+  case showing the fixed area. A page already stamped `NEXT` gets the next fixes added, not replaced. Internal-only
+  fixes (CI, tests, logs nobody sees) are skipped; a release whose fixes are all internal sets
+  `static let fixesReviewedFor = "X.Y.Z"` in `GuideApp`. A patch release with only fixes still gets the page.
 
 ## Behaviour (what users see)
 
