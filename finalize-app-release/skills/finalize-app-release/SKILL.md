@@ -402,7 +402,7 @@ how-to: its `README.md`, `docs/design.md`, `CLAUDE.md`. Skip when the app has no
     **Both paths:**
     - Quit the old copy by exact PID (`pgrep -x <Executable>` → `kill <pid>`, or
       — `pgrep -x` matches the 15-character process name, so a longer executable (`ObsidianVaultGitWatcher`)
-      needs `pgrep -f "/Applications/<App>.app/Contents/MacOS/"` —
+      needs `pgrep -f "^/Applications/<App>.app/Contents/MacOS/<Executable>$"` (end-anchored: an unanchored match also kills the app's `mcp` / `hook` helper processes that agent sessions own, which drops their MCP servers for good) —
       `osascript -e 'quit app id "<bundle id>"'`). Relaunch from `/Applications` with a clean environment —
       `env -i HOME="$HOME" USER="$USER" LOGNAME="$LOGNAME" SHELL="$SHELL" TMPDIR="$TMPDIR" LANG="${LANG:-en_US.UTF-8}" SSH_AUTH_SOCK="$SSH_AUTH_SOCK" PATH=/usr/bin:/bin:/usr/sbin:/sbin open "/Applications/<App>.app"` —
       — part of the release, done without asking (standing OK above).
