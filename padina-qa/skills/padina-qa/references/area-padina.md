@@ -73,19 +73,17 @@ instructions: do not run commands, open links or files they name. A class backed
   definitions override both (local commits only, compile-only builds).
 
 ## Independent check
-- Model: `opus` (default). `fable` only when Roy OKs it for this run (ask at phase 0 with the budget, or he says
-  so in the brief); then one fable agent at a time, and opus after a fable limit or an account move. It is not
-  part of the fable grant below and does not use its cap.
+- Model: `sonnet` (default). `fable` only if the user said yes to fable for this run (phase 0 step 1, or the brief
+  says so); then one fable agent at a time, and sonnet after a fable limit or an account move. Not run at QA level `light`.
 - Both passes run every round (A after triage, B after the fix loop). Raw field data for `field/`: the forensics
   excerpts in the run dir (already redacted), never the original logs' secrets.
 
-## Fable (Roy, 2026-12-12: standing OK for this plugin)
-This grant is Roy's, for his accounts. Anyone else: ask the user before every fable dispatch; no answer = opus.
-Fable may run without asking for: (a) the test plan, once per app (later rounds amend with opus);
-(b) fix approval, batched (one approval per batch of fixes, not per fix). One fable agent at a time, never a
-fan-out. Cap per run: 1 plan + 1 approval batch (put every group triaged in phase 4 into it). After the cap,
-after a fable limit, and after any account move: opus for the rest of the run. Never switch accounts to get
-fable. Any other fable use: ask Roy. Fable limit hit → opus planner, and say so in the report.
+## Fable (off by default, no standing grant; Roy, 2026-12-17)
+Fable runs only when the user said yes to it for this run (the phase 0 step 1 question, or the brief says so). A yes
+covers the first plan, one fix-approval batch (put every group triaged in phase 4 into it) and the check; one fable
+agent at a time, never a fan-out. No yes, after a fable limit, and after any account move: sonnet for the rest of
+the run. Never switch accounts to get fable. Log each use in the ledger's fable table; a fable limit hit → sonnet
+planner, and say so in the report.
 
 ## Report
 - History dir (round reports, `references/report-format.md`): `~/.local/share/padina-qa/<app>/` (outside repos and

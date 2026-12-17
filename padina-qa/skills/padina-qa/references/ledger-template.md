@@ -4,7 +4,8 @@ Run dir: <abs path>   Worktree: <abs path> (local branch `qa/<topic>` from <base
 Prior QA: <plans, QA branches, earlier runs found, or none>
 App repo: <abs path>   Lead session: <session name>   State: ACTIVE | WAITING (<on what>) | BLOCKED (<why>) | DONE
 Round: <n> (round 1 = first run on this app; an amendment run = previous round + 1)   Report history: <history dir>
-Budget: scenario cap <n>, batches <n>, fable cap 2 (spent <n>), independent check <opus | fable (user OK <when>)>   Lead model / ~tokens: <opus / n>
+QA level: <skip | light | full> (sizer, opus; user override: <none | what>)   Estimate: <scenarios, batches, agent runs, ~sonnet tokens: rough>
+Budget: scenario cap <n>, batches <n>, fable cap 0 (off unless the user said yes for this run; spent <n>), independent check <sonnet | fable (user OK <when>) | not run (light)>   Lead model / ~tokens: <model / n>
 Fix base: <sha of the last commit before the first fix (set when phase 5 starts; check B diffs from it)>
 
 ## Phases
@@ -35,7 +36,7 @@ dispatched: <agent name/id> <what> <HH:MM>
 ## Touched existing tests (non-scenario test files a fix group edited; phase 6 runs them once)
 - <test file or class> (F-n)
 
-## Fable spend (cap: 2 runs = 1 plan + 1 approval batch; after the cap, a fable limit or an account move: opus)
+## Fable spend (off by default: only with the user's yes for this run; no yes, a fable limit or an account move = sonnet)
 | When | Agent | What | ~tokens |
 |------|-------|------|---------|
 

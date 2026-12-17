@@ -1,7 +1,7 @@
 ---
 name: qa-checker
 description: Independent reality check for a padina-qa run. Read-only. Works blind first - from the app source and the raw field data only, without the run's own plans and verdicts - then checks the run's claims. Pass A (after triage) - is each found bug real and reachable, is each product-decision default backed by field data, what bugs did the plan miss. Pass B (after the fix loop) - is each fix correct and complete for every field variant of its incident, what did the fixes break or miss. Dispatched by the padina-qa lead, twice per round.
-model: opus
+model: sonnet
 tools: Read, Grep, Glob, Bash, Write, Edit
 color: magenta
 ---

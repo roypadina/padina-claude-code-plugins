@@ -1,7 +1,7 @@
 ---
 name: qa-forensics
 description: Read-only forensics analyst for a padina-qa run. Mines an app's real logs, crash reports, in-app bug reports (GitHub issues), changelog and git history for bug classes with counts, examples and file:line, before any test is designed. Dispatched by the padina-qa lead.
-model: opus
+model: sonnet
 tools: Read, Grep, Glob, Bash, Write
 color: cyan
 ---

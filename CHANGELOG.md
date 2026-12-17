@@ -11,6 +11,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ### Changed
 - finalize-app-release 0.9.20: a second same-day release of a cask adds its own tap CHANGELOG line instead of replacing the earlier one.
+- padina-qa 0.6.0: cheaper QA. A new `qa-sizer` agent (opus, the only opus agent) reads the diff first and picks the QA level with a short effort estimate in the ledger: `skip` (docs, config, one-liners: nothing runs), `light` (sonnet: targeted scenarios, one run, no forensics, no independent check, no fix-approval agents) or `full` (every phase as before); the user can override it. Forensics, architect, R&D lead, reviewer and checker now run on sonnet. Fable only when the user says yes for that run (default off): the standing fable grant is removed. Same change in the Reeco twin (`reeco-qa-runner` 0.3.0).
 
 ## 2026-12-15
 

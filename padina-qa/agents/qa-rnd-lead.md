@@ -1,7 +1,7 @@
 ---
 name: qa-rnd-lead
 description: R&D lead for a padina-qa run. Read-only. For a batch of bug groups (each a set of failing scenario IDs), finds the root cause and writes the smallest correct fix plan per group - files and lines, which XFAILs flip, new guard tests, risks - for approval before any fixer runs. Dispatched by the padina-qa lead.
-model: opus
+model: sonnet
 tools: Read, Grep, Glob, Bash, Write
 color: blue
 ---

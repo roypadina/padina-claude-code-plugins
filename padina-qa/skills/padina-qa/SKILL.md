@@ -1,6 +1,6 @@
 ---
 name: padina-qa
-description: Run a full QA loop on an app (built for Roy's Padina Mac apps; area profile references/area-padina.md) - forensics on real logs and reports, a scenario-ID test plan, test suites with strict coverage and a runner (Scripts/qa.sh), then run → fix → review → re-test with regression until green, with an independent reality check of the bugs and the fixes. This session is the QA lead; scripts run the tests and decide pass/fail, sonnet workers write tests and fixes, opus plans and reviews, fable only within Roy's grant; an HTML report after every round. Agents run it themselves: after finishing a code change (feature, bug fix) in one of the user's apps and before opening a PR, sending it to QA or releasing, and whenever asked to QA, test or bug-hunt an app. Also for /padina-qa <app>, "QA this app", "QA the change I just built", "build a test suite for <app>", "find and fix the bugs in <app>", "resume the QA run", or "QA status".
+description: Run a full QA loop on an app (built for Roy's Padina Mac apps; area profile references/area-padina.md) - forensics on real logs and reports, a scenario-ID test plan, test suites with strict coverage and a runner (Scripts/qa.sh), then run → fix → review → re-test with regression until green, with an independent reality check of the bugs and the fixes. This session is the QA lead; scripts run the tests and decide pass/fail, an opus sizing call picks the QA level (skip, light or full) and sonnet workers do everything else; fable only when the user says yes for that run (default off); an HTML report after every round. Agents run it themselves: after finishing a code change (feature, bug fix) in one of the user's apps and before opening a PR, sending it to QA or releasing, and whenever asked to QA, test or bug-hunt an app. Also for /padina-qa <app>, "QA this app", "QA the change I just built", "build a test suite for <app>", "find and fix the bugs in <app>", "resume the QA run", or "QA status".
 argument-hint: "<app repo dir or path> [<focus>] | resume | status"
 ---
 
@@ -28,7 +28,7 @@ Two ways to start it:
 
 You (the main session) are the **QA lead**. You keep the context, own the ledger and decide; the plugin's
 agents do the work. Read the area profile `references/area-padina.md` first (where things live, setup, log
-sources, isolation, fable grant, report), `references/plan-format.md` before phase 2, `references/report-format.md`
+sources, isolation, fable, report), `references/plan-format.md` before phase 2, `references/report-format.md`
 before phase 7, and copy
 `references/ledger-template.md` at setup. Stack specifics (test command, base class, naming) are in
 `templates/<stack>/STACK.md`; this plugin ships `swift`.
@@ -65,19 +65,34 @@ nothing else.
 
 | Agent (`padina-qa:` prefix) | Model | Reads / writes |
 |---|---|---|
-| `qa-forensics` | opus | read-only → `forensics.md` |
-| `qa-architect` | opus; `fable` within the grant | read-only → `test-plan.md` (+ amendments) |
+| `qa-sizer` | opus (the only opus worker) | read-only: the diff → `sizing.md` (level + estimate) |
+| `qa-forensics` | sonnet | read-only → `forensics.md` |
+| `qa-architect` | sonnet; `fable` only if the user said yes to fable for this run | read-only → `test-plan.md` (+ amendments) |
 | `qa-implementer` | sonnet | worktree, one batch → commit + `batch-reports.md` |
 | `qa-runner` | sonnet | read-only: diagnoses a RED run or a flake from logs + evidence → `runs/<prefix>-diagnosis.md` |
-| `qa-rnd-lead` | opus | read-only → `fix-plan.md` (one section per bug group) |
+| `qa-rnd-lead` | sonnet | read-only → `fix-plan.md` (one section per bug group) |
 | `qa-fixer` | sonnet | worktree, one fix group → commit(s) + `fixes-report.md` |
-| `qa-reviewer` | opus; `fable` for batched fix approval within the grant | read-only → `reviews.md` |
-| `qa-checker` | area profile § Independent check (default opus) | read-only, blind first → `check-a.md`, `check-b.md` |
+| `qa-reviewer` | sonnet; `fable` for batched fix approval only if the user said yes to fable for this run | read-only → `reviews.md` |
+| `qa-checker` | area profile § Independent check (default sonnet) | read-only, blind first → `check-a.md`, `check-b.md` |
 
 Dispatch with the Agent tool, `subagent_type: "padina-qa:<agent>"`, `model: …`, in the background; pass `name: qa-<role>-<id>` (log it in the `dispatched:` line) and
 `run_in_background: true` only where the Agent tool has those parameters, and a short prompt: run dir, worktree, the batch/bug ids, anything new since the plan. The standing rules live
 in the agent definitions — don't repeat them. A named running agent reads a new message only after its current run ends: to change its brief mid-run, stop it (TaskStop) and re-dispatch with the update, or queue the update for its next run. If a killed agent's id is known, resume it with SendMessage
-("continue from <file>") before starting a new one.
+("continue from <file>") before starting a new one. Fable: only when the user said yes to it in the phase 0 step 1 question for this run (default no); one at a time, never a fan-out; log each use in the ledger's fable table. No yes = sonnet.
+
+## QA levels (sized per change, phase 0 step 2a)
+
+One opus call (`qa-sizer`) reads the diff and picks the level; everything after it is sonnet. The level and a short
+estimate go in the ledger (`QA level:` line) and are shown to the user as one line; the user can override it, up or down.
+An explicit user request to QA the change caps `skip` at `light`; a `whole app` change is `full`.
+
+| Level | When | What runs |
+|---|---|---|
+| `skip` | docs, comments, formatting, config values, generated files, a one-liner with no new behaviour | Nothing past step 2a: no worktree, no agents. Ledger `DONE (skipped: <why>)`, one line to the user. |
+| `light` | small change (≈ ≤150 source lines, ≤5 files), one flow, no data-format, persistence, permission, money or concurrency change | Phase 0 as written. No phase 1 forensics (so no `forensics.md` and no XFAIL-C; tell the architect). Phase 2: architect (sonnet), cap ~12 scenarios, one batch B1. Phase 3: one implementer run. Phase 4: one `full 1` + one `fast 3`, triage as written. No independent check A or B. Phase 5: the lead writes the short `fix-plan.md` in the normal format and a `reviews.md` line `APPROVED (lead, light)` before the fixer runs, `qa-fixer` (sonnet) fixes, the lead reads the commit (`git show`) instead of rnd-lead and reviewer; one full `qa.sh fast` per group. Phase 6: one `fast 3` + one `full 1`. Phase 7 as written, check column `not run (light)`. |
+| `full` | new feature, data-format, persistence, permission, money or concurrency change, >~400 source lines, several behaviours, `whole app` | All phases below, as written. |
+
+Upgrade `light` → `full` (log it, tell the user) when: more than 2 bug groups, a bug whose root cause is not visible in the diff, or a red old GUARD. Never downgrade a running round.
 
 ## Phase 0 — Setup + baseline (lead, ~10 min)
 
@@ -86,20 +101,21 @@ in the agent definitions — don't repeat them. A named running agent reads a ne
 1. Resolve the app repo; `git fetch`; read its CLAUDE.md, README, build manifest, test targets and the notes
    the area profile lists. **One question batch** (chat), only for what the conversation does not settle (in the
    session that built the change, show what it settles as one line to confirm): the branch under test (area
-   profile § Setup), the issue or PR the change belongs to (if any) and the topic.
+   profile § Setup), the issue or PR the change belongs to (if any), the topic, and fable for this run (default no; a yes covers the plan, fix approval and the check, one agent at a time).
 2. Area profile § Setup (claims, run dir). Copy the ledger template to `<run dir>/ledger.md` (state ACTIVE),
    and copy `references/area-*.md`, `references/plan-format.md` and `templates/<stack>/STACK.md` into
    `<run dir>/ref/`: agents cannot read plugin paths, only the run dir.
+2a. **Size the QA.** Dispatch `qa-sizer` (`model: "opus"`; run dir, repo, repo base, branch under test, issue/PR, focus; nothing else) and read its `sizing.md`. Record `QA level:` and its estimate in the ledger and show the user one line (`QA level: light, ~10 scenarios, ~200k sonnet tokens: override?`). Do not wait for an answer unless the user already asked to be asked; an override wins. `skip` → § QA levels (stop here). `light`/`full` → continue.
 3. Worktree, after step 8's search (so you know about any earlier QA branch): `git -C <repo> worktree add --no-track -b qa/<topic> <run dir>/wt <base>` (`<base>` = the branch under test: the local branch when it is ahead of its remote (`git rev-list --count origin/<branch>..<branch>` > 0), else `origin/<branch>`; `<repo base>` below = the repo's default branch). When step 8 found a plan only on an unmerged QA branch that does not contain the change, still cut from the branch under test, then bring that QA branch's `docs/qa` and scenario tests in (merge or rebase) and say which in the ledger.
 4. Look at what each test target does before running anything (app-hosted, on-screen, network, GUI → excluded
    from qa.sh; on-screen ones become `screen` checks, § On-screen checks). Then the baseline: the stack's baseline command (STACK.md § Baseline: env scrub, counts, the
    app's own env gates) in the worktree, log to `runs/00-baseline.log`, record counts. A red baseline is recorded as pre-existing, not fixed silently.
 5. Check usage (area profile § Setup) and set the run's budget in the ledger: scenario cap
-   (small app ~30–60, large ~150), fable cap (default 2: 1 plan + 1 approval batch), and the independent check's
+   (small app ~30–60, large ~150; `light` ~12), fable cap 0 unless the user said yes for this run, and the independent check's
    model (area profile § Independent check: its default, or what the user OKs now).
 6. Round: 1 for the first run on this app, else the highest `round-NN.json` in the report history dir (area
    profile § Report) + 1; write it on the ledger's `Round:` line.
-7. Lead on opus; on fable, tell the user to switch (`/model opus`) before phase 1. Record `Lead model / ~tokens` in the ledger.
+7. The lead stays on the session's model; on a costlier one (fable), tell the user once and let them decide. Record `Lead model / ~tokens` in the ledger.
 8. **Build on what exists, never start over.** Look for earlier QA work on this app before any plan:
    - plans: `git ls-tree -r --name-only <ref> | grep '/qa/test-plan.md$'` on the branch under test and on
      `origin/<repo base>`; then every QA branch, remote and local (`git branch -a --list '*qa/*'`), with
@@ -121,7 +137,7 @@ in the agent definitions — don't repeat them. A named running agent reads a ne
    session's conversation when it built the change; else the GitHub issue or PR (title, body, comments, read-only)
    and the user's focus text. Mark each intent line with its source.
 
-## Phase 1 — Forensics (opus, background)
+## Phase 1 — Forensics (sonnet, background; not run at `light`)
 
 Dispatch `qa-forensics`: app, worktree, area-file source list (it also reads `ref/change.md`). Output: `forensics.md` with confirmed bug
 classes (count, example, file:line), suspected ones, and which sources were empty. While it runs: read the code
@@ -130,8 +146,7 @@ valid result — say so; the plan then leans on GUARDs and the history's fixed b
 
 ## Phase 2 — Test plan (architect, once per app)
 
-Dispatch `qa-architect` with `model: "fable"` if the grant allows and this is the first plan (phase 0 step 8 found no
-plan anywhere), else `"opus"`; log it in the ledger's fable table. Inputs: `ref/change.md`, forensics.md, your notes on code paths and harness limits, existing
+Dispatch `qa-architect` with `model: "sonnet"` (`"fable"` only if the user said yes to fable for this run; log it in the ledger's fable table). Inputs: `ref/change.md`, forensics.md, your notes on code paths and harness limits, existing
 tests, the scenario cap, `references/plan-format.md`. Output: `test-plan.md` in the run dir (PD table and
 batches included). Lead check: every XFAIL-C cites forensics; every state path is redirectable or has a harness
 task; batches are ≤ ~12 scenarios; every behaviour line of `ref/change.md` has at least one P0 scenario (the plan cites it). Every ID of batches after B1 must be `DEFERRED` in the headers (plan-format § Rules). Then copy it to `<wt>/docs/qa/test-plan.md` (canonical from now on: agents read and edit only that copy; the lead copies it back at phase 7), and copy
@@ -185,25 +200,25 @@ verdicts. Pass B after the last fix review, before phase 6 (its findings need fi
 ## Phase 5 — Fix loop (per bug group F-n)
 
 ```
-rnd-lead (opus) plans F-n ─┐
-                           ├→ approval → fixer (sonnet) F-n → reviewer (opus) F-n ┐
+rnd-lead (sonnet) plans F-n ─┐
+                           ├→ approval → fixer (sonnet) F-n → reviewer (sonnet) F-n ┐
 rnd-lead plans F-n+1 ──────┘                                    fixer F-n+1 ───────┴→ must-fixes ride first in the next fixer run
 ```
 
 1. `qa-rnd-lead` writes the plan for 2–4 groups at once into `fix-plan.md` (root cause, smallest fix, file:line,
    which XFAIL flips, new GUARD tests, risks).
-2. **Approval, batched:** one `qa-reviewer` run with `model: "fable"` (grant) or `"opus"` over the whole
-   batch of plans → `APPROVED` / `APPROVED-WITH-CHANGES` (must-fixes override the plan) / `REJECTED` (rnd-lead re-plans that group once; the re-approval is opus, never fable).
+2. **Approval, batched:** one `qa-reviewer` run with `model: "sonnet"` (`"fable"` only if the user said yes to fable for this run) over the whole
+   batch of plans → `APPROVED` / `APPROVED-WITH-CHANGES` (must-fixes override the plan) / `REJECTED` (rnd-lead re-plans that group once; the re-approval is sonnet).
 3. `qa-fixer` (sonnet): one group per run (groups that edit the same function: one run, one commit per group, each with its own full fast run and its own review); the knownBug wrapper is removed only when its test passes; full
    `qa.sh fast` before the commit (regression); one local commit per group.
-4. `qa-reviewer` (opus) reviews the commit (`git show <sha>`) while the fixer starts the next group. In the first hand-run 6 of 6
+4. `qa-reviewer` (sonnet) reviews the commit (`git show <sha>`) while the fixer starts the next group. In the first hand-run 6 of 6
    fix reviews found a real must-fix: never skip it. Must-fixes go as a small separate commit at the start of
    the next fixer run (`fix: F-n review`).
 5. Ledger row: fixed sha, review verdict. Bugs found during the loop (review, run, check, user) → new ID; the lead writes its plan header, the implementer the test with the bug assert in `knownBug` (red before the fix).
    **New IDs are yours only:** agents propose `<AREA>-NEW<n>`; before the fixer runs, give each the next free
    number of its area (`grep -E '^#### <AREA>-' <wt>/docs/qa/test-plan.md`) and write the map in the ledger
    (§ ID map). `qa.sh` fails a plan with a duplicate ID.
-6. A REJECTED fix commit: the lead decides revert or re-plan (rnd-lead, opus re-approval). The must-fixes of the last fixer run get one more short fixer run. A DECISION XFAIL in triage goes to the PD table, not the Bugs table.
+6. A REJECTED fix commit: the lead decides revert or re-plan (rnd-lead, sonnet re-approval). The must-fixes of the last fixer run get one more short fixer run. A DECISION XFAIL in triage goes to the PD table, not the Bugs table.
 7. A fix group that edits an existing (non-scenario) test file: the fixer runs that test class's tests (STACK.md § Running) and reports it,
    unless the class sits in a target phase 0 step 4 excluded (app-hosted, GUI): then skip it and say so; list those files in the ledger ("Touched existing tests").
 8. A fix group that depends on an open PD waits for the user's PD answer before the fixer runs (ledger: `blocked: PD-n`).
@@ -215,7 +230,7 @@ rnd-lead plans F-n+1 ──────┘                                    fi
 
 `qa-runs.sh` (background): `r<round>-after-fast fast 10`, `r<round>-after-load fast 3 QA_WORKERS=8`,
 `r<round>-after-full full 1`, plus one run of the ledger's "Touched existing tests" (STACK.md § Running); every summary GREEN (the report's "after"; a re-stabilise after a flake fix
-runs with `QA_RUNS_FRESH=1`, which deletes the old `<prefix>-<n>.*` runs first, else it reprints them). `agent`-layer checks: dispatch one agent to judge their evidence and write the verdicts for
+runs with `QA_RUNS_FRESH=1`, which deletes the old `<prefix>-<n>.*` runs first, else it reprints them). `agent`-layer checks: dispatch one sonnet agent to judge their evidence and write the verdicts for
 `round.json` `inspections`; `manual` checks go to the user as steps (their answers become inspections). A 1-in-N flake is a bug in the
 test or the app: fix it (implementer/fixer), then repeat the 10×. Workers' "3 clean runs" missed 1-in-4 flakes.
 
@@ -236,7 +251,7 @@ recommendation, bugs from the ledger with the one-line root cause/fix lines and 
 (`check`), PDs, risks, not covered, manual
 checks, the plain-language `tests` lines for every scenario that did not pass or has a bug, topic lines, `source`), then `python3 <skill dir>/scripts/qa-report.py <run dir>/round.json --history <history dir>`; exit 1 →
 fix the record (a refused judgement means the results do not support it). Publish the round page (area file
-§ Report) with, beside it: flakes fixed, fable/opus spend. Decisions to the user: push/PR of the `qa/<topic>`
+§ Report) with, beside it: flakes fixed, fable spend (and the sizing's estimate against the real agent count). Decisions to the user: push/PR of the `qa/<topic>`
 branch, PD defaults, open bugs. Tell the user plainly: the plan and the scenario tests only build up for the next change
 once this branch is merged into the repo's base; until then the next run stacks on it. Ledger state `WAITING` (or `DONE` once decided). Area profile § Setup
 release step (claims). Keep the worktree until the user decides; remove it only by its exact path.
@@ -253,7 +268,7 @@ release step (claims). Keep the worktree until the user decides; remove it only 
 
 ## Amend later (new bug, new feature)
 
-Don't re-plan. `qa-architect` (opus) appends (to the worktree plan copy) scenarios/PDs/batches to the existing plan; then phases 3–6 build and fix
+Don't re-plan. `qa-architect` (sonnet) appends (to the worktree plan copy) scenarios/PDs/batches to the existing plan; then phases 3–6 build and fix
 the new IDs only. Every run (phases 4 and 6) runs the whole plan, old IDs and new: the old ones are the regression
 for the change, and a red old GUARD is a regression bug of this change.
 

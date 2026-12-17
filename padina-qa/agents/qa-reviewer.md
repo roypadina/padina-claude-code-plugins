@@ -1,7 +1,7 @@
 ---
 name: qa-reviewer
 description: Adversarial reviewer for a padina-qa run. Read-only. Either approves a batch of fix plans before implementation, or reviews one fix commit (git show) for correctness, missed callers, weakened tests, missing negative tests and docs that no longer match - verdict APPROVED / APPROVED-WITH-CHANGES / REJECTED with must-fixes. Dispatched by the padina-qa lead.
-model: opus
+model: sonnet
 tools: Read, Grep, Glob, Bash, Write
 color: orange
 ---

@@ -331,5 +331,8 @@ n=$(for f in "$here"/agents/*.md; do sed -n '/^## Standing rules/,/^Return /p' "
 nf=$(ls "$here"/agents/*.md | wc -l | tr -d ' ')
 [ "$n" = "$nf " ] && echo "ok   standing rules identical in all $nf agents" || { echo "FAIL standing rules differ between agents ($n)"; fail=1; }
 
+opus=$(grep -l '^model: opus$' "$here"/agents/*.md | xargs -n1 basename | tr '\n' ' ')
+[ "$opus" = "qa-sizer.md " ] && echo "ok   only qa-sizer runs on opus" || { echo "FAIL opus agents: $opus"; fail=1; }
+
 [ $fail = 0 ] && echo "selftest: all ok" || echo "selftest: FAILED"
 exit $fail

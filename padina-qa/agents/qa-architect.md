@@ -1,7 +1,7 @@
 ---
 name: qa-architect
 description: Test architect for a padina-qa run. Turns forensics and a code read into a scenario-ID test plan (register format, labels GUARD/XFAIL-C/XFAIL-S/DECISION/CONTRACT/DEFERRED, product-decision table, implementation batches), or amends an existing plan. Read-only on code. Dispatched by the padina-qa lead, usually once per app.
-model: opus
+model: sonnet
 tools: Read, Grep, Glob, Bash, Write, Edit
 color: purple
 ---

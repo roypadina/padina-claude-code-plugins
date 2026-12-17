@@ -296,7 +296,7 @@ Point it at an app. Forensics on its real logs, crash reports and bug reports co
 scenario IDs, test suites with a strict plan-to-test coverage check and a runner, then a loop: run → plan a fix →
 approve → fix → review → re-test with full regression. Open bugs stay in the suite as expected failures that turn
 red the day they are fixed. Your session is the QA lead and keeps the ledger on disk, so a run survives restarts;
-scripts decide pass/fail, sonnet workers write tests and fixes, opus plans and reviews. After every round it
+scripts decide pass/fail, one opus call sizes the QA (skip, light or full) and sonnet workers do the rest. After every round it
 writes an HTML report in plain words: the verdict before and after, a recommendation, tests grouped by topic with
 their steps, evidence (kept for every test), bug, root cause and fix, the test plan itself, and an index across
 rounds.

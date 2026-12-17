@@ -48,7 +48,7 @@ tests that stay honest about open bugs, a review gate on every fix, and state on
 | Piece | What it does |
 |---|---|
 | Skill `padina-qa` | The QA lead's procedure: setup + baseline, forensics, plan, test batches, full run + triage, fix loop, stabilisation, report. Phases, rules, resume and amend steps. |
-| 8 agents | `qa-forensics` (opus, read-only), `qa-architect` (opus; fable within the grant), `qa-implementer` (sonnet), `qa-runner` (sonnet, diagnoses red runs and flakes), `qa-rnd-lead` (opus, read-only), `qa-fixer` (sonnet), `qa-reviewer` (opus; fable for batched fix approval within the grant), `qa-checker` (independent reality check, opus by default; see below). Their standing rules live in the definitions, so each dispatch is a few lines. |
+| 9 agents | `qa-sizer` (opus, the only opus agent: reads the diff, picks the QA level skip / light / full, writes a short effort estimate), `qa-forensics` (sonnet, read-only), `qa-architect` (sonnet), `qa-implementer` (sonnet), `qa-runner` (sonnet, diagnoses red runs and flakes), `qa-rnd-lead` (sonnet, read-only), `qa-fixer` (sonnet), `qa-reviewer` (sonnet), `qa-checker` (independent reality check, sonnet; see below). Fable on none of them unless you say yes for that run. Their standing rules live in the definitions, so each dispatch is a few lines. |
 | `templates/qa.sh` | The app's runner: scrubs the session environment, gives tests a temp sandbox, prints PASS / XFAIL / XPASS / FAIL / SKIP per scenario ID, and fails on any FAIL, any XPASS, a test not in the plan, a plan ID with no test (unless `DEFERRED`), a test that produced no result, a plan label that no longer matches the result, a duplicate plan ID, or (in `full`) any SKIP or an app that does not compile (`build_app`: the whole app, compile-only). `fast` and `full` tiers. |
 | `templates/swift/` | `STACK.md` (test naming, sandbox and settings rules, test command) and `QACase.swift`, the XCTest base class: one result line per scenario, `knownBug(id) { }` (strict expected failure: green while the bug lives, red the day it is fixed so the label must flip), `slowOnly()`, a per-test `sandbox` dir. |
 | `references/plan-format.md` | The plan register: `#### <ID> \| P0 \| layer \| STATUS \| title`, labels GUARD / XFAIL-C / XFAIL-S / DECISION / CONTRACT / DEFERRED, the first-run rule, the product-decision table, batches. |
@@ -56,7 +56,7 @@ tests that stay honest about open bugs, a review gate on every fix, and state on
 | `scripts/qa-runs.sh` | Repeats `qa.sh` N times without an agent, keeps each run's results and evidence, and decides GREEN/RED and the flakes (`QA_RUNS_FRESH=1` re-runs a prefix from scratch). Agents only diagnose what it finds. |
 | `hooks/hooks.json` | `SessionStart`: adds one line to Claude's context, that the `/padina-qa:padina-qa` command exists and that an agent runs it itself when it has finished a change (gates unchanged). |
 | `scripts/qa-report.py` + `references/report-format.md` | The round report: after every round the lead writes a small `round.json` (verdict before/after, recommendation, bugs with root cause and fix); the script adds the plan's steps and the kept per-test results and failure messages, and writes one self-contained HTML page per round plus an index across rounds (see below). |
-| `references/area-padina.md` | Everything specific to Roy's setup: app locations, setup (run dir, claims, usage), forensics sources, isolation, accounts, fable grant, report. |
+| `references/area-padina.md` | Everything specific to Roy's setup: app locations, setup (run dir, claims, usage), forensics sources, isolation, accounts, fable, report. |
 
 ## Independent check
 
@@ -65,8 +65,8 @@ Twice per round an agent outside the run's own chain checks its work, blind firs
 claims. Pass A (after triage): is each bug real and reachable, is each product-decision default backed by
 field data, what did the plan miss. Pass B (after the fix loop): is each fix correct and complete for every
 field variant of its incident. In the SmartHiddenBar round such a check found a P1 and four more bugs that the
-plan and the opus reviews missed, and two unsound decision defaults. Model: opus by default; fable only when
-the area profile allows it (Padina: Roy's OK per run).
+plan and the opus reviews missed, and two unsound decision defaults. Model: sonnet by default; fable only on
+your yes for that run.
 
 ## The round report
 
@@ -103,11 +103,12 @@ forensics, plans, batch/fix/review reports and run logs.
 
 ## How it keeps cost down
 
-- scripts run the tests and decide pass/fail (`qa.sh`, `qa-runs.sh`); sonnet writes tests and fixes and diagnoses
-  red runs, opus does forensics, plans and reviews; `model` is passed on
-  every dispatch.
-- Fable only where the area profile allows (here: the first test plan per app and batched fix approval, one
-  agent at a time; the independent check only with Roy's OK per run); when the fable limit is hit, an opus planner.
+- QA is sized first: one opus call (`qa-sizer`) reads the diff and picks `skip` (docs, config, one-liners: nothing runs),
+  `light` (sonnet: targeted scenarios, one run, no forensics, no independent check, no fix-approval agents) or `full`
+  (every phase), with a short effort estimate in the ledger; you can override it.
+- scripts run the tests and decide pass/fail (`qa.sh`, `qa-runs.sh`); sonnet does everything else (tests, fixes,
+  forensics, plans, reviews, checks); `model` is passed on every dispatch.
+- Fable only when you say yes for that run (default off), one agent at a time; no yes = sonnet.
 - Plan once per app, amend later. Read-only design runs beside the single writer; reviews run while the
   next fix is written.
 
@@ -134,6 +135,7 @@ note why in both READMEs. Deliberate drift as of 0.4.0:
 | Two test stacks, a `CONFIG.sh` per stack between marker lines in `qa.sh` | Swift/XCTest only; the CONFIG block sits inline in `templates/qa.sh` | One stack; no block to swap |
 | Optional caller test project in the CONFIG (a consuming service's test project; only its scenario tests run) | `CALLER_TEST_DIR`: another SwiftPM package of the repo, only its `test_<AREA><NN>_` tests (with `--filter`, whatever the filter matches there) | Filter by test name instead of a namespace |
 | Repo-root paths in `tests.tsv` via `git rev-parse --show-prefix` | Already repo-root: `qa.sh` lives at the repo root | A unit inside a monorepo does not exist here |
+| Fable | Off by default, only on the user's yes per run; the standing fable grant of 0.5.0 and earlier is gone (0.6.0). Same as the twin | Roy, 2026-12-17: cut QA token use; the twin never had a grant |
 | Skill is user-only (`disable-model-invocation`); agent descriptions say "internal step" | Until 0.4.0 the hook only offered the command. Since 0.5.0 agents run it themselves: skill description and hook say when (after a finished change, before PR / QA / release, or when asked to QA), every gate kept | Roy, 2026-12-14. The twin gets the same change in its own session, so this row should disappear once it lands |
 | "List the other units the change touches; each is its own run" | Not needed: one package per run | A run covers one app repo |
 | "Another engineer's unmerged QA branch: tell the user" | Not ported | Single-user area |
