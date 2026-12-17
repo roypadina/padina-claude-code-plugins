@@ -160,7 +160,8 @@ the tap and wiki really reached the server, since a failed tap push still upgrad
 stamps a clean result, so the next run skips the review when nothing changed. It also catches screenshots
 that vanish in GitHub dark mode, keeps each app's demo GIF and site video current, has Opus review the in-app tip popup (changes only with
 your OK), ships an in-app Guide + What's New kit and checks its version stamps, updates Sparkle apps through their own updater, and puts one review
-agent over the whole pass before anything public is pushed. Run on this marketplace,
+agent over the whole pass before anything public is pushed. A small patch release skips the heavy reviews and
+renders, and every release is logged in the app's QA history for `padina-qa`. Run on this marketplace,
 it does the same for a plugin change: version bump, CHANGELOG line, READMEs, wiki page and the
 installed copy on every Claude profile.
 
@@ -296,7 +297,8 @@ Point it at an app. Forensics on its real logs, crash reports and bug reports co
 scenario IDs, test suites with a strict plan-to-test coverage check and a runner, then a loop: run → plan a fix →
 approve → fix → review → re-test with full regression. Open bugs stay in the suite as expected failures that turn
 red the day they are fixed. Your session is the QA lead and keeps the ledger on disk, so a run survives restarts;
-scripts decide pass/fail, one opus call sizes the QA (skip, light or full) and sonnet workers do the rest. After every round it
+scripts decide pass/fail, one opus call sizes the QA (skip, light or full) from the diff and the app's QA history
+(earlier rounds, releases and bugs that escaped to users) and sonnet workers do the rest. After every round it
 writes an HTML report in plain words: the verdict before and after, a recommendation, tests grouped by topic with
 their steps, evidence (kept for every test), bug, root cause and fix, the test plan itself, and an index across
 rounds.

@@ -82,6 +82,26 @@ clone" GAP is false there (the wiki clone sits next to the shared clone); tag, r
 
 ## Step 2 — version
 
+**Release size and QA first** (effort matches the risk). Read the app's QA history (`tail -n 60 ~/.local/share/padina-qa/<app>/history.jsonl`;
+`<app>` = the repo dir name, as in `ls ~/.local/share/padina-qa/`; format and append command: padina-qa skill
+§ QA history) and the code diff since the last tag: `git diff --shortstat v<last>..HEAD -- . ':!*.md' ':!docs' ':!*Tests*'`.
+- **QA.** List the commits since the last tag that change source (`git log --format='%h %s' v<last>..HEAD -- . ':!*.md' ':!docs' ':!*Tests*'`)
+  and match each against the `round` lines (padina-qa § QA history, "Covered commits": inside a line's `range`, or a
+  `(#<n>)` subject and `"pr": <n>`). Any left over → run `/padina-qa:padina-qa <app>` on them before the bump; it picks
+  the level itself and a tiny or no-code diff ends at `skip` right away.
+  A release alone never calls for a `full` round.
+- **Small release** = all of: a patch bump; this version's CHANGELOG section has only `### Fixed` lines; ≤150 source
+  lines and ≤5 source files changed; no data-format, persistence, permission, security, money or concurrency code;
+  no change to README, `docs/` media, screenshots, `SupportPrompt*` or Guide pages beyond the `fixes` page and stamps.
+  Anything else is a normal release. Tell the user one line: `<App> X.Y.Z: small release (<n> fixes, <lines> lines), QA <level>`.
+- A small release drops, each as a ⏭ "small release" row in G21: the B4b opus reviewer, the C2 fable reviewer (a
+  self-check instead, § C2), the demo re-render (4a), README, wiki and docs review beyond the pages that name the
+  fixed behaviour (B4–B6), site prose, screenshots and social preview (15b–15c).
+- Never dropped: CHANGELOG, build-number bump, Guide stamps and the `fixes` page (4c), `app-work ready`, build, tests
+  and CI, the signing check, the `FEEDBACK_ENDPOINT` check, release notes with `SHA-256:`, the asset sha check, tap,
+  Sparkle feed, site version and deploy (15a, 15d), local install with the `env -i` relaunch, `pending-release reset`,
+  the QA history lines (G17a), the Step 1 re-run and stamp.
+
 Support popup first: an app with `INFO support popup` gets its B4b review now, before the bump, and its
 result goes to the user before anything else (B4b).
 
@@ -158,7 +178,7 @@ Top to bottom. Skip what Step 1 already shows as OK.
    cover release steps, not popup wording). Approved changes then go into this version's code, tests and
    CHANGELOG like any other change.
    On every version, spawn ONE reviewer with `model: "opus"` whose only goal is more tips without annoying
-   users. Give it the popup source (text, look, motion, trigger and ask rules), this version's CHANGELOG
+   users. Exception: a small release (Step 2) with no `SupportPrompt*` change since the last tag skips it. Give it the popup source (text, look, motion, trigger and ask rules), this version's CHANGELOG
    section and what the app does for its users. It replies `NO CHANGE`, or a short list of proposed
    changes, each with why it should bring in more tips.
    - `NO CHANGE` → continue the release; nothing else to do.
@@ -223,6 +243,12 @@ Top to bottom. Skip what Step 1 already shows as OK.
 Everything this pass changes is done and committed locally, nothing pushed: also prepare the site edits
 (E2 15a–15c: `apps.json`, page prose, screenshots, demo MP4/poster) in the site clone first, push them
 after `APPROVE`. Skip only when the pass changed nothing (Step 1 clean, no new commits).
+
+**Small release** (Step 2): no reviewer. The lead checks instead and writes the result in the G21 table: a
+public-clean grep over `git diff v<last>..HEAD` and the notes (emails, tokens, home paths, hostnames, employer names,
+notification topics), version consistency (source, CHANGELOG, notes, `apps.json`), the `fixes` page naming each
+user-noticeable `### Fixed` line, and a clean Step 1. A clean self-check unlocks the pushes as `APPROVE` does; any
+doubt → run the reviewer below.
 
 8a. Spawn ONE reviewer subagent with `model: "fable"` (the user approved fable for this step on
     2026-10-30; one app at a time, never a fan-out). Give it the whole diff of this pass: code since the
@@ -441,6 +467,12 @@ how-to: its `README.md`, `docs/design.md`, `CLAUDE.md`. Skip when the app has no
 ### G. Wrap-up
 
 17. Update the user's memory note for the app: current version, release date, new gotchas.
+17a. **QA history** (`~/.local/share/padina-qa/<app>/history.jsonl`; append command: padina-qa skill § QA history): one `release` line
+    `{"date":"YYYY-MM-DD","kind":"release","version":"X.Y.Z","range":"v<prev>..vX.Y.Z","level":"<level of the round that covered it, or none>","areas":["<changed source folders>"],"summary":"<one line>"}`,
+    plus one `escape` line per `### Fixed` line of this version whose bug shipped in an earlier release (not one made
+    and fixed since the last tag): `{"date","kind":"escape","version":"<first release with the bug>","fixedIn":"X.Y.Z","areas":["<path prefix the fix commit changed>"],"summary"}`
+    (areas from `git show --stat <fix sha>`; reuse area names already in the file). Escapes make the next QA of
+    that area one level deeper, so do not skip them.
 18. **Obsidian Mac inventory** (personal vault `~/Obsidian/Padina`, `mac-app-inventory` conventions): update
     `Setup/Mac/Apps/<Category>/<App>.md` (find it with `grep -rli <app> ~/Obsidian/Padina/Setup/Mac`) — version, "Last
     updated", `updated:` frontmatter, a dated Changelog line, and any system pieces the release installs

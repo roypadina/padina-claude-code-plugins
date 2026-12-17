@@ -334,5 +334,17 @@ nf=$(ls "$here"/agents/*.md | wc -l | tr -d ' ')
 opus=$(grep -l '^model: opus$' "$here"/agents/*.md | xargs -n1 basename | tr '\n' ' ')
 [ "$opus" = "qa-sizer.md " ] && echo "ok   only qa-sizer runs on opus" || { echo "FAIL opus agents: $opus"; fail=1; }
 
+# 0.7.0: per-app QA history: format in the skill, location in the area file, read by the sizer
+sz=$here/agents/qa-sizer.md
+grep -q '^## QA history' "$sk" && grep -q 'history.jsonl' "$here/skills/padina-qa/references/area-padina.md" && grep -q 'tail -n 60 <history file>' "$sz" && grep -q '^- `Changes:`' "$sz" \
+  && echo "ok   QA history wired: skill format, area location, sizer reads it and writes a risk line per change" || { echo "FAIL QA history wiring"; fail=1; }
+ht=$(mktemp -d); app=$(grep -o "python3 -c 'import json,sys; print(json.dumps(json.loads(sys.argv\[1\])))'" "$sk" | head -1)
+if [ -n "$app" ]; then
+  eval "$app '{\"kind\": \"round\", \"found\": 0}'" >> "$ht/h.jsonl"; eval "$app 'not json'" >> "$ht/h.jsonl" 2>/dev/null
+  n=$(python3 -c 'import json,sys; print(sum(1 for l in open(sys.argv[1]) if json.loads(l)["kind"] == "round"))' "$ht/h.jsonl" 2>/dev/null)
+  [ "$n" = 1 ] && echo "ok   the documented history append writes one valid line and drops invalid JSON" || { echo "FAIL history append ($n lines)"; fail=1; }
+else echo "FAIL history append command not found in SKILL.md"; fail=1; fi
+rm -rf "$ht"
+
 [ $fail = 0 ] && echo "selftest: all ok" || echo "selftest: FAILED"
 exit $fail

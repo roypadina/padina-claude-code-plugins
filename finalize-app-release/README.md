@@ -35,6 +35,12 @@ forgotten — and a tap push that silently failed still upgrades your own Mac, s
   marketing site (`roypadina-apps/data/apps.json`, override `SITE_WORK`) is not behind the latest tag
   (skipped for apps not on the site or when the site repo is absent), and that the live app page's
   "What's new" (built from `CHANGELOG.md`) shows the latest tag.
+- **Release size** — before the bump it reads the diff since the last tag and the app's QA history (kept by
+  `padina-qa`). Commits no QA round covered go through `padina-qa` first (it sizes the QA itself). A small patch
+  release (only fixes, a small diff, no risky code, no docs or media change) drops the heavy steps: the Opus tip
+  review, the release review agent (a short self-check instead), demo re-render and site prose. CHANGELOG, signed
+  build, release notes, tap, Sparkle feed, site version and the local install always run. Each release, and each
+  shipped bug it fixes, is appended to the app's QA history, so the next QA of that area goes one level deeper.
 - **Sparkle in-app updates** — the recipe for adding Sparkle to an app (one shared EdDSA key, feed = the latest
   release's `appcast.xml`, cask `auto_updates true`); the state script flags a missing feed asset or an unsigned item.
   A Sparkle app's local install goes through its own updater (you click Check for Updates → Install Update,

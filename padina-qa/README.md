@@ -105,7 +105,12 @@ forensics, plans, batch/fix/review reports and run logs.
 
 - QA is sized first: one opus call (`qa-sizer`) reads the diff and picks `skip` (docs, config, one-liners: nothing runs),
   `light` (sonnet: targeted scenarios, one run, no forensics, no independent check, no fix-approval agents) or `full`
-  (every phase), with a short effort estimate in the ledger; you can override it.
+  (every phase), with a short effort estimate in the ledger; you can override it. A diff with no code skips without
+  the sizer.
+- Each app keeps a QA history (`history.jsonl` next to its round reports: rounds, releases and bugs that escaped to
+  users). An area with a recent escape gets one level more, an area with 3 clean rounds one level less (never below
+  `full` for data, permission, security, money or concurrency changes), and commits a round already covered are not
+  QA'd again.
 - scripts run the tests and decide pass/fail (`qa.sh`, `qa-runs.sh`); sonnet does everything else (tests, fixes,
   forensics, plans, reviews, checks); `model` is passed on every dispatch.
 - Fable only when you say yes for that run (default off), one agent at a time; no yes = sonnet.
@@ -140,6 +145,7 @@ note why in both READMEs. Deliberate drift as of 0.4.0:
 | "List the other units the change touches; each is its own run" | Not needed: one package per run | A run covers one app repo |
 | "Another engineer's unmerged QA branch: tell the user" | Not ported | Single-user area |
 | Diagnostician agent renamed to avoid a clash with the plugin's new name | Still `qa-runner` | No clash here |
+| No QA history; the sizer reads only the diff | Per-app `history.jsonl` (rounds, releases, escapes) moves the level one step; no-code diffs skip without the sizer (0.7.0) | Roy, 2026-12-17: QA effort per app version must match the risk and learn from escapes. Port to the twin is a follow-up for a Reeco session (its QA units have no versioned releases, so the `release`/`escape` source differs) |
 | A ticket key in branch, run and commit names; its own data home; ticket-system probes in setup | Branch `qa/<topic>`, report history `~/.local/share/padina-qa/<app>/` | No tickets; Roy's ClaudWork layout |
 
 ## Self-test

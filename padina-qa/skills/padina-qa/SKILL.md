@@ -84,15 +84,45 @@ in the agent definitions — don't repeat them. A named running agent reads a ne
 
 One opus call (`qa-sizer`) reads the diff and picks the level; everything after it is sonnet. The level and a short
 estimate go in the ledger (`QA level:` line) and are shown to the user as one line; the user can override it, up or down.
-An explicit user request to QA the change caps `skip` at `light`; a `whole app` change is `full`.
+An explicit user request to QA the change caps `skip` at `light`; a `whole app` change is `full`. The app's QA history
+(§ QA history) moves the level by one step per area. Levels as a rule may name them: `skip` = L0, `light` = L1, `full` = L2.
 
 | Level | When | What runs |
 |---|---|---|
-| `skip` | docs, comments, formatting, config values, generated files, a one-liner with no new behaviour | Nothing past step 2a: no worktree, no agents. Ledger `DONE (skipped: <why>)`, one line to the user. |
+| `skip` | docs, comments, formatting, config values, generated files, a one-liner with no new behaviour | Nothing past step 2a: no worktree, no agents; the app's own unit tests and CI still run as usual. Ledger `DONE (skipped: <why>)`, a `round` history line, one line to the user. |
 | `light` | small change (≈ ≤150 source lines, ≤5 files), one flow, no data-format, persistence, permission, money or concurrency change | Phase 0 as written. No phase 1 forensics (so no `forensics.md` and no XFAIL-C; tell the architect). Phase 2: architect (sonnet), cap ~12 scenarios, one batch B1. Phase 3: one implementer run. Phase 4: one `full 1` + one `fast 3`, triage as written. No independent check A or B. Phase 5: the lead writes the short `fix-plan.md` in the normal format and a `reviews.md` line `APPROVED (lead, light)` before the fixer runs, `qa-fixer` (sonnet) fixes, the lead reads the commit (`git show`) instead of rnd-lead and reviewer; one full `qa.sh fast` per group. Phase 6: one `fast 3` + one `full 1`. Phase 7 as written, check column `not run (light)`. |
 | `full` | new feature, data-format, persistence, permission, money or concurrency change, >~400 source lines, several behaviours, `whole app` | All phases below, as written. |
 
 Upgrade `light` → `full` (log it, tell the user) when: more than 2 bug groups, a bug whose root cause is not visible in the diff, or a red old GUARD. Never downgrade a running round.
+
+## QA history (per app)
+
+One append-only file per app, `history.jsonl` in the report history dir (area profile § Report), so every sizing
+learns from earlier rounds and releases. One JSON object per line; never edit or reorder a line (a correction is a new
+line). Three kinds:
+
+- `round`: every sizing decision, `skip` included: `{"date":"YYYY-MM-DD","kind":"round","version":"<version under test>","range":"<baseline sha>..<to sha>","ref":"<branch under test>","pr":<PR number or null>,"level":"skip|light|full","areas":["..."],"found":<confirmed bugs, null for skip>,"summary":"<one line>"}`; `to` = the last commit the round tested (the QA worktree's HEAD, fixes included)
+- `release`: written by the release step: `{"date","kind":"release","version":"X.Y.Z","range":"v<prev>..vX.Y.Z","level":"<QA level that covered it, or none>","areas":[...],"summary"}`
+- `escape`: a bug users could hit in a released version, fixed later: `{"date","kind":"escape","version":"<first release with the bug>","fixedIn":"<version>","areas":[...],"summary"}`. The release step writes these from the version's `### Fixed` lines; never for a bug made and fixed between two releases.
+
+`areas` = repo-relative path prefixes: the deepest source folder (or the one file) that holds the change, e.g.
+`Sources/App/Sync`. A changed file is in an area when its path starts with it. Reuse an area already in the file when
+it covers the change, so names stay stable. Append, never with an editor:
+`mkdir -p <dir> && python3 -c 'import json,sys; print(json.dumps(json.loads(sys.argv[1])))' '<one JSON object>' >> <dir>/history.jsonl`
+(invalid JSON appends nothing).
+
+How sizing uses it (the sizer reads `tail -n 60`; no file = neutral, never "clean"):
+- **Escapes raise.** A changed file in an area with an `escape` line from the last 6 months → one level up
+  (`skip` → `light`, `light` → `full`), and the scenarios cover that area's escaped bugs first.
+- **A clean record lowers.** Every changed source file sits in an area with 3 or more `round` lines at
+  `light`/`full` with `"found": 0` and no `escape` line → one level down. A raise beats a lower. Never below `full` for a data-format, persistence, permission, security, money
+  or concurrency change, and never below `light` when the user asked for QA.
+- **Covered commits are not re-QA'd.** A commit is covered by a `light`/`full` `round` line since the last
+  `release` line when it is inside the line's `range` (`git rev-list <from>..<to>` lists it), or its
+  subject ends in `(#<n>)` and the line has `"pr": <n>` (squash merges get a new sha). Anything else, a missing object
+  included, is not covered. Version-bump-only commits need no QA. Baseline of the diff: a feature branch →
+  `origin/<repo base>...<branch>` as always; the change already on the base branch → the latest release tag, and the
+  lead gives the sizer the covered commits to leave out.
 
 ## Phase 0 — Setup + baseline (lead, ~10 min)
 
@@ -105,7 +135,8 @@ Upgrade `light` → `full` (log it, tell the user) when: more than 2 bug groups,
 2. Area profile § Setup (claims, run dir). Copy the ledger template to `<run dir>/ledger.md` (state ACTIVE),
    and copy `references/area-*.md`, `references/plan-format.md` and `templates/<stack>/STACK.md` into
    `<run dir>/ref/`: agents cannot read plugin paths, only the run dir.
-2a. **Size the QA.** Dispatch `qa-sizer` (`model: "opus"`; run dir, repo, repo base, branch under test, issue/PR, focus; nothing else) and read its `sizing.md`. Record `QA level:` and its estimate in the ledger and show the user one line (`QA level: light, ~10 scenarios, ~200k sonnet tokens: override?`). Do not wait for an answer unless the user already asked to be asked; an override wins. `skip` → § QA levels (stop here). `light`/`full` → continue.
+2a. **Size the QA.** Work out the baseline (§ QA history). The diff touches no code (only `*.md`, `docs/`, images,
+   `CHANGELOG.md`) and the user did not ask for QA → `skip` without the sizer. Otherwise dispatch `qa-sizer` (`model: "opus"`; run dir, repo, repo base, branch under test, baseline, the history file path, issue/PR, focus; nothing else) and read its `sizing.md`. Record `QA level:` and its estimate in the ledger and show the user one line (`QA level: light, ~10 scenarios, ~200k sonnet tokens: override?`). Do not wait for an answer unless the user already asked to be asked; an override wins. `skip` → § QA levels (stop here). `light`/`full` → continue.
 3. Worktree, after step 8's search (so you know about any earlier QA branch): `git -C <repo> worktree add --no-track -b qa/<topic> <run dir>/wt <base>` (`<base>` = the branch under test: the local branch when it is ahead of its remote (`git rev-list --count origin/<branch>..<branch>` > 0), else `origin/<branch>`; `<repo base>` below = the repo's default branch). When step 8 found a plan only on an unmerged QA branch that does not contain the change, still cut from the branch under test, then bring that QA branch's `docs/qa` and scenario tests in (merge or rebase) and say which in the ledger.
 4. Look at what each test target does before running anything (app-hosted, on-screen, network, GUI → excluded
    from qa.sh; on-screen ones become `screen` checks, § On-screen checks). Then the baseline: the stack's baseline command (STACK.md § Baseline: env scrub, counts, the
@@ -250,7 +281,9 @@ Round report (`references/report-format.md`): write `<run dir>/round.json` (judg
 recommendation, bugs from the ledger with the one-line root cause/fix lines and the independent check's verdict
 (`check`), PDs, risks, not covered, manual
 checks, the plain-language `tests` lines for every scenario that did not pass or has a bug, topic lines, `source`), then `python3 <skill dir>/scripts/qa-report.py <run dir>/round.json --history <history dir>`; exit 1 →
-fix the record (a refused judgement means the results do not support it). Publish the round page (area file
+fix the record (a refused judgement means the results do not support it). Append the round's `round` line to the QA
+history (§ QA history): `range` = baseline..the worktree's HEAD, `ref` and `pr` of the branch under test, `level` = the level the round
+ended at, `found` = confirmed bugs, `areas` = the change's areas plus each bug's. Publish the round page (area file
 § Report) with, beside it: flakes fixed, fable spend (and the sizing's estimate against the real agent count). Decisions to the user: push/PR of the `qa/<topic>`
 branch, PD defaults, open bugs. Tell the user plainly: the plan and the scenario tests only build up for the next change
 once this branch is merged into the repo's base; until then the next run stacks on it. Ledger state `WAITING` (or `DONE` once decided). Area profile § Setup

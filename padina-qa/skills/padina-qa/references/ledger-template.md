@@ -4,7 +4,8 @@ Run dir: <abs path>   Worktree: <abs path> (local branch `qa/<topic>` from <base
 Prior QA: <plans, QA branches, earlier runs found, or none>
 App repo: <abs path>   Lead session: <session name>   State: ACTIVE | WAITING (<on what>) | BLOCKED (<why>) | DONE
 Round: <n> (round 1 = first run on this app; an amendment run = previous round + 1)   Report history: <history dir>
-QA level: <skip | light | full> (sizer, opus; user override: <none | what>)   Estimate: <scenarios, batches, agent runs, ~sonnet tokens: rough>
+QA level: <skip | light | full> (sizer, opus | no-code skip; user override: <none | what>)   Estimate: <scenarios, batches, agent runs, ~sonnet tokens: rough>
+Diff baseline: <ref>   History: <n lines | none>; moved the level by <escape in <area> | clean record in <area> | nothing>   History line: <not yet | appended (round)>
 Budget: scenario cap <n>, batches <n>, fable cap 0 (off unless the user said yes for this run; spent <n>), independent check <sonnet | fable (user OK <when>) | not run (light)>   Lead model / ~tokens: <model / n>
 Fix base: <sha of the last commit before the first fix (set when phase 5 starts; check B diffs from it)>
 

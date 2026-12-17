@@ -87,7 +87,10 @@ planner, and say so in the report.
 
 ## Report
 - History dir (round reports, `references/report-format.md`): `~/.local/share/padina-qa/<app>/` (outside repos and
-  ClaudWork, so later rounds find earlier ones). Pages: `round-NN.html`, `index.html`.
+  ClaudWork, so later rounds find earlier ones). Pages: `round-NN.html`, `index.html`. The app's QA history
+  (SKILL § QA history) is `history.jsonl` in the same dir, not in the app repo: the repos are public with a protected
+  `main`, and a history commit per round or release would itself show up as an unreleased change. `finalize-app-release`
+  appends the `release` and `escape` lines.
 - Evidence: kept per run by `qa.sh` (`QA_EVIDENCE_MAX_KB`, default 5 MB per run) and copied per round into the
   history dir (scrubbed, 50 MB per round, the newest 5 rounds keep their files). `source.url` in `round.json` =
   `https://github.com/roypadina/<repo>` (test links at the round's commit; a local-only commit gives a dead link,
