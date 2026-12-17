@@ -297,7 +297,9 @@ after `APPROVE`. Skip only when the pass changed nothing (Step 1 clean, no new c
     Keep `desc` current. Sparkle apps carry `auto_updates true` (so `brew upgrade` skips a copy Sparkle
     already updated). New app → new cask from the template in the reference file. Add
     ``- `<token>` X.Y.Z`` under `### Changed` (new cask: `### Added`) in today's `## YYYY-MM-DD`
-    section of the tap's `CHANGELOG.md` (create the section at the top, below `## [Unreleased]`).
+    section of the tap's `CHANGELOG.md` (create the section at the top, below `## [Unreleased]`). A second
+    release of the same cask on the same day adds its own line above the earlier one; never replace that line
+    (PullPing 0.13.3 + 0.14.0, 2026-12-17).
 13. Tap `README.md`: the app has a row in the Casks (or Formulae) table and its description names the
     current headline features.
 14. `brew style ~/Code/Padina/homebrew-tap/Casks/<token>.rb` clean (the file path — `brew style roypadina/tap/<token>`

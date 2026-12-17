@@ -7,6 +7,11 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-17
+
+### Changed
+- finalize-app-release 0.9.20: a second same-day release of a cask adds its own tap CHANGELOG line instead of replacing the earlier one.
+
 ## 2026-12-15
 
 ### Added
