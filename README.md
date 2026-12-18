@@ -161,7 +161,8 @@ stamps a clean result, so the next run skips the review when nothing changed. It
 that vanish in GitHub dark mode, keeps each app's demo GIF and site video current, has Opus review the in-app tip popup (changes only with
 your OK), ships an in-app Guide + What's New kit and checks its version stamps, updates Sparkle apps through their own updater, and puts one review
 agent over the whole pass before anything public is pushed. A small patch release skips the heavy reviews and
-renders, and every release is logged in the app's QA history for `padina-qa`. Run on this marketplace,
+renders, and every release is logged in the app's QA history for `padina-qa`. New or changed settings must reach the
+anonymous usage report (booleans and ranges only) and the relay's allow-list. Run on this marketplace,
 it does the same for a plugin change: version bump, CHANGELOG line, READMEs, wiki page and the
 installed copy on every Claude profile.
 

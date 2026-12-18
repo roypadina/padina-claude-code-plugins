@@ -41,6 +41,11 @@ forgotten — and a tap push that silently failed still upgrades your own Mac, s
   review, the release review agent (a short self-check instead), demo re-render and site prose. CHANGELOG, signed
   build, release notes, tap, Sparkle feed, site version and the local install always run. Each release, and each
   shipped bug it fixes, is appended to the app's QA history, so the next QA of that area goes one level deeper.
+- **Usage-data settings** — for apps that send the anonymous daily usage report, every setting added or changed in
+  a version must be in its settings snapshot (booleans, choices and count ranges only, never free text, names, paths,
+  URLs or ids), on the relay's allow-list and in the README Privacy text. The state script `GAP`s on a snapshot key the
+  relay would reject (it drops the whole report) and `WARN`s when new settings UI arrived but the snapshot did not
+  change. Apps without usage code are skipped. Cheap enough to run on small releases too.
 - **Sparkle in-app updates** — the recipe for adding Sparkle to an app (one shared EdDSA key, feed = the latest
   release's `appcast.xml`, cask `auto_updates true`); the state script flags a missing feed asset or an unsigned item.
   A Sparkle app's local install goes through its own updater (you click Check for Updates → Install Update,

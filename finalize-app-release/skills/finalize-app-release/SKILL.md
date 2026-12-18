@@ -72,7 +72,8 @@ finds the version source, tag, latest GitHub release and its assets, the cask or
 `~/Code/Padina/homebrew-tap`, tap README row, tap and wiki push state against the server,
 CHANGELOG/appcast top entry, README install line, screenshots with transparent pixels, the demo GIF
 (sources, UI drift since its last render, site video, orphan media), Ko-fi everywhere,
-stale mentions of the previous version, the support popup (B4b), and the installed copy in `/Applications`.
+stale mentions of the previous version, the support popup (B4b), the usage-data settings snapshot against the
+relay's allow-list (B6a), and the installed copy in `/Applications`.
 
 The script SKIPs any path outside `~/Code/Padina`, including a feature worktree in a ClaudWork folder.
 Run it on the shared clone: before the merge for the docs checks, after the merge for the release.
@@ -98,7 +99,7 @@ clone" GAP is false there (the wiki clone sits next to the shared clone); tag, r
   self-check instead, § C2), the demo re-render (4a), README, wiki and docs review beyond the pages that name the
   fixed behaviour (B4–B6), site prose, screenshots and social preview (15b–15c).
 - Never dropped: CHANGELOG, build-number bump, Guide stamps and the `fixes` page (4c), `app-work ready`, build, tests
-  and CI, the signing check, the `FEEDBACK_ENDPOINT` check, release notes with `SHA-256:`, the asset sha check, tap,
+  and CI, the signing check, the `FEEDBACK_ENDPOINT` check, the usage-settings check (B6a), release notes with `SHA-256:`, the asset sha check, tap,
   Sparkle feed, site version and deploy (15a, 15d), local install with the `env -i` relaunch, `pending-release reset`,
   the QA history lines (G17a), the Step 1 re-run and stamp.
 
@@ -225,6 +226,25 @@ Top to bottom. Skip what Step 1 already shows as OK.
    every page with the clone (`cmp` in a loop), not a remembered list: a late doc fix can touch one more page.
 6. **Other docs** that describe changed behaviour: `docs/*.md`, `MANUAL.md`, the repo `CLAUDE.md`,
    `.claude/skills/<app>/SKILL.md`. Where cheap, run what the docs claim (`--help`, CLI examples).
+6a. **Usage-data settings** — apps with the feedback kit (`UsageData.swift`, `sendIfDue`) send one anonymous report a day
+   with a settings snapshot (`usageSettings()` or `UsageSettings.snapshot`; backend: `app-feedback` skill). Every setting
+   added or changed in this version must be in it, so Roy can see whether it is used. Apps without usage code: skip
+   (Step 1 prints INFO, no GAP). Per new or changed setting:
+   - **Snapshot key**: a boolean, a fixed choice (`rawValue`) or a count range (`UsageData.bucket`). Never free text,
+     names, paths, URLs, hosts, topics or ids: for those send a derived boolean (`String(!x.isEmpty)`) or a bucketed count.
+   - **Relay allow-list**: add the key to `~/Code/Padina/app-feedback-relay/config/<slug>.json` and run
+     `bin/add-app <slug> config/<slug>.json` before the release ships; never remove keys older versions still send.
+     No file yet (AgentReminders, SmartHiddenBar) → create it first from `bin/add-app --show <slug>`: `add-app`
+     overwrites the whole KV entry, counts included. The relay rejects the WHOLE report on one unknown key, so a
+     missed key loses every report of the version.
+   - **Privacy text**: README `## Privacy` (and the in-app Usage Data text, if it lists fields) still covers the key. A
+     text that gives examples and links the function needs a new sentence only for a new kind of field.
+   Step 1 checks it: `GAP` for a snapshot key missing from the relay allow-list; `INFO` for keys new since the last
+   tag (check value types and privacy text); `WARN` when settings-like UI (`Toggle`, `Picker`, `Stepper`, `Slider`,
+   `@AppStorage`, AppKit checkboxes and pop-ups, `Defaults` keys) was added since the last tag but the snapshot did
+   not change — add the key, or say in G21 why none is needed (not a setting, or free text only). No WARN does not
+   clear the step: the WARN is silent when one key was added for two new settings, or a setting came in another
+   way. Walk this version's `### Added` / `### Changed` lines for settings. Costs a minute; a small release keeps it.
 
 ### C. Ko-fi — public repos
 
@@ -247,7 +267,7 @@ after `APPROVE`. Skip only when the pass changed nothing (Step 1 clean, no new c
 **Small release** (Step 2): no reviewer. The lead checks instead and writes the result in the G21 table: a
 public-clean grep over `git diff v<last>..HEAD` and the notes (emails, tokens, home paths, hostnames, employer names,
 notification topics), version consistency (source, CHANGELOG, notes, `apps.json`), the `fixes` page naming each
-user-noticeable `### Fixed` line, and a clean Step 1. A clean self-check unlocks the pushes as `APPROVE` does; any
+user-noticeable `### Fixed` line, no usage-settings `GAP`/`WARN` left unexplained (B6a), and a clean Step 1. A clean self-check unlocks the pushes as `APPROVE` does; any
 doubt → run the reviewer below.
 
 8a. Spawn ONE reviewer subagent with `model: "fable"` (the user approved fable for this step on
@@ -260,7 +280,8 @@ doubt → run the reviewer below.
     - **Look**: views each new image on white and on `#0d1117` (Step 1's dark previews), site images also on
       `#1c2243`, and the demo's first, mid-crossfade, last and poster frames.
     - **Security and privacy**: public-clean (no tokens, emails, hostnames, home paths, employer names or
-      notification topics in files, media or the new commits).
+      notification topics in files, media or the new commits). Usage-data snapshot keys new in this version
+      (B6a) send only booleans, choices or count ranges, and the README Privacy text covers them.
     - **Links and paths**: every image and link target exists; no orphan files (Step 1).
     - **Version consistency**: source, CHANGELOG, notes, `apps.json` (tag and cask come later; G20's Step 1
       re-run checks them).

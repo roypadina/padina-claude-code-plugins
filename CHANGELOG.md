@@ -7,6 +7,11 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-18
+
+### Added
+- finalize-app-release 0.11.0: usage-data settings step (B6a). For apps that send the anonymous daily usage report, every setting added or changed in a version must be in the settings snapshot (booleans, choices, count ranges; never free text, names, paths, URLs or ids), on the relay allow-list (`bin/add-app`) and in the README Privacy text. `release-state.sh` GAPs on a snapshot key the relay would reject (the relay drops the whole report), prints keys new since the last tag, and WARNs when settings UI (`Toggle`, `Picker`, `Stepper`, `Slider`, `@AppStorage`) was added but the snapshot did not change. Apps without usage code get an INFO. Kept on small releases and in the small-release self-check.
+
 ## 2026-12-17
 
 ### Changed

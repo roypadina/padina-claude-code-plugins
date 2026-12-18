@@ -1,6 +1,7 @@
 #!/bin/bash
 # release-state.sh — read-only snapshot of one app's release state: version everywhere, tag,
-# GitHub release, Homebrew tap, README/wiki/CHANGELOG, transparent screenshots, demo GIF + site video, Ko-fi, local install, last stamp.
+# GitHub release, Homebrew tap, README/wiki/CHANGELOG, transparent screenshots, demo GIF + site video, Ko-fi,
+# usage-data settings snapshot vs the relay allow-list, local install, last stamp.
 # A plugin marketplace repo (.claude-plugin/marketplace.json) gets its own checks instead: per plugin —
 # listed, version bumped after its last change, CHANGELOG line, READMEs, wiki page + Home + sidebar, and
 # the installed version in each Claude config dir — plus wiki push state and the site card.
@@ -9,9 +10,10 @@
 #   release-state.sh [repo-dir] --stamp    record "finalized" for the current state
 #
 # Prints OK / GAP / WARN / INFO lines and a summary. Always exits 0 — it reports, the agent decides.
-# Only network/side effects: `git fetch --tags`, `git ls-remote`, `gh` reads; dark previews in $TMPDIR/release-state-dark.
+# Only network/side effects: `git fetch --tags`, `git ls-remote`, `gh` reads, a relay KV read (`bin/add-app --show`) when the relay repo has no config for the app;
+# dark previews in $TMPDIR/release-state-dark.
 # Overrides: APPS_ROOT (where personal apps live), TAP_WORK (tap working copy), SITE_WORK (marketing-site
-# repo, default $APPS_ROOT/roypadina-apps), FAR_STATE_DIR (stamp dir), FAR_CLAUDE_DIRS (Claude config
+# repo, default $APPS_ROOT/roypadina-apps), RELAY_WORK (app-feedback-relay clone, default $APPS_ROOT/app-feedback-relay), FAR_STATE_DIR (stamp dir), FAR_CLAUDE_DIRS (Claude config
 # dirs whose installed plugin versions are compared, default ~/.claude ~/.claude-work2 ~/.claude3).
 
 OWNER=roypadina
@@ -189,6 +191,9 @@ if [ -n "$VER" ]; then
     PREV=$LATEST
   fi
 fi
+# Base of "this version" for the usage-settings check (PREV is reused later for a GitHub tag name):
+# unreleased commits on a tagged version → since that tag; a re-run on the release → since the one before.
+if [ "${AHEAD:-0}" -gt 0 ]; then UBASE=v$VER; else UBASE=${PREV:+v$PREV}; fi
 
 # ---------- GitHub release ----------
 REL_TAG=""; REL_DATE=""; ASSETS=""
@@ -513,6 +518,59 @@ else
     fi
   done
   info "guide $GC: tour $TN, news $NN ($NV stamped $VER, reviewedFor ${RF:-none}) — copy + renders reviewed in C2"
+fi
+
+# ---------- usage settings: the daily usage report's settings snapshot vs the relay's allow-list (SKILL § B6a) ----------
+# Apps with the feedback kit send `usageSettings()` / `UsageSettings.snapshot` once a day. The relay (app-feedback-relay,
+# KV app:<slug>) rejects the WHOLE report when one key is not on its list, so a key shipped before `bin/add-app` loses
+# every report of that version. Relay-only keys are fine (kept for older versions, or built in a loop).
+# shortcut: keys built in a loop ("style" + case) are not parsed, so a missing one cannot GAP; parse loops if one ever ships unlisted.
+RELAY=${RELAY_WORK:-$APPS_ROOT/app-feedback-relay}
+# stdin: Swift source → the keys the snapshot functions set ("k": … / x["k"] = …); -v body=1 prints the bodies instead.
+ukeys() { awk -v body="${1:-0}" '
+  !on && /func (usageSettings|snapshot)[^A-Za-z0-9_]/ { on=1; d=0; seen=0 }
+  on { if (body) print
+       l=$0; gsub(/"([^"\\]|\\.)*"/, "\"\"", l); o=gsub(/\{/, "{", l); c=gsub(/\}/, "}", l); d+=o-c; if (o) seen=1
+       s=$0; while (!body && match(s, /(^|[[,(])[[:space:]]*"[A-Za-z_][A-Za-z0-9_.]*"[[:space:]]*:/)) {
+         k=substr(s, RSTART, RLENGTH); sub(/^[^"]*"/, "", k); sub(/".*/, "", k); print k; s=substr(s, RSTART+RLENGTH) }
+       s=$0; while (!body && match(s, /\["[A-Za-z_][A-Za-z0-9_.]*"\][[:space:]]*=[^=]/)) {
+         k=substr(s, RSTART+2, RLENGTH); sub(/".*/, "", k); print k; s=substr(s, RSTART+RLENGTH) }
+       if (seen && d <= 0) on=0 }' | { [ "${1:-0}" = 1 ] && cat || sort -u; }; }
+if ! git grep -q 'sendIfDue' -- '*.swift' 2>/dev/null; then
+  info "usage settings: no usage-data code (feedback kit) — check skipped"
+else
+  UFILES=$(git grep -lE 'func usageSettings[^A-Za-z0-9_]|(enum|struct|extension) UsageSettings[^A-Za-z0-9_]' -- '*.swift' ':!*Tests*' ':!*tests*' 2>/dev/null)
+  UK=$(for f in $UFILES; do ukeys < "$f"; done | sort -u)
+  UN=$(printf '%s' "$UK" | grep -c .)
+  if [ "$UN" = 0 ]; then warn "usage settings: usage-data code but no snapshot keys parsed (files: ${UFILES:-none}) — check usageSettings() by hand"
+  else
+    UCFG=$(grep -lis "\"$OWNER/$SLUG\"" "$RELAY"/config/*.json 2>/dev/null | head -1); RK=""; RSRC=""
+    if [ -n "$UCFG" ]; then RK=$(jq -r '.settings | keys[]' "$UCFG" 2>/dev/null | sort -u); RSRC="${UCFG#"$RELAY"/}"
+    else
+      USLUG=$(git grep -hoE '(slug: |UsageData\.slug = )"[a-z0-9-]+"' -- '*.swift' ':!*Tests*' ':!*tests*' 2>/dev/null | grep -v '"app"' | head -1 | grep -oE '"[^"]+"' | tr -d '"')
+      [ -n "$USLUG" ] && [ -x "$RELAY/bin/add-app" ] && RK=$( (cd "$RELAY" && perl -e 'alarm shift; exec @ARGV' 40 bin/add-app --show "$USLUG") 2>/dev/null \
+        | jq -r '.settings | keys[]' 2>/dev/null | sort -u) && RSRC="relay KV app:$USLUG (no config/$USLUG.json in the relay repo)"
+    fi
+    if [ -z "$RK" ]; then warn "usage settings: $UN key(s) in the app, relay allow-list not found (${USLUG:-slug ?}) — $RELAY/bin/add-app --show <slug>"
+    else
+      UONLY=$(comm -23 <(echo "$UK") <(echo "$RK") | tr '\n' ' ')
+      [ -n "${UONLY// }" ] && gap "usage settings: key(s) not on the relay allow-list ($RSRC): ${UONLY% } — the relay rejects every report; add them with bin/add-app before the release" \
+        || ok "usage settings: $UN snapshot key(s), all on the relay allow-list ($RSRC)"
+    fi
+    if [ -n "$UBASE" ] && git rev-parse -q --verify "refs/tags/$UBASE" >/dev/null; then
+      OLDK=$(for f in $UFILES; do git show "$UBASE:$f" 2>/dev/null | ukeys; done | sort -u)
+      NEWK=$(comm -23 <(echo "$UK") <(echo "$OLDK") | tr '\n' ' ')
+      [ -n "${NEWK// }" ] && info "usage settings: new since $UBASE: ${NEWK% } — booleans/choices/buckets only, README Privacy text covers them"
+      UBODY_OLD=$(for f in $UFILES; do git show "$UBASE:$f" 2>/dev/null | ukeys 1; done)
+      UBODY_NEW=$(for f in $UFILES; do ukeys 1 < "$f"; done)
+      SETL=$(git diff -U0 "$UBASE"..HEAD -- '*.swift' ':!*Tests*' ':!*tests*' ':!docs' 2>/dev/null | grep -E '^\+[^+]' \
+        | grep -E '@AppStorage\(|Toggle\(|Picker\(|Stepper\(|Slider\(|register\(defaults|checkboxWithTitle|NSPopUpButton\(|NSSwitch\(| Key<' | grep -vE '^\+[[:space:]]*//')
+      if [ -n "$SETL" ] && [ "$UBODY_OLD" = "$UBODY_NEW" ]; then
+        warn "usage settings: $(echo "$SETL" | grep -c .) settings-like line(s) added since $UBASE, snapshot unchanged — each new or changed setting must be in it (§ B6a):"
+        echo "$SETL" | head -5 | cut -c1-140 | sed 's/^+[[:space:]]*/        /'
+      fi
+    fi
+  fi
 fi
 
 # ---------- local install ----------
