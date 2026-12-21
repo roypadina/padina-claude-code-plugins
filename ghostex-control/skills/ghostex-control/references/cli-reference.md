@@ -1,6 +1,6 @@
 # Ghostex CLI reference
 
-Every command in `ghostex --help` of Ghostex 10.40.0 (agent rows and new verbs re-checked on 12.0.0, 2026-11-25, and on 13.0.0, 2026-12-10), grouped, with a risk class. `gx` is the same
+Every command in `ghostex --help` of Ghostex 10.40.0 (agent rows and new verbs re-checked on 12.0.0, 2026-11-25, and on 13.0.0, 2026-12-10; changed rows re-read against the 13.10.1 help on 2026-12-21), grouped, with a risk class. `gx` is the same
 binary. `ghostex <command> --help` prints that command's usage and runs nothing (help gate in
 `server/src/ghostex_cli/mod.rs`); the commands with their own help pages are listed at the end.
 
@@ -29,12 +29,12 @@ printed `gx sessions` list.
 | `tag-session <id> <tag\|none>` | W | One tag per session |
 | `session-note read\|save --session-id id [--project-id id] [--note t] [--json]` | R / W | Note on the agent conversation |
 | `sleep <sel\|all> [--json]`, `wake <sel\|all> [--json]` | W | Never `all` |
-| `sleep-session\|pin-session <id> [true\|false]`, `park-session <sel> [true\|false] --json` | W | Raw flags |
+| `sleep-session\|pin-session <id> [true\|false]`, `park-session <sel> [true\|false] --json` | W | Raw flags. `pin-session <id> true --sidebar-order <n>` pins at a place (lower first) |
 | `kill \| k <sel\|all> [--json]` | X | Ends the process and any unfinished agent turn. Never `all` |
 | `close-session\|restart-session\|fork-session\|reload-session <id>` | X / W | Lifecycle by raw id |
 | `restore-previous-session --project-id id --session-id id [--json]` | W | Brings a closed session back as a new one |
-| `close-after-done <id>` | W | Toggle: close the pane when its command exits. Staff pick extension since 12.x, off by default (`closeAfterDoneEnabled`), refused while off, not in `--help` |
-| `delayed-send <id> (--delay-ms n \| --when-agent-finishes \| --when-all-agents-finish) \| --cancel` | W | Arms an Enter trigger. Staff pick extension, off by default (`delayedSendEnabled`) |
+| `close-after-done <id>` | W | Toggle: close the pane when its command exits. Optional extension since 12.x, off by default (`closeAfterDoneEnabled`, Settings > Extensions > Built-in on 13.10.1, agents may `settings set` it), refused while off, not in `--help` |
+| `delayed-send <id> (--delay-ms n \| --when-agent-finishes \| --when-all-agents-finish) \| --cancel` | W | Arms an Enter trigger. Optional extension, off by default (`delayedSendEnabled`, Settings > Extensions > Built-in on 13.10.1) |
 | `move-session-to-project <sel> --to <project> --json` | W | Moves a No project chat into a project |
 | `bring-back-fork <sel> [--json]` | W | Sends a fork's new turns back into its parent conversation |
 | `mark-session-unread <sel>` | W | |
@@ -60,7 +60,7 @@ Group edits go through the running app (Ghostex 10.36+).
 | `send-text <sel> <text>` | W | Types, no Enter, never signed |
 | `send-enter <sel>`, `send-key <sel> <key>` | W | Keys: `enter`, `ctrl-c`, `escape`, `tab`, arrows |
 | `send-message \| message \| msg <sel> <text>` | W | Text + Enter. From an agent session it appends a sender block; an unmatched first argument is taken as an agent id |
-| `read-text \| read-messages \| read-thread <sel> [--lines n] [--visible] [--json]` | R | Terminal text |
+| `read-text \| read-messages \| read-thread <sel> [--lines n \| --all] [--visible] [--json]` | R | Terminal text (default last 40 lines) |
 | `wait-for-text <sel> <regex> [--timeout-seconds n] [--interval-seconds n] [--lines n] [--json]` | R | Exit 1 on timeout or dead session |
 | `run-in-terminal --project-id id [--session-id id\|--cwd path] [--paste] [--json] (--command t \| -- cmd...)` | W | Runs in the project's Commands panel terminal, not in a session; `--paste` types without Enter |
 
@@ -105,15 +105,16 @@ Group edits go through the running app (Ghostex 10.36+).
 | Command | Risk | Notes |
 |---|---|---|
 | `needs-you add "<what>" [--detail t] [--command t] [--answer label]… [--recommended label] [--free-text] \| list [--all] \| done Q<n> \| drop Q<n>\|S<n>` | W | A step only the user can do, above the chat box; answer arrives as `Q<n>: Done`. Titles that start with run/type/paste… need a ``` block, link or `code` in `--detail`; questions need `--answer` (`needs-you --help`) |
-| `needs-you status "<what happened>" [--detail markdown]` | W | A short report that asks nothing, under Statuses in the Inbox (`S<n>`) |
-| `reminder add "<message>" (--in 2h \| --at "<time>") \| list [--all] \| cancel R<n>` | W | The message arrives in this chat at that time (wakes or reopens the session) |
+| `needs-you status "<what happened>" [--detail markdown (≤4000 chars)] [--link url] [--session ref]`; also `needs-you answer "<headline>" --detail markdown` | W | A short report that asks nothing, under Statuses in the Inbox (`S<n>`) |
+| `reminder add "<message>" (--in 30m\|2h\|1h30m\|3d \| --at "09:00"\|"tomorrow 08:30"\|ISO) [--session ref] \| list [--all] \| cancel R<n>` | W | The message arrives in this chat at that time (wakes or reopens the session) |
 | `question show <Q12\|G….Q12> [--json]` | R | One question whole by its tag |
 | `shown-command open <id>` | UI | Opens a No project terminal with a fixed Ghostex command typed in, not run (ids: `ghAuthLogin`, `claudeSwapInstall`, …; `shown-command --help`) |
-| `secret request --label t --reason t [--placeholder t] [--timeout-minutes N]` | W | Private card (chat view only); returns `{status:"saved", file, keep}` — read the file only inside the command; kept with no expiry unless the user picks 1 week / 1 month; at most 4 waiting per session; `secret guide` |
+| `secret request --label t --reason t [--placeholder t] [--timeout-minutes N (default 10, max 60)] [--session ref]` | W | Private card (chat view only); returns `{status:"saved", file, keep, next}` (`declined`/`timedOut`/`cancelled` exit 1; in a coordinator thread the card also shows in the coordinator's chat) — read the file only inside the command; kept with no expiry unless the user picks 1 week / 1 month; at most 4 waiting per session; `secret guide` |
 | `secret providers list\|add\|remove\|check` | R / N | 1Password accounts |
 | `message show <M12\|G….M12> \| list [--last N] [--grep t]` | R | The user's numbered messages |
 | `work item …`, `work topic`, `work next-tag` | W | Work panel items (`ghostex work --help`) |
-| `clear-command <sel> [--timeout s] [--no-wait] [--json]` | X | The agent's own `/clear`; refused while it works |
+| `clear-command <sel> [--timeout s] [--no-wait] [--json]` | X | The agent's own `/clear`; refused while it works, waits on you or has queued messages |
+| `compact-command <sel> [--timeout s] [--no-wait] [--json]` | X | The agent's own `/compact` (Claude Code, Codex), waits for it to finish; same refusals as `clear-command` (13.6+) |
 | `link add\|remove\|pin\|list …`, `link-session <sel> …` | W | Link a session to PRs / issues / tickets |
 | `project status [--computer n \| --all-computers] [--project-id id] [--json]` | R | Git state of the project on every computer |
 | `autopilot [status\|on\|off\|log …]` | R / W | Keeps sessions going while the user is away; only on request |
@@ -180,7 +181,7 @@ automations bd beads board browser browser-use computer-use spaceo cli editor-da
 feedback find f agents-orchestration generate-title guide manage-beads notify visual history h
 move-codex-session paired-device-seen ports resources quick-actions previous-sessions
 restore-previous-session saved-prompts session-chat-rpc server settings tailcat voice web
-needs-you reminder secret shown-command`
+needs-you reminder secret shown-command chief lead role cleanup docs media connectors wait agent-hooks acp-agents import-chats`
 
 For these, `--help` is handled by the command itself, not by the global gate. Pass a bare
 `<command> --help`, never `--help` mixed into a real invocation.

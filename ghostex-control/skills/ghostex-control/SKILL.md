@@ -10,9 +10,10 @@ persistent terminal session — through its `ghostex` CLI (`gx` is the same bina
 session, create terminal or agent sessions, type into them, read and wait on their output, and
 close only what you created.
 
-Checked against **Ghostex 13.0.0** (2026-12-10): the CLI help, the built-in guides (`ghostex agent-guide`,
-`ghostex <area> guide`), live runs, and the gxserver source (`github.com/maddada/Ghostex`, tag `v13.0.0`,
-`server/src/ghostex_cli/`). Marks: **[source]** read in the
+Checked against **Ghostex 13.10.1** (2026-12-21; first checked on 13.0.0, 2026-12-10): the CLI help, the
+built-in guides (`ghostex agent-guide`, `ghostex <area> guide`), the changelog 13.0.0–13.10.1, and read-only
+`settings get` runs. Statements marked 13.0.0 were not re-run on 13.10.1. The gxserver source
+(`github.com/maddada/Ghostex`, `server/src/ghostex_cli/`) was read at `v13.0.0`. Marks: **[source]** read in the
 code, **[help]** stated in `--help`, **[guide]** stated in `ghostex guide`, **[live]** seen on a
 running install, **[unverified]** not exercised live. The CLI help is the
 authority; when this file and `ghostex --help` disagree, the help wins and this file gets fixed.
@@ -102,22 +103,24 @@ aliases come from whichever `gx sessions` list was printed last on this machine 
 | New shell running a command | `create-session … --start`, then `send-text` + `send-enter` — recipe 5.1 (`--input` is refused from an agent session since 12.0.0) |
 | New agent session | `ghostex agents create <agentId> --title … --body-file <file>` — recipe 5.2 |
 | Wait for an agent's next reply (scripts, checks) | `ghostex agents wait-reply <ref> [--contains <text>] --timeout 300` (exit 1 on timeout) |
-| A step only the user can do (sudo, sign-in, phone tap) | `ghostex needs-you add "<what>" --detail "<why>" [--command "…"]`; answer arrives as `Q<n>: Done` |
+| A step only the user can do (sudo, sign-in, phone tap) | `ghostex needs-you add "<what>" --detail "<why>" [--command "…"]`; answer arrives as `Q<n>: Done`. A question or decision title needs `--answer` buttons (`--free-text` for open text); `--session <ref>` targets another session; verbs `add\|status\|answer\|list\|done\|drop` [help 13.10.1] |
 | A command that needs the user's password (sudo) | Recipe 5.8: `secret request` + `sudo -k -S`, or a terminal the user types it into |
 | Do something later | `ghostex reminder add "<what to check and do next>" --in 2h` (or `--at "09:00"`); it arrives in this chat as a new message, waking or reopening the session; `reminder list` / `reminder cancel R<n>` |
 | Report results | Short, no pictures: `ghostex needs-you status "<outcome>" --detail "<markdown>"`; longer: a Live page (`ghostex visual build <spec.json>` or own HTML, then `ghostex show <file.html>`); read `ghostex visual guide pages` first |
 | Open a page you built | `ghostex browser open <url>` (background tab in your own project, no focus change); driving it: `ghostex browser --help` |
 | A password, API key or token from the user | `ghostex secret request --label <what> --reason <why>` → owner-only file; read it only inside the command (`ghostex secret guide`, incl. the sudo recipe) |
 | Several agents under one lead | `ghostex coordinator create` / `promote` — read `ghostex coordinator guide` first |
-| A connected computer | `ghostex computers`; add `--computer <name>` to `sessions`, `agents create/list/types`, `coordinator start-thread` |
+| A connected computer | `ghostex computers`; add `--computer <name>` to `sessions`, `agents create/list/types/send`, `read-session-chat`, `read-text`, `show`, `coordinator start-thread` and the other session verbs, or use a ref `S…:P…:G…` from that computer (needs Agent access on for it). Never run `computer-code` or `computers add\|remove\|access` from a session: user's own terminal only [help 13.10.1] |
 | Type into a shell | `send-text <ref> '<text>'` then `send-enter <ref>` — recipe 5.3 |
 | Message an agent | `ghostex agents send <ref> '<text>'` (or `--body-file`) |
-| Same text or slash command to many sessions | No built-in verb (only `sleep`/`wake`/`kill` take `all`). Filter `agents list --all --json` with `jq`, then loop `queue-session-chat-prompt <ref> '<text>'`. From an agent session a slash command never runs in another session (section 6) |
+| Same text or slash command to many sessions | No built-in verb (only `sleep`/`wake`/`kill` take `all`). Filter `agents list --all --json` with `jq`, then loop `queue-session-chat-prompt <ref> '<text>'`. From an agent session a slash command never runs in another session (section 6). `ghostex broadcast on\|off\|status` is NOT multi-send: it is Broadcast mode (hides keys, emails, IPs on screen while the user streams; while on, never print them in full) |
 | Interrupt an agent | `ghostex interrupt-session-chat <ref>` (not a raw Escape) |
+| Compact / clear an agent's conversation | `ghostex compact-command <ref> [--no-wait]` / `clear-command <ref>` (the agent's own `/compact`, `/clear`; refused while it works, waits on you or has queued messages) [help 13.10.1] |
+| Pin a session at a place | `ghostex pin-session <id> true --sidebar-order <n>` (lower first) [help] |
 | Read a shell | `ghostex read-text <ref> --lines 40` |
 | Read an agent | `ghostex read-session-chat <ref> --last 2 --format text` |
 | Wait for output | `ghostex wait-for-text <ref> '<regex>' --timeout-seconds 120` (exit 1 on timeout or dead session) |
-| Rename | `rename-session <ref> '<title>'` (sidebar) / `rename-command <ref> '<title>'` (the agent's own `/rename`) |
+| Rename | `rename-session <ref> '<title>'` (sidebar, skips the user-rename check) / `rename-command <ref> '<title>'` (the agent's own `/rename`; records a user rename that then locks the name). A coordinator's thread renames itself with `ghostex coordinator rename-self "<title>"` first [guide 13.10.1] |
 | Sleep / wake / close | `ghostex sleep\|wake <ref> --json`; close an agent session with `ghostex agents close <ref>`, a shell with `ghostex kill <ref> --json` — your own sessions only |
 | Bring back a closed one | `previous-sessions --query <text> --json` → `restore-previous-session --project-id <P> --session-id <G> --json` |
 | Bell notification | `ghostex notify --title '<what>' [--body '<detail>']` (defaults to the calling session) |
@@ -164,8 +167,10 @@ ghostex send-text "$NEW" '<shell command>' >/dev/null && ghostex send-enter "$NE
   with no project it **adds that folder as a sidebar project** [source]. Re-checked on 13.0.0:
   `ghostex terminal --title X -- <cmd>` printed `ok:true`, but the row stayed `status: unknown`,
   `read-text` answered `session "…" does not exist`, the command never ran and the user saw no
-  terminal [live, source `actions/create.rs`: the CLI never starts it]. Ghostex's own launch note tells
-  agents to start lasting processes (dev servers, watchers) this way; use this recipe instead.
+  terminal [live, source `actions/create.rs`: the CLI never starts it]. **13.1.0 changelog: "`ghostex
+  terminal` starts the terminal and runs its command again" [changelog, not re-run on 13.10.1].** Until
+  you have seen it work live, keep using this recipe; Ghostex's own launch note tells agents to start
+  lasting processes (dev servers, watchers) with `terminal`.
 - A one-off command in the project's Commands panel terminal (not a session): `ghostex run-in-terminal
   --project-id "$PROJ" --command '<cmd>'` [help, unverified from an agent session].
 
@@ -173,8 +178,9 @@ ghostex send-text "$NEW" '<shell command>' >/dev/null && ghostex send-enter "$NE
 
 The sanctioned way for an agent to start another agent (since 12.0.0 the only one: recipe 5.1). It uses
 the configured launcher command, account, model, approvals and hooks, and marks the folder trusted in the
-agent's own records before launch, so no folder-trust dialog stops it [source] (Settings > Agents "Trust
-project folders automatically", `trustProjectFoldersAutomatically`, default on).
+agent's own records before launch, so no folder-trust dialog stops it [source] (Settings > Permissions > Everyday
+auto-approvals "Trust project and worktree folders", `trustProjectFoldersAutomatically`; default **off** in 13.10.1
+[help], read the value with `settings get`).
 
 ```bash
 ghostex agents types --json                       # .agents[] {agentId,name,command}: valid ids
@@ -303,11 +309,14 @@ sudo -k -S -p '' <command> < "$F"                    # the file replaces stdin: 
 ```
 
 - The card shows above the chat box, so the user sees it only in the chat view (not the terminal view);
-  tell them to switch. `declined` / `timedOut` exit 1; after `declined` don't ask again.
+  tell them to switch. `declined` / `timedOut` / `cancelled` exit 1; after `declined` don't ask again.
+  Wait is 10 min by default (`--timeout-minutes N`, max 60); `--session <ref>` puts the card on another
+  session's chat. In a coordinator's worker thread the card also forwards to the coordinator's main chat
+  (the thread shows a lock while it waits) [guide, help 13.10.1]. Result JSON: `{status:"saved",file,keep,next}`.
 - The file is owner-only and kept with **no expiry by default** (the card's Keep menu: no expiry, 1 week,
-  1 month) [guide 13.0.0]; `secret request --help` still says "deleted after 24 hours". Never print the
+  1 month) [guide + help 13.10.1; older notes saying "deleted after 24 hours" are stale]. Never print the
   value; delete the file when the task is done if the user does not want it kept.
-- At most 4 requests may wait per session [source `secret_requests/store.rs`].
+- Open-card limit per session: 4 [source 13.0.0, not stated in 13.10.1 help or guide; Roy's CLAUDE.md says 2]. Ask once per secret and reuse the file.
 
 **B. The user types it in a terminal** (no file, the agent never sees it):
 
@@ -340,8 +349,9 @@ ghostex kill "$T" --json >/dev/null                  # and `needs-you done Q<n>`
 - `create-session --input '<cmd>'` from an agent session (12.0.0+) →
   `Only your own devices can supply a raw launch plan or startup command.` Use recipe 5.1 (bare shell +
   `send-text`) for shell work and `agents create` for agents (5.2).
-- `ghostex terminal` / `gx t` is not a headless terminal: not started, and it may register a project.
-  Use `create-session --start` [source, live 13.0.0] — even though Ghostex's launch note recommends it.
+- `ghostex terminal` / `gx t` was not a headless terminal on 13.0.0: not started, and it may register a
+  project. Changelog 13.1.0 says it works again [not re-run]. Use `create-session --start` [source, live
+  13.0.0] until you have seen `terminal` start and run its command.
 - `create-session --group-id` without `--start` →
   `create-session --group-id needs --start: a terminal that has not started is not in the sidebar yet, so it cannot sit in a group.`
 - `create-session --cwd ""` → `create-session --cwd needs a folder.`
@@ -352,10 +362,12 @@ ghostex kill "$T" --json >/dev/null                  # and `needs-you done Q<n>`
   the sidebar x mid-turn) printed `killed 1`, then Ghostex relaunched it within seconds through its
   `__ghostex_restore_resume` path: the record stayed `lifecycleState: running` and
   `providerStateJson.zmxWireGeneration` went up by one per relaunch [live, 10.41.0]. `ghostex
-  close-after-done <G… id>` (close the pane when its command exits) and `delayed-send` are Staff pick
+  close-after-done <G… id>` (close the pane when its command exits) and `delayed-send` are optional
   extensions since 12.x, off by default and gone from `ghostex --help`: `close-after-done` answered
   `Close After Done is turned off on <computer>. Turn on the Close After Done Staff pick in Settings >
-  Extensions > Staff picks.` [live 13.0.0]. Don't turn it on unasked. Closing your own session belongs to
+  Extensions > Staff picks.` [live 13.0.0]. 13.10.1: the settings `closeAfterDoneEnabled` /
+  `delayedSendEnabled` sit under Settings > Extensions > Built-in (Staff picks / Experimental became Beta
+  in 13.8) and agents may `settings set` them [help]. Don't turn it on unasked. Closing your own session belongs to
   a close-out flow (5.5); whether a kill from inside still relaunches on 13.0.0 is [unverified].
 - `send-message` from an agent session signs the text; into a shell that breaks the command (5.3).
 - `send-text` and `send-enter` each print the whole session JSON (~60 lines) on success [live
@@ -370,9 +382,11 @@ ghostex kill "$T" --json >/dev/null                  # and `needs-you done Q<n>`
   agent session with GHOSTEX_SESSION_TOKEN set …`, and `agents send --as-user` is refused inside a
   session. Only the user's own terminal outside Ghostex sends as the user. `queue-session-chat-prompt`
   held the prompt until the running turn ended, then delivered it [live].
-- Session groups are a Power User Flag since 12.x (`allowSubprojectSessionGroups`, default `false`):
-  with it off the sidebar menu no longer offers Move to Group, but existing groups stay, and
-  `create-session-group`, `create-session --group-id … --start`, `move-session-to-group`,
+- Session groups sit behind `allowSubprojectSessionGroups` since 12.x (default `false`; 13.10.1 shows it
+  under Settings > Sidebar > Sidebar look, agents may `settings set` it only when asked):
+  with it off the sidebar menu no longer offers Move to Group, but existing groups stay (their menu
+  offers Remove from Group); `delete-session-group` closes its sessions, which head History and can be
+  restored. `create-session-group`, `create-session --group-id … --start`, `move-session-to-group`,
   `remove-session-from-group` and `delete-session-group` all worked from the CLI [live 13.0.0].
 - `agentSessionMode` (Native vs Terminal-based per agent) is `structured (Settings only)` and read-only
   for agents [live 13.0.0]: `settings get` reads it, only the user changes it (`settings open
@@ -406,7 +420,8 @@ ghostex kill "$T" --json >/dev/null                  # and `needs-you done Q<n>`
   (`terminalCopyOnSelect`, default `false`; theme; font) go through `ghostex settings set`; options
   with no row (`macos-option-as-alt`, `keybind`) go in that file outside the managed markers.
   Copy on select seems to work in Claude sessions only because Claude Code copies its own selection.
-- "Turn on Claude's hooks?" card on every chat ("can't read the status file Claude keeps for this
+- [13.0.0 mechanism, not re-checked on 13.10.1: the `useAgentHooks` text now says Ghostex "follows
+  [Claude, Codex, OpenCode] without hooks", and `agents` may `settings set` it.] "Turn on Claude's hooks?" card on every chat ("can't read the status file Claude keeps for this
   terminal", fallback reason `noSessionRecord` in `~/.local/state/ghostex/agent-hooks/hook-fallbacks.json`):
   with `useAgentHooks false` (hook-free tracking) Ghostex ties `~/.claude/sessions/<pid>.json` to a
   pane by walking up from the `claude` pid to `zmx run <S-P-G>`, and **only shells may stand in
@@ -432,7 +447,10 @@ match the installed version. Read the one for the job:
 | `ghostex visual guide visuals\|forms\|pages` | Charts, question forms and Live pages in the chat (`ghostex show`, `ghostex visual check`) |
 | `ghostex board guide` | The Project Board (`bd`, `ghostex board start-work`) |
 | `ghostex secret guide` | Asking for a secret; the sudo-password recipe (`sudo -n` first, then `secret request`, then `sudo -k -S -p '' <cmd> < <file>`) |
-| `ghostex needs-you --help`, `ghostex reminder --help` | The full to-do / status rules (titles, `--answer` buttons, refusals) and reminder time formats |
+| `ghostex needs-you --help`, `ghostex reminder --help` | The full to-do / status rules (titles, `--answer` buttons, refusals, 100 open to-dos per session) and reminder time formats (`--in 30m\|2h\|1h30m\|3d`, `--at "09:00"\|"tomorrow 08:30"\|ISO`; `--session`; fires within ~30 s, only while Ghostex runs) |
+| `ghostex docs [search <words>\|read <page>[#section]\|open]` | The installed version's own docs, offline (13.8+); the online guide may be newer |
+| `ghostex media guide` | Images/video generation (`media image\|edit\|video\|models\|status`); paid calls above $0.25 per call or $5 per day ask first; never pass `--yes` unasked |
+| `ghostex lead guide`, `ghostex role --help`, `ghostex chief --help`, `ghostex connectors guide`, `ghostex cleanup --help` | Leads (only when the user says "use ghostex leads command"), roles, Ghostex AI (`chief status\|guide\|send`; the rest user-only), connectors, disk/chat cleanup |
 | `ghostex spaceo guide`, `ghostex browser --help` | A Mac app on a hidden display; Ghostex browser panes. Chrome/Edge/Electron pages and desktop apps: the `cua-driver` skill |
 | `ghostex cli --help` | Index of all of the above |
 
@@ -446,8 +464,29 @@ keeps one tiny `ghostex` skill that only loads when the user types `/ghostex` an
 forms, visuals, other agents or Ghostex itself; never ask the user to run a `ghostex` command you can
 run, and put steps only they can do in `needs-you add`; never approve prompts or type passwords; ask for
 secrets with `secret request`; start lasting processes with `ghostex terminal --title <name> -- <cmd>`
-(broken from the CLI, see 5.1); link files by absolute path and copy images you show into Ghostex's image
+(broken from the CLI on 13.0.0, fixed per the 13.1.0 changelog, see 5.1); link files by absolute path and copy images you show into Ghostex's image
 folder. Those rules apply in addition to this skill.
+
+### 7.1 Verbs new or changed since 13.0.0 (help 13.10.1; read the write ones only on the user's request)
+
+- Read-only or safe: `image peek <path> [--max-edge px] [--text-only] [--json]` (cached, token-budgeted copy of
+  a screenshot plus OCR: use before reading a full-Retina image); `docs`; `computers`; `accounts [--json]`,
+  `accounts status`; `agent-hooks status`; `settings export|import --dry-run`; `read-text --all`;
+  `count-transcript-turns <ref>`; `export-transcript … --last-turns n`; `question show <Q12>`.
+- `wait --for <1s..8h> "<reason>" -- <program>` / `wait cancel`: for a local coordinator thread or GBot chat
+  that starts a long background task; pauses quiet reminders. `coordinator handoff` / `upgrade` / `rule` /
+  `panel` / `page` / `item now|step|ask|wait|delivered|done|…`: coordinator surface changes every release,
+  so run `ghostex coordinator --help --all` and `ghostex coordinator guide [chapter]` instead of trusting
+  remembered flags. `item done` takes `--headline`, `--note`, `--landed main|app|release|phone|posted|none`,
+  `--link`, `--link-purpose request|approved-design|preview|report=<url>`, `--no-status`, `--no-page`.
+- User-only or user-asked: `broadcast` (privacy mode, not multi-send), `slack post` (posts to the ticket's
+  Slack thread), `grokbot`, `automation-*` write verbs, `run-action` / `save-command` / `run-command`,
+  `agents switch-account` (Ghostex already moves sessions at a limit; run it only when asked; a busy session
+  is refused unless `--force`, which loses the turn), `accounts use-reset`, `accounts hub`, `app-update`,
+  `computer-code`, `computers add|remove|access`, `tools allowed|forget`, `import-chats`, mobile
+  `client-*` and `hold-sessions-awake`.
+- `agents create --server <profile>`; `lead start --worktree`; `start-thread --work large|focused|simple
+  --revision <v> --rule <n|default> --account <n|email|hub> --worktree --read-only --page "<title>"`.
 
 ## 8. Unverified (not exercised live)
 
