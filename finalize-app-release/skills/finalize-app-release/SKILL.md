@@ -317,7 +317,8 @@ doubt → run the reviewer below.
 10. Tag `vX.Y.Z` on the pushed commit and push the tag. Then
     `gh release create vX.Y.Z <zip> --repo roypadina/<Repo> --verify-tag --title vX.Y.Z --notes-file notes.md`
     (tag pushed first; never type a short or invented `--target` sha). Build and check the file first:
-    `{ echo "SHA-256: $SHA"; echo; awk -v v="## [X.Y.Z]" 'index($0,v)==1{f=1;next} /^## \[/{f=0} f' CHANGELOG.md; } > notes.md`
+    `{ echo "SHA-256: $SHA"; echo; awk '/^## \[X\.Y\.Z\]/{f=1;next} /^## \[/{f=0} f' CHANGELOG.md; } > notes.md`
+    (no dollar-zero in this file: the skill loader replaces it with the skill's argument, LanGuard 1.7.0)
     An HTTP 408 on the asset upload deletes the release but leaves the tag: rerun the same `gh release create` once.
     (extra assets such as `appcast.xml` go as separate arguments or a bash array, never one string in a variable — zsh does not split it and `gh` fails with "no matches found", ASH 1.22.1; three releases on 2026-11-14 shipped an empty body from a sed one-liner and needed `gh release edit`). Notes in house style: short and
     user-facing — one line for a small release, bullets with bold lead-ins for a bigger one; reuse the

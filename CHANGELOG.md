@@ -10,6 +10,11 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ### Changed
 - ghostex-control 0.4.0: checked against Ghostex 13.10.1 (was 13.0.0). Decision table: `needs-you` verbs and the `--answer` rule, `--computer` routing for more verbs (and never `computer-code` / `computers add` from a session), `ghostex broadcast` is a privacy mode not multi-send, `compact-command`, `pin-session --sidebar-order`, rename order for coordinator threads. Corrections: `secret request` retention is no expiry by default (the "24 hours" note is gone), results `cancelled`, `--session`, the card also shows in the coordinator's chat from a worker thread; `trustProjectFoldersAutomatically` default is now off and lives under Settings > Permissions; `close-after-done` / `delayed-send` settings moved to Settings > Extensions > Built-in; `ghostex terminal` is fixed per the 13.1.0 changelog (not re-run, recipe 5.1 stays). New section 7.1 lists verbs added since 13.0.0 (`docs`, `media`, `lead`, `wait --for`, `image peek`, coordinator `item` flags) with which are user-only; guides table adds `docs`, `media guide`, `lead guide`, `chief`.
 
+## 2026-12-22
+
+### Fixed
+- finalize-app-release 0.11.2: the release-notes command works when the skill is started with an app name (the skill loader replaced part of the command, which gave empty notes).
+
 ## 2026-12-18
 
 ### Added
