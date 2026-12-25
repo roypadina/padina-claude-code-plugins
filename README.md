@@ -130,7 +130,9 @@ These commands keep track of it:
   action, plus routines from the session worth turning into a reusable skill or command; brings
   every ticket it worked on up to date (summary comment, right state) and gives every leftover step
   one home (agent reminder, calendar event, todo task or ticket); acts only on what you pick. Then say `close`: it marks the session done (`claudwork done`, when present) and
-  closes the cmux pane — only its own, never someone else's.
+  closes the cmux pane — only its own, never someone else's. `/finish-session autorun` does all of
+  it while you are away: asks nothing, removes only its own provably merged branches and worktrees,
+  notes its decisions (and can notify you), then closes itself.
 
 **Requires** nothing. `jq`, `agent-reminders` and cmux are used when present.
 

@@ -1,6 +1,6 @@
 ---
-description: Close out this session — full recap, everything still open, un-done, un-cleaned, or owed to someone, with proposed actions; then "close" marks it done and closes this cmux pane or Ghostex session
-argument-hint: "[cleanup] [close] [force] [optional focus or extra notes]"
+description: Close out this session — full recap, everything still open, un-done, un-cleaned, or owed to someone, with proposed actions; then "close" marks it done and closes this cmux pane or Ghostex session. "autorun" does all of it with nobody watching - cleans, decides and closes by itself; "force" closes at once and cleans nothing
+argument-hint: "[autorun | force] [cleanup] [close] [optional focus or extra notes]"
 ---
 
 The user is about to close this session. Before they do, review the ENTIRE session and produce a
@@ -11,6 +11,9 @@ then says `close`, close the session (step 5).
 Arguments: $ARGUMENTS
 - First word `force` or `-f` → skip steps 1–4 and 5.1: no report, no checks, no questions. Run
   step 5.2 with the reply `Force-closed. Closing <what the dry run said>.`
+- First word `autorun` → nobody is there to answer. Follow "Autorun" below; the rest of the
+  arguments are notes. (`force` parks a session as it is, to come back to; `autorun` is for work
+  that is over.)
 - Contains the word `cleanup` → accepted for old habits; local cleanup now always runs in step 2b.
 - Contains the word `close` → after steps 1–3, close in the same turn (step 5) **only if nothing
   is left open**. Anything still open → show the report and wait; the user decides.
@@ -21,7 +24,7 @@ files and dirs (`/tmp`, `$TMPDIR`, throwaway research downloads and test fixture
 resources it made, local branches it created that are already merged (`git branch -d`, never `-D`,
 never a remote branch). Never delete on its own: anything under `~/ClaudWork/` (deliverables and
 artifacts stay; its regenerable data is only offered, below), anything needed to resume this session later (notes, handoff files, reports, configs it
-wrote), worktrees, other sessions' files, anything outside this machine. Unsure → it is not
+wrote), worktrees (`autorun` removes merged ones, through its script), other sessions' files, anything outside this machine. Unsure → it is not
 cleanup; list it as an open item.
 
 **Regenerable data** = leftovers this session made that cost disk but lose nothing when deleted,
@@ -51,6 +54,88 @@ machine. Rules in the user's CLAUDE.md or memory that say to never raise somethi
   list a PR as open or a branch as unmerged from memory.
 - Scope = things THIS session touched or created. Don't audit the whole machine or other sessions'
   work (an unknown worktree/branch is someone else's live workspace — leave it).
+
+## Autorun — `/finish-session autorun`
+
+The user is away: do the whole close-out alone, then close. Where this section and another step
+disagree, this section wins.
+
+**Ask nothing.** No AskUserQuestion, no form, no "Run which?", no "say close", no waiting for a
+reply. Run from the main session, in this order:
+
+1. **Review** — steps 1, 2 and 2b as written.
+2. **Settle the open items.** Do each one whose answer is clear from the session:
+   - Stop what this session started and nothing needs any more (Monitors, crons, loops, servers,
+     background agents and shells, only by the ids and PIDs this session started). A job whose
+     result is still wanted: let it finish, up to about 10 minutes; then stop it and note how to
+     start it again. Never stop a push, deploy or migration half way.
+   - Dismiss this session's own reminders that the work made moot. Give each leftover step its
+     home when that is a reminder, or an entry in the user's own calendar or todo app.
+   - Delete temp files and regenerable data this session made, without offering first, also inside
+     the work folder and `~/ClaudWork/`; deliverables there stay. A clone
+     goes only when its tree is clean, it has no stash, and every local branch is on its remote.
+   - Merged branches and worktrees: with the script below.
+   - Autorun gives no new permission. Never merge, publish, deploy, or push new work to finish
+     something. Send a message or change a ticket only where the user already approved that text
+     or that update; otherwise it is a note. Do not build skills; note the idea.
+3. **Decide the unclear ones.** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/autorun-note.py" settings`
+   prints the session name, the decision model and whether a notify command is set. If items are
+   left that the session does not answer, and a decision model is set (there, or in the user's
+   CLAUDE.md for this mode), start ONE subagent on that model — never a second one, and none when
+   nothing is undecided. Give it a numbered list with the facts of each item (what it is, who made
+   it, state, size, what is lost if it goes) and ask for `keep`, `remove`, `do` or `leave` per
+   item with a reason of a few words; it changes nothing itself. If it runs in the background, end
+   the turn with one line and go on here when its answer arrives. No decision model → decide
+   yourself. Still unsure → keep it. A `remove` or `do` never overrides the safety rules below.
+4. **Extreme case?** Stay open only when closing now does real harm:
+   - work that would be lost and has no safe place (first try to save it: a file in the work
+     folder; work left uncommitted in a repo or worktree is already on disk);
+   - a push, deploy or migration in flight that does not finish within about 10 minutes;
+   - a decision that cannot be undone and is really the user's: money, production, publishing
+     something new, someone else's data.
+   Then send one notification saying what is needed, write the same as the final message, and end
+   the turn without closing. Everything else is kept, noted and closed.
+5. **Record and notify.** Write the decisions in plain words, one line each, once per run. Use
+   `notify` only when at least one line is a judgement or something open: removed or kept on the
+   decision model's or your own judgement, kept because unsure, left open and where it lives, or
+   why the session stays open. All else is routine (finished work, merged branches and worktrees
+   removed, temp files deleted, another session's things left alone): then use `record`, which takes
+   no title and sends nothing.
+   ```
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/autorun-note.py" notify "<what happened, up to 40 characters>" <<'NOTE'
+   <the lines>
+   NOTE
+   ```
+   It puts the session name in front of the title. No notify command set: use the way the user's
+   CLAUDE.md gives for agent notifications, if it names one; else nothing is sent and the record
+   and the final message carry it. Never an urgent priority. A failed notification does not stop
+   the close.
+6. **Close** — step 5.2 now, without a reply from the user and without the `Closing
+   kills/orphans` question. The one-line reply becomes the final message: `Done:` lines, the
+   decisions, the `Disk:` total, then `Closing <what the dry run said>.` Where the dry run says
+   this window cannot be closed from here, say that in the final message, run only the `claudwork
+   done` part, and end the turn.
+
+**Safety rules — no exception, not even on the decision subagent's word:**
+- Branches and worktrees go ONLY through the script, one item per call, with the literal path or
+  name. Never by hand with `git worktree remove`, `git branch -d/-D` or `git push --delete`, never
+  `--force`, never in a loop over `git worktree list` or `git branch`:
+  ```
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/autorun-clean.py" remote-branch /abs/repo <name> --do
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/autorun-clean.py" worktree /abs/worktree --do
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/autorun-clean.py" branch /abs/repo <name> --do
+  ```
+  In that order, for the ones this session created. Add `--pr <n>` for the branch or worktree of a
+  PR this session handled, and for a worktree on a detached commit. It proves ownership, the
+  merge, a clean tree and no unpushed commits by itself, and prints `REMOVED`, `GONE` or
+  `KEEP …: <why>`. `KEEP` is final: note it, do not work around it. (A reason you can truly fix,
+  such as this session's own server still running in the folder, or the wrong `gh` account → fix
+  it and call once more.)
+- An unknown worktree, branch, file or process belongs to another live session: leave it, and do
+  not call the script on it.
+- `rm` only with literal absolute paths of things this session made: no variables, no wildcards.
+- Deliverables stay: notes, reports, scripts, research data, everything in the work folder that is
+  not regenerable.
 
 ## 1. Review the session
 

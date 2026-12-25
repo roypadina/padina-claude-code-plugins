@@ -22,7 +22,50 @@ what is waiting on you; at the end you close the window and something falls thro
 | `/session-recap [focus]` | Mid-session | Built for coming back cold after a long (overnight) session: the story so far (finished topics one line each, the current topic as a checklist of parts), what is running and *how* (background agent, other pane, workspace, session, cron), next steps, side findings and later-todos, and every question waiting on you — rewritten with enough context to answer on the spot (`reply 1A 2B`). Read-only. |
 | `/session-pause [sleep] [now \| 3m]` | Before a reboot, shutdown or sleep | Brings every background agent, shell, Monitor, cron, loop and Workflow the session started to a safe stop: unnamed subagents are told to stop after their current call and report where they are; named ones (which only read messages when their run ends) are stopped with `TaskStop` between calls, never inside a push/deploy/write. Records how to restart each in `~/.claude/session-pause/<session id>.md`, then says when it is safe. `sleep` keeps local background shells running; `now` skips the grace wait (default 5 min). |
 | `/resume-all [what happened]` | After the Mac slept, the network changed (Wi-Fi ⇄ LAN, VPN drop), or the account switched | Starts from the `/session-pause` record when there is one, then checks everything the session had running — background agents, shells, Monitors, crons, dev servers, port-forwards, auth, MCP — and restarts only what the disruption stopped, exactly as it was (same command, prompt, schedule). No plan changes; never repeats a push/post/deploy blind. Lists what needs you (reconnect `/mcp`, re-login), then continues the main task. |
-| `/finish-session [cleanup] [close] [force] [notes]` | Before closing | Recap, then every open, un-done, un-cleaned or owed item with a proposed action. Does what it is sure of without asking: deletes this session's own leftovers (temp files, merged local branches it created — never `~/ClaudWork`, never what you'd need to resume) and saves lessons learned to memory. Always lists what the session leaves on disk with sizes (work folder, downloads, builds; items ≥ 1 GB flagged) and offers to delete regenerable data — build outputs, packages, caches, re-fetchable downloads, pushed clones — while keeping notes, research data and scripts. Big items recorded while working (in `~/.claude/session-management/big-files/<session-id>.md`) are always included. Checks every ticket or task the session worked on (Jira, Linear, GitHub, Notion, todo apps — whatever tool is loaded) for a summary comment and the right state, and proposes the update; gives every leftover future step exactly one home — an Agent Reminders reminder, a calendar event, a todo task or a ticket, following your CLAUDE.md routing rules — created only when you pick it (tracker comments go out only after you approve the text). Proposes up to 3 routines from the session worth turning into a new skill or slash command (or a patch to an existing one) when they are likely to be reused elsewhere — built only if you pick them. Asks only about the rest — in Ghostex as one form (one question per item, plus "close after the picks?"), elsewhere as a numbered list — and never re-raises what you told it to ignore (`ignore 2` → `~/.claude/session-management/finish-ignore.md`). Then reply `close`: it re-checks the items, asks only about the `!` ones the close would kill or orphan (things still running, unsent drafts), marks the session done (`claudwork done`, when present) and closes the cmux pane or Ghostex session. `close` closes right after, but only if nothing else is open. `force` closes with no report or checks. (`cleanup` is still accepted; cleanup always runs now.) |
+| `/finish-session [autorun \| force] [close] [notes]` | Before closing | Recap, then every open, un-done, un-cleaned or owed item with a proposed action. Does what it is sure of without asking: deletes this session's own leftovers (temp files, merged local branches it created — never `~/ClaudWork`, never what you'd need to resume) and saves lessons learned to memory. Always lists what the session leaves on disk with sizes (work folder, downloads, builds; items ≥ 1 GB flagged) and offers to delete regenerable data — build outputs, packages, caches, re-fetchable downloads, pushed clones — while keeping notes, research data and scripts. Big items recorded while working (in `~/.claude/session-management/big-files/<session-id>.md`) are always included. Checks every ticket or task the session worked on (Jira, Linear, GitHub, Notion, todo apps — whatever tool is loaded) for a summary comment and the right state, and proposes the update; gives every leftover future step exactly one home — an Agent Reminders reminder, a calendar event, a todo task or a ticket, following your CLAUDE.md routing rules — created only when you pick it (tracker comments go out only after you approve the text). Proposes up to 3 routines from the session worth turning into a new skill or slash command (or a patch to an existing one) when they are likely to be reused elsewhere — built only if you pick them. Asks only about the rest — in Ghostex as one form (one question per item, plus "close after the picks?"), elsewhere as a numbered list — and never re-raises what you told it to ignore (`ignore 2` → `~/.claude/session-management/finish-ignore.md`). Then reply `close`: it re-checks the items, asks only about the `!` ones the close would kill or orphan (things still running, unsent drafts), marks the session done (`claudwork done`, when present) and closes the cmux pane or Ghostex session. `close` closes right after, but only if nothing else is open. `force` closes with no report or checks. (`cleanup` is still accepted; cleanup always runs now.) `autorun` does the whole close-out alone: see below. |
+
+### `/finish-session autorun` — nobody is watching
+
+It asks nothing and waits for no `close`. It reviews the session, deletes what the session made and
+nothing needs any more (temp files, regenerable data, stopped processes, its own obsolete
+reminders, merged branches and worktrees), settles the open items whose answer is clear, keeps what
+is not, notes its decisions and closes. It stays open only when closing would do real harm: work
+that cannot be saved anywhere, a push / deploy / migration that does not finish, or an irreversible
+decision that is yours (money, production, publishing something new, someone else's data).
+
+| | Use it when |
+|---|---|
+| `autorun` | The work is over and you are away: clean up, decide, close. |
+| `force` | You want the session parked as it is, to resume later: closes at once, checks and cleans nothing. |
+
+Branches and worktrees are removed one at a time by `scripts/autorun-clean.py`, which proves each
+case itself and keeps everything it cannot prove:
+
+- **This session's own:** git's creation time falls inside a tool call of this session that created
+  it by name, or it is the head of the PR this session handled (`--pr`).
+- **Merged:** contained in the remote default branch, or in the head of a merged GitHub PR (squash
+  and rebase merges; needs `gh`). A commit made after the merge keeps it.
+- **Worktree:** clean, not locked, no rebase under way, no process and no other recent session
+  working in it, no ignored file that exists only there. Never `--force`.
+- **Remote branch:** never a shared or protected one, never from a fork, never someone else's PR,
+  never one an open PR still uses.
+
+Settings, all optional, in `~/.claude/session-management/autorun.json`:
+
+```json
+{ "notify_command": "~/bin/notify-me", "decision_model": "opus" }
+```
+
+- `notify_command` — a shell command that gets the title as its last argument and the text on
+  stdin (ntfy, Slack, `osascript`, mail…). Called at most once per run, and only when a decision is
+  worth knowing. Not set: nothing is sent; the decisions are in the final message.
+- `decision_model` — the model of the one subagent that rules on unclear items. Not set: the
+  session decides by itself and keeps what it is unsure of.
+
+Every run is recorded in `~/.claude/session-management/autorun/<session-id>.md`. It works in any
+terminal; outside cmux and Ghostex it cannot close the window, says so and ends. Start the session
+in a permission mode that does not prompt, or a permission prompt will wait for you. Needs
+`python3`. `scripts/autorun-selfcheck.py` tests the scripts in throwaway repos.
 
 `close` works even after `/compact`: a `UserPromptSubmit` hook spots a reply that is only a close
 (`close`, `close it`, `1,3 then close` — not `close the PR`) and hands Claude the close steps again.
@@ -54,5 +97,6 @@ None for the recap and close-out. Optional:
   every turn end (`Stop` hook) and `claudwork done` runs on close, so a per-session work folder
   can keep its own last-update / status stamp. Absent → nothing runs.
 
-Every command is read-only until you approve an action, and all the gates in your own `CLAUDE.md`
+Every command except `/finish-session autorun` is read-only until you approve an action (apart from
+the sure local cleanup above), and all the gates in your own `CLAUDE.md`
 still apply.
