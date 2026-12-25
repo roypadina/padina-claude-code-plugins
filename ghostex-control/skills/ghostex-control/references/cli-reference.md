@@ -1,6 +1,6 @@
 # Ghostex CLI reference
 
-Every command in `ghostex --help` of Ghostex 10.40.0 (agent rows and new verbs re-checked on 12.0.0, 2026-11-25, and on 13.0.0, 2026-12-10; changed rows re-read against the 13.10.1 help on 2026-12-21), grouped, with a risk class. `gx` is the same
+Every command in `ghostex --help` of Ghostex 10.40.0 (agent rows and new verbs re-checked on 12.0.0, 2026-11-25, and on 13.0.0, 2026-12-10; changed rows re-read against the 13.10.1 help on 2026-12-21 and the 14.1.0 help on 2026-12-25), grouped, with a risk class. `gx` is the same
 binary. `ghostex <command> --help` prints that command's usage and runs nothing (help gate in
 `server/src/ghostex_cli/mod.rs`); the commands with their own help pages are listed at the end.
 
@@ -98,18 +98,18 @@ Group edits go through the running app (Ghostex 10.36+).
 | `accounts [--all] [--refresh] [--json]`, `accounts status` | R | Claude and Codex accounts, usage, resets |
 | `accounts use-reset <number\|email> [--agent claude\|codex] [--reset n] [--json]` | N | Spends a limit reset: only when the user asks |
 | `coordinator create\|promote\|list\|status\|start-thread\|link\|unlink\|rename-self\|rename\|resolve\|reopen\|…` | W | See `ghostex coordinator --help` and `ghostex coordinator guide`. Also `item`, `board`, `remember`, `set-goal`, `playbook`, `make-main` |
-| `computers [--json]` | R | Connected computers; `--computer <name>` on sessions/agents/coordinator verbs |
+| `computers [--json]` | R | Connected computers (`add\|remove\|access`: the user's own terminal only); `--computer <name>` on sessions/agents/coordinator verbs |
 
 ## User-facing helpers (12.0.0, 13.0.0)
 
 | Command | Risk | Notes |
 |---|---|---|
-| `needs-you add "<what>" [--detail t] [--command t] [--answer label]… [--recommended label] [--free-text] \| list [--all] \| done Q<n> \| drop Q<n>\|S<n>` | W | A step only the user can do, above the chat box; answer arrives as `Q<n>: Done`. Titles that start with run/type/paste… need a ``` block, link or `code` in `--detail`; questions need `--answer` (`needs-you --help`) |
-| `needs-you status "<what happened>" [--detail markdown (≤4000 chars)] [--link url] [--session ref]`; also `needs-you answer "<headline>" --detail markdown` | W | A short report that asks nothing, under Statuses in the Inbox (`S<n>`) |
+| `needs-you add "<what>" [--detail t] [--command t] [--answer label]… [--recommended label] [--answer-detail label=text]… [--free-text] \| list [--all] \| done Q<n> \| drop Q<n>\|S<n>` | W | A step only the user can do, above the chat box; answer arrives as `Q<n>: Done`. Titles that start with run/type/paste… need a ``` block, link or `code` in `--detail`; questions need `--answer`; 100 open per session (`needs-you --help`) |
+| `needs-you status "<what happened>" [--detail markdown (≤4000 chars)] [--link url] [--session ref]`; also `needs-you answer "<headline>" --detail markdown` | W | A short report that asks nothing, under Statuses in the Inbox (`S<n>`). In an ordinary chat only when the user asked |
 | `reminder add "<message>" (--in 30m\|2h\|1h30m\|3d \| --at "09:00"\|"tomorrow 08:30"\|ISO) [--session ref] \| list [--all] \| cancel R<n>` | W | The message arrives in this chat at that time (wakes or reopens the session) |
 | `question show <Q12\|G….Q12> [--json]` | R | One question whole by its tag |
 | `shown-command open <id>` | UI | Opens a No project terminal with a fixed Ghostex command typed in, not run (ids: `ghAuthLogin`, `claudeSwapInstall`, …; `shown-command --help`) |
-| `secret request --label t --reason t [--placeholder t] [--timeout-minutes N (default 10, max 60)] [--session ref]` | W | Private card (chat view only); returns `{status:"saved", file, keep, next}` (`declined`/`timedOut`/`cancelled` exit 1; in a coordinator thread the card also shows in the coordinator's chat) — read the file only inside the command; kept with no expiry unless the user picks 1 week / 1 month; at most 4 waiting per session; `secret guide` |
+| `secret request --label t --reason t [--placeholder t] [--timeout-minutes N (default 10, max 60)] [--ask-again] [--session ref]` | W | Private card (chat view only); returns `{status:"saved", file, keep, next}` (`declined`/`timedOut`/`cancelled` exit 1; in a coordinator thread the card also shows in the coordinator's chat) — read the file only inside the command; kept with no expiry unless the user picks 1 week / 1 month; a saved answer is reused for the same label within an hour; at most 4 waiting per session [source 13.0.0]; `secret guide` |
 | `secret providers list\|add\|remove\|check` | R / N | 1Password accounts |
 | `message show <M12\|G….M12> \| list [--last N] [--grep t]` | R | The user's numbered messages |
 | `work item …`, `work topic`, `work next-tag` | W | Work panel items (`ghostex work --help`) |
@@ -125,6 +125,8 @@ Group edits go through the running app (Ghostex 10.36+).
 | Command | Risk | Notes |
 |---|---|---|
 | `switch-project (--project-id\|--path\|--name) v` | UI | |
+| `project-folder add\|remove\|main <folder> (--project-id\|--path\|--name)` | W | A project's extra folders; only on request |
+| `relocate-project --project-id id --path dir` | W | Repoints a project whose folder is missing |
 | `add-project <path> [--name n] [--create-if-missing] [--workspace w]` | W | Net-new sidebar project |
 | `remove-project (--project-id\|--path\|--name) v` | X | Deletes session records; close sessions first |
 | `move-project`, `group-project`, `restore-recent-project` | W | |
@@ -159,6 +161,7 @@ Group edits go through the running app (Ghostex 10.36+).
 | `theme [read\|set k=v …\|undo\|redo\|history]` | R / W | Look settings as one change; only on request |
 | `extensions list\|catalog [--json]`, `extensions state <id> [--json]` | R | |
 | `extensions install\|install-local\|uninstall <id>`, `extensions state <id> --set k=v` | N / W | |
+| `server restart [--json]` | X | Never from a session to fix a problem |
 | `server status [--json]`, `server version`, `ports [--json]`, `resources [--json]` | R | |
 | `server start`, `server stop` | W | Control plane only |
 | `server stop-all` | X | Kills every tracked session |
@@ -181,7 +184,7 @@ automations bd beads board browser browser-use computer-use spaceo cli editor-da
 feedback find f agents-orchestration generate-title guide manage-beads notify visual history h
 move-codex-session paired-device-seen ports resources quick-actions previous-sessions
 restore-previous-session saved-prompts session-chat-rpc server settings tailcat voice web
-needs-you reminder secret shown-command chief lead role cleanup docs media connectors wait agent-hooks acp-agents import-chats`
+needs-you reminder secret shown-command chief lead role cleanup docs media connectors wait work cloud agent-hooks acp-agents import-chats`
 
 For these, `--help` is handled by the command itself, not by the global gate. Pass a bare
 `<command> --help`, never `--help` mixed into a real invocation.

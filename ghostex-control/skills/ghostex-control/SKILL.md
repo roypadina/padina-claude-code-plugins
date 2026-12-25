@@ -10,9 +10,11 @@ persistent terminal session — through its `ghostex` CLI (`gx` is the same bina
 session, create terminal or agent sessions, type into them, read and wait on their output, and
 close only what you created.
 
-Checked against **Ghostex 13.10.1** (2026-12-21; first checked on 13.0.0, 2026-12-10): the CLI help, the
-built-in guides (`ghostex agent-guide`, `ghostex <area> guide`), the changelog 13.0.0–13.10.1, and read-only
-`settings get` runs. Statements marked 13.0.0 were not re-run on 13.10.1. The gxserver source
+Checked against **Ghostex 14.1.0** (2026-12-25; first checked on 13.0.0, 2026-12-10): the CLI help, the
+built-in guides (`ghostex agent-guide`, `agents guide`, `secret guide`, `help guide`, `coordinator guide`), the
+14.0.0 and 14.1.0 release notes, read-only `settings get` runs and the launch note source at `v14.1.0`.
+`agents send` delivery (5.3) was tested live on 14.1.0 (2026-12-24); other live marks name their older
+version and were not re-run. The gxserver source
 (`github.com/maddada/Ghostex`, `server/src/ghostex_cli/`) was read at `v13.0.0`. Marks: **[source]** read in the
 code, **[help]** stated in `--help`, **[guide]** stated in `ghostex guide`, **[live]** seen on a
 running install, **[unverified]** not exercised live. The CLI help is the
@@ -103,19 +105,19 @@ aliases come from whichever `gx sessions` list was printed last on this machine 
 | New shell running a command | `create-session … --start`, then `send-text` + `send-enter` — recipe 5.1 (`--input` is refused from an agent session since 12.0.0) |
 | New agent session | `ghostex agents create <agentId> --title … --body-file <file>` — recipe 5.2 |
 | Wait for an agent's next reply (scripts, checks) | `ghostex agents wait-reply <ref> [--contains <text>] --timeout 300` (exit 1 on timeout) |
-| A step only the user can do (sudo, sign-in, phone tap) | `ghostex needs-you add "<what>" --detail "<why>" [--command "…"]`; answer arrives as `Q<n>: Done`. A question or decision title needs `--answer` buttons (`--free-text` for open text); `--session <ref>` targets another session; verbs `add\|status\|answer\|list\|done\|drop` [help 13.10.1] |
+| A step only the user can do (sudo, sign-in, phone tap) | `ghostex needs-you add "<what>" --detail "<why>" [--command "…"]`; answer arrives as `Q<n>: Done`. A question or decision title needs `--answer` buttons (`--free-text` for open text); `--session <ref>` targets another session; verbs `add\|status\|answer\|list\|done\|drop`; `--recommended <label>`, `--answer-detail "<label>=<text>"`; 100 open to-dos per session [help 14.1.0] |
 | A command that needs the user's password (sudo) | Recipe 5.8: `secret request` + `sudo -k -S`, or a terminal the user types it into |
 | Do something later | `ghostex reminder add "<what to check and do next>" --in 2h` (or `--at "09:00"`); it arrives in this chat as a new message, waking or reopening the session; `reminder list` / `reminder cancel R<n>` |
-| Report results | Short, no pictures: `ghostex needs-you status "<outcome>" --detail "<markdown>"`; longer: a Live page (`ghostex visual build <spec.json>` or own HTML, then `ghostex show <file.html>`); read `ghostex visual guide pages` first |
-| Open a page you built | `ghostex browser open <url>` (background tab in your own project, no focus change); driving it: `ghostex browser --help` |
+| Report results | Ordinary session: answer in the chat, however long. A Live page (`ghostex visual build <spec.json>` or own HTML, then `ghostex show <file.html>`; read `ghostex visual guide pages` first) or a `needs-you status` card only when the user asks or their instructions say so. A coordinator follows its guide, a thread its brief [guide 14.1.0] |
+| Open a page you built | Read `settings get agentPreviewBrowser`; `ask` → ask the user once (Ghostex browser or default) and offer to save it. Ghostex browser: `ghostex browser open <url>` (tab in your own project, never focused); driving it: `ghostex browser --help` [guide + help 14.1.0] |
 | A password, API key or token from the user | `ghostex secret request --label <what> --reason <why>` → owner-only file; read it only inside the command (`ghostex secret guide`, incl. the sudo recipe) |
 | Several agents under one lead | `ghostex coordinator create` / `promote` — read `ghostex coordinator guide` first |
-| A connected computer | `ghostex computers`; add `--computer <name>` to `sessions`, `agents create/list/types/send`, `read-session-chat`, `read-text`, `show`, `coordinator start-thread` and the other session verbs, or use a ref `S…:P…:G…` from that computer (needs Agent access on for it). Never run `computer-code` or `computers add\|remove\|access` from a session: user's own terminal only [help 13.10.1] |
+| A connected computer | `ghostex computers`; add `--computer <name>` to `sessions`, `agents create/list/types/send`, `read-session-chat`, `read-text`, `show`, `coordinator start-thread` and the other session verbs, or use a ref `S…:P…:G…` from that computer (needs Agent access on for it; Ghostex 10.44+ on both). Never run `computer-code` or `computers add\|remove\|access` from a session: user's own terminal only [help 14.1.0] |
 | Type into a shell | `send-text <ref> '<text>'` then `send-enter <ref>` — recipe 5.3 |
 | Message an agent | `ghostex agents send <ref> '<text>'` (or `--body-file`) |
 | Same text or slash command to many sessions | No built-in verb (only `sleep`/`wake`/`kill` take `all`). Filter `agents list --all --json` with `jq`, then loop `queue-session-chat-prompt <ref> '<text>'`. From an agent session a slash command never runs in another session (section 6). `ghostex broadcast on\|off\|status` is NOT multi-send: it is Broadcast mode (hides keys, emails, IPs on screen while the user streams; while on, never print them in full) |
 | Interrupt an agent | `ghostex interrupt-session-chat <ref>` (not a raw Escape) |
-| Compact / clear an agent's conversation | `ghostex compact-command <ref> [--no-wait]` / `clear-command <ref>` (the agent's own `/compact`, `/clear`; refused while it works, waits on you or has queued messages) [help 13.10.1] |
+| Compact / clear an agent's conversation | `ghostex compact-command <ref> [--no-wait]` / `clear-command <ref>` (the agent's own `/compact`, `/clear`; refused while it works, waits on you or has queued messages) [help 14.1.0] |
 | Pin a session at a place | `ghostex pin-session <id> true --sidebar-order <n>` (lower first) [help] |
 | Read a shell | `ghostex read-text <ref> --lines 40` |
 | Read an agent | `ghostex read-session-chat <ref> --last 2 --format text` |
@@ -179,7 +181,7 @@ ghostex send-text "$NEW" '<shell command>' >/dev/null && ghostex send-enter "$NE
 The sanctioned way for an agent to start another agent (since 12.0.0 the only one: recipe 5.1). It uses
 the configured launcher command, account, model, approvals and hooks, and marks the folder trusted in the
 agent's own records before launch, so no folder-trust dialog stops it [source] (Settings > Permissions > Everyday
-auto-approvals "Trust project and worktree folders", `trustProjectFoldersAutomatically`; default **off** in 13.10.1
+auto-approvals "Trust project and worktree folders", `trustProjectFoldersAutomatically`; default **off** in 14.1.0
 [help], read the value with `settings get`).
 
 ```bash
@@ -188,12 +190,13 @@ NEW=$(ghostex agents create claude --title "<task in 3-6 words>" --project-id "$
         --body-file /tmp/task.md | jq -r .globalRef)   # keep it for every later send/read/close
 ```
 
-- Flags [help 13.0.0]: `--project-id <id>` or `--path <folder>` (**adds that folder as a sidebar project**,
+- Flags [help 14.1.0]: `--project-id <id>` or `--path <folder>` (**adds that folder as a sidebar project**,
   creating it if needed — net-new, ask first); `--task <text>` or `--body-file <path|->`; `--model`,
   `--effort` (this session only); `--role "<line>"` (≤600 chars, re-injected after `/clear` or compaction;
   later `agents role set|show|clear`); `--computer <name>` (a connected computer); `--standalone` (when run by
   a coordinator: not one of its threads); `--allow-hidden` (only when the user named a hidden agent);
-  `--chrome` (Claude with Claude in Chrome); `--lead <ref|self>` (the session reports to a lead; only when
+  `--chrome` (accepted but changes nothing on 14.1.0: every Claude session gets Claude in Chrome tools unless
+  the user turned it off in Settings > Agents > Claude Code); `--lead <ref|self>` (the session reports to a lead; only when
   the user asks, see `ghostex agents link --help`).
 - No `--cwd` and no `--group-id`: cwd is the project folder; group it after with
   `ghostex move-session-to-group "$NEW" --group-id <G>`.
@@ -209,6 +212,10 @@ NEW=$(ghostex agents create claude --title "<task in 3-6 words>" --project-id "$
   [--group-id G] [--model m] [--effort e] [--account n|email] [--run-on local|docker|…]
   [--first-input-draft '<text>']` (`--first-input-draft` stages text unsent; `--no-project` instead of
   `--project-id` starts it in No project) [help, unverified].
+- Scripting the result: `ghostex agents create … 2>/dev/null | jq -rs '.[0].globalRef'`; merging stderr in
+  (`2>&1`) breaks `jq` [live 14.1.0].
+- Another project: `ghostex agents send --main-coordinator --project-id <id> '<need>'` reaches its main
+  coordinator; with none there the send stops until you pass `--if-none create|session` [help 14.1.0].
 
 Orchestrating several agents (delivery states, sentinels, verification, retries with
 `--request-id`, `--with-next` FYI notes, `wait-reply`): read `ghostex agents guide` and
@@ -222,7 +229,20 @@ Orchestrating several agents (delivery states, sentinels, verification, retries 
 | `send-enter <ref>` | Presses Enter |
 | `send-key <ref> <key>` | `enter`, `ctrl-c`, `escape`, `tab`, arrow keys |
 | `send-message <ref> '<text>'` | Types the text and presses Enter |
-| `agents send <ref> '<text>'` | Agent sessions: delivery at the next input boundary, `delivered/accepted/pending/queued` result |
+| `agents send <ref> '<text>'` | Agent sessions: delivery at the next input boundary, `delivered/accepted/pending/queued/held` result |
+
+**`agents send`, default mode, by target state** [live 14.1.0, Claude Code target]:
+
+- Idle → `delivered`, a new turn starts. Working → `delivered`, read at the next tool step.
+- Question or approval open → `pending`, nothing typed; it arrives after the answer. Do not send it again.
+- Asleep → woken. Closed → the same session reopens and gets it. Agent exited to a shell → `pending`,
+  queued; `ghostex agents reload <ref>` restarts the agent and it arrives.
+- **Half-typed text in the terminal input box is wiped.** Don't send into a session the user is typing in.
+- `--interrupt` presses Escape and skips the open-question hold; never use it on a session a person may be
+  answering.
+- Retry with the same `--request-id`: it is never typed twice and returns the current state. Read `ok` in the
+  JSON, not the exit status (an unknown target answers `"ok": false`).
+- `--with-next` holds an FYI until the recipient's next message [help 14.1.0].
 
 For a shell, use `send-text` + `send-enter`. A newline inside the `send-text` text is not Enter: it was
 dropped and the next `send-text` joined the same line, and `"<cmd>\n"` in double quotes types a literal
@@ -288,7 +308,8 @@ the `session-management` plugin's `/finish-session`), not to an ad-hoc `kill`.
 
 - `ghostex notify --title '<what finished>' --body '<one line>'` posts a row to the Notifications
   bell for your session [help]. Use it for long unattended work, not for every step.
-- Ghostex installs Claude Code hooks in `~/.claude/settings.json` (`agent-shell-notify.sh` from
+- `useAgentHooks` defaults to off: Ghostex follows Claude, Codex and OpenCode without hooks and asks before
+  turning one on [help 14.1.0]. With hooks on, Ghostex installs Claude Code hooks in `~/.claude/settings.json` (`agent-shell-notify.sh` from
   `~/.local/share/ghostex/hooks/` on SessionStart, UserPromptSubmit, Pre/PostToolUse, Notification,
   Stop, SessionEnd and more) and wraps your `statusLine` command with `agent-statusline.sh`, which
   still runs your own script [live]. They feed the sidebar status, the chat view and completion
@@ -312,11 +333,14 @@ sudo -k -S -p '' <command> < "$F"                    # the file replaces stdin: 
   tell them to switch. `declined` / `timedOut` / `cancelled` exit 1; after `declined` don't ask again.
   Wait is 10 min by default (`--timeout-minutes N`, max 60); `--session <ref>` puts the card on another
   session's chat. In a coordinator's worker thread the card also forwards to the coordinator's main chat
-  (the thread shows a lock while it waits) [guide, help 13.10.1]. Result JSON: `{status:"saved",file,keep,next}`.
+  (the thread shows a lock while it waits) [guide, help 14.1.0]. Result JSON: `{status:"saved",file,keep,next}`.
+- Same `--label` while its card is open waits on that card; within an hour of a saved answer (yours, or your
+  coordinator's in the project) it returns that file with `"reused":true`. Wrong value → `--ask-again`
+  [help 14.1.0].
 - The file is owner-only and kept with **no expiry by default** (the card's Keep menu: no expiry, 1 week,
-  1 month) [guide + help 13.10.1; older notes saying "deleted after 24 hours" are stale]. Never print the
+  1 month) [guide + help 14.1.0; older notes saying "deleted after 24 hours" are stale]. Never print the
   value; delete the file when the task is done if the user does not want it kept.
-- Open-card limit per session: 4 [source 13.0.0, not stated in 13.10.1 help or guide; Roy's CLAUDE.md says 2]. Ask once per secret and reuse the file.
+- Open-card limit per session: 4 [source 13.0.0, not stated in 14.1.0 help or guide; Roy's CLAUDE.md says 2]. Ask once per secret and reuse the file.
 
 **B. The user types it in a terminal** (no file, the agent never sees it):
 
@@ -365,7 +389,7 @@ ghostex kill "$T" --json >/dev/null                  # and `needs-you done Q<n>`
   close-after-done <G… id>` (close the pane when its command exits) and `delayed-send` are optional
   extensions since 12.x, off by default and gone from `ghostex --help`: `close-after-done` answered
   `Close After Done is turned off on <computer>. Turn on the Close After Done Staff pick in Settings >
-  Extensions > Staff picks.` [live 13.0.0]. 13.10.1: the settings `closeAfterDoneEnabled` /
+  Extensions > Staff picks.` [live 13.0.0]. 14.1.0: the settings `closeAfterDoneEnabled` /
   `delayedSendEnabled` sit under Settings > Extensions > Built-in (Staff picks / Experimental became Beta
   in 13.8) and agents may `settings set` them [help]. Don't turn it on unasked. Closing your own session belongs to
   a close-out flow (5.5); whether a kill from inside still relaunches on 13.0.0 is [unverified].
@@ -382,7 +406,7 @@ ghostex kill "$T" --json >/dev/null                  # and `needs-you done Q<n>`
   agent session with GHOSTEX_SESSION_TOKEN set …`, and `agents send --as-user` is refused inside a
   session. Only the user's own terminal outside Ghostex sends as the user. `queue-session-chat-prompt`
   held the prompt until the running turn ended, then delivered it [live].
-- Session groups sit behind `allowSubprojectSessionGroups` since 12.x (default `false`; 13.10.1 shows it
+- Session groups sit behind `allowSubprojectSessionGroups` since 12.x (default `false`; 14.1.0 shows it
   under Settings > Sidebar > Sidebar look, agents may `settings set` it only when asked):
   with it off the sidebar menu no longer offers Move to Group, but existing groups stay (their menu
   offers Remove from Group); `delete-session-group` closes its sessions, which head History and can be
@@ -404,7 +428,7 @@ ghostex kill "$T" --json >/dev/null                  # and `needs-you done Q<n>`
   page kit: copy the `--gx-*` tokens from `server/src/visual_pages/theme.rs` and the controls from
   `visual_pages/kit.rs`. A self-signed local build of Ghostex can't load the web runtime at all
   (amfid `-423` on the ad-hoc CEF): extension views need the official signed app.
-- `agents send` "delivered", "accepted", "pending" or "queued" means the text reached the session —
+- `agents send` "delivered", "accepted", "pending", "queued" or "held" means the text reached the session —
   not that the agent read it or finished.
 - `server stop-all` and Quit Ghostex & BG Service kill every session on the machine.
 - Codex 0.157+ draws full screen, so `read-text` of a Codex pane shows its current screen, not a
@@ -433,8 +457,8 @@ ghostex kill "$T" --json >/dev/null                  # and `needs-you done Q<n>`
 
 ## 7. Ghostex's built-in guides — route, don't duplicate
 
-**Since 12.0.0 the app bundles no skills** (`/Applications/Ghostex.app/Contents/Resources/CLI/skills/` is
-empty [live 2026-11-25]); the old `ghostex-agents`, `ghostex-cli`, `ghostex-help`, `ghostex-orchestrator` /
+**Since 12.0.0 the app's skills are guides** (`/Applications/Ghostex.app/Contents/Resources/CLI/skills/` holds
+only a tiny `ghostex` skill on 14.1.0); the old `ghostex-agents`, `ghostex-cli`, `ghostex-help`, `ghostex-orchestrator` /
 `ghostex-coordinator`, `ghostex-visuals`, … skills are replaced by guides the CLI prints, so they always
 match the installed version. Read the one for the job:
 
@@ -442,36 +466,36 @@ match the installed version. Read the one for the job:
 |---|---|
 | `ghostex agent-guide` | What an agent in Ghostex can do (chat visuals, browser, other agents, secrets, needs-you) |
 | `ghostex agents guide` (+ `agents --help --all`) | Launching, messaging, waiting on and verifying other agents; reading another thread; renaming; stuck sessions (`accounts`, `agents switch-account`, `agents reload`) |
-| `ghostex coordinator guide` | You are, or are asked to become, a coordinator (`ghostex coordinator status`) |
-| `ghostex help guide`, `ghostex guide [overview\|features\|settings\|hotkeys]` | "How does Ghostex do X", changing a setting, theme or hotkey for the user |
+| `ghostex coordinator guide [chapter]` | You are, or are asked to become, a coordinator (`ghostex coordinator status`) |
+| `ghostex help guide`, `ghostex guide [overview\|features\|settings\|hotkeys\|connectors]` (says where the downloaded guide is, to grep) | "How does Ghostex do X", changing a setting, theme or hotkey for the user |
 | `ghostex visual guide visuals\|forms\|pages` | Charts, question forms and Live pages in the chat (`ghostex show`, `ghostex visual check`) |
 | `ghostex board guide` | The Project Board (`bd`, `ghostex board start-work`) |
 | `ghostex secret guide` | Asking for a secret; the sudo-password recipe (`sudo -n` first, then `secret request`, then `sudo -k -S -p '' <cmd> < <file>`) |
+| `ghostex work --help` | Work items and the session Topic (`coordinator item` is the same command) |
 | `ghostex needs-you --help`, `ghostex reminder --help` | The full to-do / status rules (titles, `--answer` buttons, refusals, 100 open to-dos per session) and reminder time formats (`--in 30m\|2h\|1h30m\|3d`, `--at "09:00"\|"tomorrow 08:30"\|ISO`; `--session`; fires within ~30 s, only while Ghostex runs) |
-| `ghostex docs [search <words>\|read <page>[#section]\|open]` | The installed version's own docs, offline (13.8+); the online guide may be newer |
+| `ghostex docs [search <words>\|read <page>[#section]\|open]` | The public docs (ghostex.dev/docs); the online guide may be newer than the installed app |
 | `ghostex media guide` | Images/video generation (`media image\|edit\|video\|models\|status`); paid calls above $0.25 per call or $5 per day ask first; never pass `--yes` unasked |
 | `ghostex lead guide`, `ghostex role --help`, `ghostex chief --help`, `ghostex connectors guide`, `ghostex cleanup --help` | Leads (only when the user says "use ghostex leads command"), roles, Ghostex AI (`chief status\|guide\|send`; the rest user-only), connectors, disk/chat cleanup |
 | `ghostex spaceo guide`, `ghostex browser --help` | A Mac app on a hidden display; Ghostex browser panes. Chrome/Edge/Electron pages and desktop apps: the `cua-driver` skill |
 | `ghostex cli --help` | Index of all of the above |
 
-No `install-skill` verb is left in `ghostex --help` [help 13.0.0]. An old
-`ghostex-*` folder left in `~/.agents/skills` by Agent Sync is stale: read the guide instead. The source
-keeps one tiny `ghostex` skill that only loads when the user types `/ghostex` and points to
-`ghostex agent-guide` [source].
+No `install-skill` verb is left in `ghostex --help` [help 14.1.0]. An old
+`ghostex-*` folder left in `~/.agents/skills` by Agent Sync is stale: read the guide instead. The one bundled
+`ghostex` skill points to `ghostex agent-guide`.
 
-**What Ghostex tells every agent it starts** (appended to the system prompt, `server/src/agents/ghostex_note.rs`,
-13.0.0): "You are running inside Ghostex …" → run `ghostex agent-guide` when the user asks for Live pages,
-forms, visuals, other agents or Ghostex itself; never ask the user to run a `ghostex` command you can
-run, and put steps only they can do in `needs-you add`; never approve prompts or type passwords; ask for
-secrets with `secret request`; start lasting processes with `ghostex terminal --title <name> -- <cmd>`
-(broken from the CLI on 13.0.0, fixed per the 13.1.0 changelog, see 5.1); link files by absolute path and copy images you show into Ghostex's image
-folder. Those rules apply in addition to this skill.
+**What Ghostex tells the agents it starts** (`server/src/agents/ghostex_note.rs` at `v14.1.0`): you run
+inside Ghostex → run `ghostex agent-guide` when the user asks for Live pages, forms, visuals, other agents or
+Ghostex itself, otherwise don't bring it up; never ask the user to run a `ghostex` command you can run; put
+steps only they can do in `needs-you add` (choices as `--answer`); never approve prompts or type passwords;
+ask for secrets with `secret request` and read a lock-linked secret file only inside the command that needs
+it. Ordinary sessions answer in the chat, Live pages only on request. Those rules apply in addition to this
+skill.
 
-### 7.1 Verbs new or changed since 13.0.0 (help 13.10.1; read the write ones only on the user's request)
+### 7.1 Verbs new or changed since 13.0.0 (help 14.1.0; run the write ones only on the user's request)
 
 - Read-only or safe: `image peek <path> [--max-edge px] [--text-only] [--json]` (cached, token-budgeted copy of
   a screenshot plus OCR: use before reading a full-Retina image); `docs`; `computers`; `accounts [--json]`,
-  `accounts status`; `agent-hooks status`; `settings export|import --dry-run`; `read-text --all`;
+  `accounts status`; `projects`; `project status` (git state on every computer); `agent-hooks status`; `settings export|import --dry-run`; `read-text --all`;
   `count-transcript-turns <ref>`; `export-transcript … --last-turns n`; `question show <Q12>`.
 - `wait --for <1s..8h> "<reason>" -- <program>` / `wait cancel`: for a local coordinator thread or GBot chat
   that starts a long background task; pauses quiet reminders. `coordinator handoff` / `upgrade` / `rule` /
@@ -483,7 +507,8 @@ folder. Those rules apply in addition to this skill.
   Slack thread), `grokbot`, `automation-*` write verbs, `run-action` / `save-command` / `run-command`,
   `agents switch-account` (Ghostex already moves sessions at a limit; run it only when asked; a busy session
   is refused unless `--force`, which loses the turn), `accounts use-reset`, `accounts hub`, `app-update`,
-  `computer-code`, `computers add|remove|access`, `tools allowed|forget`, `import-chats`, mobile
+  `computer-code`, `computers add|remove|access`, `tools allowed|forget`, `import-chats`, `cleanup`, `cloud`,
+  `move-project-folder`, `project-folder`, mobile
   `client-*` and `hold-sessions-awake`.
 - `agents create --server <profile>`; `lead start --worktree`; `start-thread --work large|focused|simple
   --revision <v> --rule <n|default> --account <n|email|hub> --worktree --read-only --page "<title>"`.

@@ -60,7 +60,7 @@ into (recipe 5.8).
 
 ### Works with Ghostex's own guides
 
-Ghostex 12 no longer bundles skills; it prints guides that always match the installed version
+Since Ghostex 12 the app's skills are mostly gone; it prints guides that always match the installed version
 (`ghostex agent-guide`, `ghostex agents guide`, `ghostex coordinator guide`, `ghostex help guide`,
 `ghostex visual guide`, `ghostex board guide`, `ghostex secret guide`). This plugin does not copy
 them. Its skill is the one Claude loads automatically; it carries the traps and the safety rules, and
@@ -69,9 +69,10 @@ browsers, secrets).
 
 ## Verified vs unverified
 
-Checked against Ghostex 13.0.0 (2026-12-10; first written against 10.40.0): the CLI help, the built-in
-guides, read-only commands, terminal and session-group round trips on a live install (an `agents create` →
-`agents close` round trip on 12.0.0), and the gxserver source on GitHub (tag `v13.0.0`). Behaviour that would need a mutating live run is marked
+Checked against Ghostex 14.1.0 (2026-12-25; first written against 10.40.0): the CLI help, the built-in
+guides, the 14.0.0 and 14.1.0 release notes, read-only commands and `agents send` delivery on a live install.
+Session, group and terminal round trips were last run on 13.0.0, and the gxserver source was read at tag
+`v13.0.0`. Behaviour that would need a mutating live run is marked
 **[unverified]** in the skill:
 
 - whether `agents create` leaves the user's focus where it was (`create-session --start` does);
