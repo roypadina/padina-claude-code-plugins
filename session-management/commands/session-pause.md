@@ -76,7 +76,8 @@ Nothing running → one line: `Nothing running — safe to <reboot|sleep>.` plus
   conversation shows it is in a push/publish/deploy phase, wait for that phase first.
 - **Background Bash** (main thread) → risky, or ends within the grace → let it finish. Otherwise:
   reboot → `TaskStop`; `sleep` → leave it running.
-- **Monitor** → `TaskStop`.
+- **Monitor** → `TaskStop`. Not one a plugin starts by itself with every session (PullPing's): leave
+  it, it comes back on resume without help.
 - **Cron** → `CronDelete`, so nothing fires before the reboot or on wake. **`/loop` /
   `ScheduleWakeup`** → `ScheduleWakeup` with `stop: true`.
 - **Agents in other panes/sessions** this session launched → **You**: run `/session-pause` there.

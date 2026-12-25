@@ -7,6 +7,9 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+### Fixed
+- session-management 0.13.1: the listener that the PullPing plugin runs in every session is no longer reported by `/finish-session` as something the close would kill, never stopped by `autorun`, and left alone by `/session-pause`.
+
 ### Changed
 - ghostex-control 0.4.0: checked against Ghostex 13.10.1 (was 13.0.0). Decision table: `needs-you` verbs and the `--answer` rule, `--computer` routing for more verbs (and never `computer-code` / `computers add` from a session), `ghostex broadcast` is a privacy mode not multi-send, `compact-command`, `pin-session --sidebar-order`, rename order for coordinator threads. Corrections: `secret request` retention is no expiry by default (the "24 hours" note is gone), results `cancelled`, `--session`, the card also shows in the coordinator's chat from a worker thread; `trustProjectFoldersAutomatically` default is now off and lives under Settings > Permissions; `close-after-done` / `delayed-send` settings moved to Settings > Extensions > Built-in; `ghostex terminal` is fixed per the 13.1.0 changelog (not re-run, recipe 5.1 stays). New section 7.1 lists verbs added since 13.0.0 (`docs`, `media`, `lead`, `wait --for`, `image peek`, coordinator `item` flags) with which are user-only; guides table adds `docs`, `media guide`, `lead guide`, `chief`.
 

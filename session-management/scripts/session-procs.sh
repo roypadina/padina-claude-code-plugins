@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 #
 # Lists the processes this Claude session started that are still running: everything under its
-# Bash tool shells (foreground and run_in_background), minus this check itself. MCP servers and
-# claude's own helpers are not listed. These die (or are orphaned) when the pane closes.
+# Bash tool shells (foreground and run_in_background), minus this check itself. MCP servers,
+# claude's own helpers and the PullPing plugin's listener (Claude Code starts it with every session
+# and again on a resume) are not listed. These die (or are orphaned) when the pane closes.
 # shortcut: a process started with `&`/nohup whose shell already exited is re-parented to launchd
 # and can't be traced back; those still come from the conversation.
 #
@@ -24,5 +25,5 @@ ps -A -o pid=,ppid=,etime=,command= | awk -v c="$c" -v me=$$ '
         for (p = me; p > 1; p = pp[p]) mine[p] = 1
         n = split(kids[c], top, " ")
         for (i = 1; i <= n; i++)
-            if (cmd[top[i]] ~ /shell-snapshots\/snapshot-/ && !mine[top[i]]) walk(top[i], "")
+            if (cmd[top[i]] ~ /shell-snapshots\/snapshot-/ && cmd[top[i]] !~ /pullping" live listen/ && !mine[top[i]]) walk(top[i], "")
     }'

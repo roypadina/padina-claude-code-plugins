@@ -65,7 +65,8 @@ reply. Run from the main session, in this order:
 
 1. **Review** — steps 1, 2 and 2b as written.
 2. **Settle the open items.** Do each one whose answer is clear from the session:
-   - Stop what this session started and nothing needs any more (Monitors, crons, loops, servers,
+   - Stop what this session started (a plugin's own monitor, like PullPing's, is not that: it comes
+     with every session and ends with it) and nothing needs any more (Monitors, crons, loops, servers,
      background agents and shells, only by the ids and PIDs this session started). A job whose
      result is still wanted: let it finish, up to about 10 minutes; then stop it and note how to
      start it again. Never stop a push, deploy or migration half way.
@@ -182,7 +183,8 @@ Only what applies to this session:
 - **Running things** — background shells, agents, Monitors, CronCreate/loops/ScheduleWakeup,
   port-forwards, preview/QA environments, local servers started this session. Should any be stopped?
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/session-procs.sh"` lists every process this session started
-  that still runs — each is a `!` item.
+  that still runs — each is a `!` item. A monitor a plugin starts by itself with every session
+  (PullPing's "new activity on a pull request this session handles") is never an item.
 - **Files** — temp/scratch files, work-folder leftovers, generated artifacts, debug logs.
 - **Disk** — always, even when everything else is clean. Start from the big-files ledger
   `~/.claude/session-management/big-files/$CLAUDE_CODE_SESSION_ID.md` if it exists (one line per
