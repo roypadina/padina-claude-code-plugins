@@ -13,6 +13,7 @@ Read it first. The app's pages live in its `GuideContent.swift` (found with `git
 ## Draft pages for a release
 
 1. Read `CHANGELOG.md` `## [Unreleased]` (or the top entry) and `git diff v<last tag>..HEAD --stat` of the app.
+   Never a page, line or `changed:` text about the Ko-fi / support card (finalize-app-release § B3); skip such bullets.
 2. For each `### Added` / `### Changed` bullet, propose ONE of:
    - **new page** — `GuidePage(news: "<slug>", introduced: "NEXT", …)`, one idea per page, at most 3 per release;
    - **update page `<id>`** — the feature already has a news page: `updated: "NEXT"` + a `changed:` line (≤ 90 chars,

@@ -55,6 +55,7 @@ Apps without a test target (`swiftc` builds) rely on this run, which is valid be
   case showing the fixed area. A page already stamped `NEXT` gets the next fixes added, not replaced. Internal-only
   fixes (CI, tests, logs nobody sees) are skipped; a release whose fixes are all internal sets
   `static let fixesReviewedFor = "X.Y.Z"` in `GuideApp`. A patch release with only fixes still gets the page.
+  The Ko-fi / support card is never listed, on this page or any other (finalize-app-release § B3).
 
 ## Behaviour (what users see)
 

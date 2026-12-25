@@ -72,7 +72,7 @@ finds the version source, tag, latest GitHub release and its assets, the cask or
 `~/Code/Padina/homebrew-tap`, tap README row, tap and wiki push state against the server,
 CHANGELOG/appcast top entry, README install line, screenshots with transparent pixels, the demo GIF
 (sources, UI drift since its last render, site video, orphan media), Ko-fi everywhere,
-stale mentions of the previous version, the support popup (B4b), the usage-data settings snapshot against the
+stale mentions of the previous version, a support or tip card mention in the newest CHANGELOG text (B3), the usage-data settings snapshot against the
 relay's allow-list (B6a), and the installed copy in `/Applications`.
 
 The script SKIPs any path outside `~/Code/Padina`, including a feature worktree in a ClaudWork folder.
@@ -95,16 +95,13 @@ clone" GAP is false there (the wiki clone sits next to the shared clone); tag, r
   lines and ≤5 source files changed; no data-format, persistence, permission, security, money or concurrency code;
   no change to README, `docs/` media, screenshots, `SupportPrompt*` or Guide pages beyond the `fixes` page and stamps.
   Anything else is a normal release. Tell the user one line: `<App> X.Y.Z: small release (<n> fixes, <lines> lines), QA <level>`.
-- A small release drops, each as a ⏭ "small release" row in G21: the B4b opus reviewer, the C2 fable reviewer (a
+- A small release drops, each as a ⏭ "small release" row in G21: the C2 fable reviewer (a
   self-check instead, § C2), the demo re-render (4a), README, wiki and docs review beyond the pages that name the
   fixed behaviour (B4–B6), site prose, screenshots and social preview (15b–15c).
 - Never dropped: CHANGELOG, build-number bump, Guide stamps and the `fixes` page (4c), `app-work ready`, build, tests
   and CI, the signing check, the `FEEDBACK_ENDPOINT` check, the usage-settings check (B6a), release notes with `SHA-256:`, the asset sha check, tap,
   Sparkle feed, site version and deploy (15a, 15d), local install with the `env -i` relaunch, `pending-release reset`,
   the QA history lines (G17a), the Step 1 re-run and stamp.
-
-Support popup first: an app with `INFO support popup` gets its B4b review now, before the bump, and its
-result goes to the user before anything else (B4b).
 
 - `WARN … commit(s) on HEAD since vX` with user-visible changes → a release is due. Patch for fixes,
   minor for features, minor for a breaking change before 1.0, major after. Docs- or CI-only changes →
@@ -148,7 +145,11 @@ Top to bottom. Skip what Step 1 already shows as OK.
 
 ### B. Docs — every app
 
-3. **CHANGELOG.md** — required for every version built and every release, also patch and
+3. **CHANGELOG.md** — **never announce the Ko-fi / support card** (Roy, 2026-12-25): no line about it here, in the
+   release notes, appcast, in-app What's New or `fixes` page, tap CHANGELOG or the site. A version with nothing else
+   to list gets one neutral, true line (`Maintenance release: small internal fixes`). A card-only change never
+   causes a release; it goes out with the next one. Step 1 GAPs on a mention in `[Unreleased]` or the top entry.
+   The entry is required for every version built and every release, also patch and
    pre-releases: add `## [X.Y.Z] - YYYY-MM-DD` with `### Added / Changed / Fixed / Removed`
    (Keep a Changelog, as LanGuard). Keep the file's existing heading style if it has one. No file →
    create it once, seeded from past releases (`gh release list`, `gh release view <tag> --json body`),
@@ -170,38 +171,13 @@ Top to bottom. Skip what Step 1 already shows as OK.
    - **A feature is removed or renamed, or a demo is replaced** → delete the old gif/mp4/webp and every
      reference to it (repo, wiki, site `static/screenshots/<slug>/`, `apps.json`, page): no orphans left.
    - A real recording without `docs/demo/` (LanGuard) is re-recorded by hand under the same names.
-4b. **Support popup** — the in-app Ko-fi tip popup, rolling out to every app one by one (MeetAlert first:
-   `Sources/MeetAlert/SupportPrompt.swift`, a "receipt" of what the app did for the user). Step 1 prints it as
-   `INFO support popup <file>`, found by a source file named `SupportPrompt*`, so every app keeps that name.
-   **Run it first, before the version bump, CHANGELOG and docs (right after the code is done, Step 2), so
-   approved changes ship in the same version — never in a follow-up release.** Ask the user its result before
-   any other release work; the release waits for their answer (autopilot or "go all the way" included: those
-   cover release steps, not popup wording). Approved changes then go into this version's code, tests and
-   CHANGELOG like any other change.
-   On every version, spawn ONE reviewer with `model: "opus"` whose only goal is more tips without annoying
-   users. Exception: a small release (Step 2) with no `SupportPrompt*` change since the last tag skips it. Give it the popup source (text, look, motion, trigger and ask rules), this version's CHANGELOG
-   section and what the app does for its users. It replies `NO CHANGE`, or a short list of proposed
-   changes, each with why it should bring in more tips.
-   - `NO CHANGE` → continue the release; nothing else to do.
-   - Proposed changes → **always ask the user first, and stop the release until they answer.** Show each
-     change and its reason, wait for an explicit OK per change, apply only what they approve, in this version.
-     Never change the popup on your own, not even a word. Never ship and leave the proposals for afterwards
-     (MeetAlert 1.12.0, 2026-12-07: proposals parked post-release → an extra 1.12.1 release).
-   - While you wait, write each proposed change as a ready patch file (apply, run the popup tests, `git diff > <file>.patch`,
-     revert) and give it to the C2 reviewer as a conditional item: an approval then needs no extra review round.
-   - A Ghostex needs-you answer may never reach the session: the item leaves the open list and nothing arrives (seen twice
-     at ASH 1.31.0, once across an account move). Do not ask a third time: ask the coordinator session what the user clicked.
-   - The popup is not a "what's new" panel: no feature lists in it.
-   - Rollout (2026-11-14): shipped in MeetAlert 1.10.0, NtfyBar 1.7.0, Window Organizer 0.5.0, LanGuard 1.4.0,
-     OVGW 0.5.0, VaultBar 0.5.0, SmartHiddenBar 1.7.0, MaccyPlus 2.11.0, Agents Monitor 1.10.0,
-     AgentsSessionHopper 1.11.0, PullPing 0.7.0; CLIs (agentctl, claude-jam) skipped.
-   - Hold every app to these principles:
-     - only measured stats; title literally true ("since <date>" when counting starts at the update); zero rows hidden; `.formatted()`
-     - never after a stressful moment; skip while the app's own events still arrive; skip while the mic is in use (fade an open card when a call starts)
-     - only when settled: no sleep during the wait, no very recent input, not mid-typing, no menu open (CGWindowList popUpMenu level), no mouse button held
-     - unanswered 5 min or 2 min without input = snooze; app UI, update window, sleep or lock = snooze
-   - Approved changes: run the app's popup tests. A preview needs the user (MeetAlert: `MEETALERT_TEST=1`
-     + ⌥-click "Show support prompt now") unless the app renders it offscreen in a screenshot test.
+4b. **Support card** — the in-app Ko-fi tip card (`SupportPrompt*`; Step 1 prints `INFO support popup <file>`, so
+   every app keeps that name). One short check, done by you, no reviewer: **does the card's text or numbers say
+   something this version made wrong?** No → go on, report nothing. Yes → fix only that, and ask the user once with
+   the old and new text (the wording is their decision). No proposals on wording, timing, look or getting more tips.
+   A new card keeps to: true, measured stats only; never after a stressful moment or while the mic, a menu or the
+   user's typing is busy; only when the app and user are idle; unanswered, app UI, update window, sleep or lock =
+   snooze; no feature lists.
 4c. **Guide + What's New** — the in-app tour and version-stamped What's New pages (GuideKit, rolling out app by app:
    MaccyPlus 2.12.0 first). Kit, adoption steps and content rules: [references/guide-kit/README.md](references/guide-kit/README.md).
    Step 1 prints the `guide` block. For every `### Added` / `### Changed` entry of this version decide: a new news
@@ -210,7 +186,7 @@ Top to bottom. Skip what Step 1 already shows as OK.
    view the renders (light + dark). **Fixes always get listed** (Roy, 2026-12-15): every user-noticeable `### Fixed`
    line of this version goes on the rolling `fixes` news page, stamped this version (kit README "Fixes page"; also
    for a patch release with only fixes); all fixes internal-only → `fixesReviewedFor = "X.Y.Z"`. Step 1 GAPs
-   otherwise. The What's New window is not the support popup and never asks for anything.
+   otherwise. A fix to the support card is never listed (B3). The What's New window is not the support card and never asks for anything.
    - Kit drift WARN → copy the two canonical kit files into the app unchanged (they are byte-identical everywhere).
      Exception: KeyCut still runs the pilot kit 1.0.0 (own `guide.json` migration): port a kit change by hand there.
    - What's New after updates is always on (GuideKit 1.1.4, Roy 2026-12-10): never add a Settings switch or opt-out.
@@ -275,7 +251,7 @@ doubt → run the reviewer below.
     last tag (`git diff v<last>..HEAD`), CHANGELOG, the release-notes text, README, the wiki clone's diff,
     new or changed screenshots and demo media, and the site files (`apps.json`, page,
     `static/screenshots/<slug>/`). It checks:
-    - **Correctness**: README, wiki, CHANGELOG, notes, demo captions and the support popup text (B4b) match
+    - **Correctness**: README, wiki, CHANGELOG, notes, demo captions and support card text match
       the code (features, settings, shortcuts, versions).
     - **Look**: views each new image on white and on `#0d1117` (Step 1's dark previews), site images also on
       `#1c2243`, and the demo's first, mid-crossfade, last and poster frames.
@@ -322,7 +298,7 @@ doubt → run the reviewer below.
     An HTTP 408 on the asset upload deletes the release but leaves the tag: rerun the same `gh release create` once.
     (extra assets such as `appcast.xml` go as separate arguments or a bash array, never one string in a variable — zsh does not split it and `gh` fails with "no matches found", ASH 1.22.1; three releases on 2026-11-14 shipped an empty body from a sed one-liner and needed `gh release edit`). Notes in house style: short and
     user-facing — one line for a small release, bullets with bold lead-ins for a bigger one; reuse the
-    CHANGELOG section (never empty notes; Step 1 GAPs on them). **First line of the notes: `SHA-256: <zip sha256>`** (`shasum -a 256 <zip>`; the
+    CHANGELOG section (never empty notes; Step 1 GAPs on them; nothing about the support card, B3). **First line of the notes: `SHA-256: <zip sha256>`** (`shasum -a 256 <zip>`; the
     site promises it; Step 1 flags a release without it). claude-jam: the tag tarball's hash.
     **Signing (apps, not CLIs):** the build must use the stable identity `KeyLayoutSwitcher Dev`
     (ad-hoc only in CI). Before tagging, unzip the built zip and check the app and every nested
@@ -373,7 +349,7 @@ how-to: its `README.md`, `docs/design.md`, `CLAUDE.md`. Skip when the app has no
     `version`/`released` lines in place (sed on the line number).
 15b. **Prose + screenshots.** The release changes user-facing features or the UI → update the page prose
     `src/pages/<slug>.mjs` and `static/screenshots/<slug>/` (WebP, offscreen renders, fake data, public-clean;
-    list them in `apps.json`). Keep the page section order from `docs/design.md`.
+    list them in `apps.json`). Nothing about the support card in prose or What's new (B3). Keep the page section order from `docs/design.md`.
 15c. **Social preview.** Tagline, name or badge changed → `sh og/render.sh <slug>` in the site repo, copy
     `og/out/<slug>.png` to `docs/social-preview.png` in the app repo (commit via the app's own PR/push), and
     commit `og/out/<slug>.png` in the site repo. GitHub has no upload API: tell Roy the click path

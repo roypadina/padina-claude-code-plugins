@@ -7,6 +7,12 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+### Removed
+- finalize-app-release 0.12.0: the per-version tip review of the support card (opus reviewer, proposals, patch files, release waiting on an answer). The releasing session now only checks that the card says nothing the version made wrong.
+
+### Added
+- finalize-app-release 0.12.0: the Ko-fi / support card is never announced (CHANGELOG, release notes, appcast, What's New, site) and never causes a release on its own. `release-state.sh` GAPs on a mention in `[Unreleased]` or the newest CHANGELOG entry.
+
 ### Fixed
 - session-management 0.13.1: the listener that the PullPing plugin runs in every session is no longer reported by `/finish-session` as something the close would kill, never stopped by `autorun`, and left alone by `/session-pause`.
 

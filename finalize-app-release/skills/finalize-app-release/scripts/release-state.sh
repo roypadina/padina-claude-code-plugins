@@ -319,6 +319,12 @@ elif [ "$VIS" = PUBLIC ]; then
 else
   warn "no CHANGELOG.md"
 fi
+# the support / tip card is never announced (SKILL § B3): [Unreleased] and the newest version entry
+if [ -f CHANGELOG.md ]; then
+  KC=$(awk '/^## /{ if ($0 !~ /[Uu]nreleased/ && ++n > 1) exit; f=1 } f' CHANGELOG.md \
+    | grep -iE -m1 'ko-?fi|(^|[^a-z])(support|tip) (card|popup|prompt)')
+  [ -n "$KC" ] && gap "CHANGELOG mentions the support card — never announced, delete the line: ${KC:0:100}"
+fi
 if [ -f appcast.xml ]; then
   AC=$(grep -m1 -oE 'shortVersionString="[^"]+"' appcast.xml | cut -d'"' -f2)
   [ "$AC" = "$VER" ] && ok "appcast.xml top item $AC" || gap "appcast.xml top item ${AC:-none} ≠ $VER"
@@ -466,7 +472,7 @@ fi
 
 # ---------- support popup (Ko-fi tip prompt, rolling out app by app; SKILL § B4b) ----------
 SP=$(git ls-files 2>/dev/null | grep -E '(^|/)SupportPrompt[^/]*\.[a-z]+$' | grep -vi test | head -1)
-[ -n "$SP" ] && info "support popup $SP — Opus tip review on this version (§ B4b)"
+[ -n "$SP" ] && info "support popup $SP — check it says nothing this version made wrong (§ B4b)"
 
 # ---------- guide + What's New (GuideKit; SKILL § B4c, references/guide-kit) ----------
 GC=$(git ls-files 2>/dev/null | grep -E '(^|/)GuideContent\.swift$' | head -1)
