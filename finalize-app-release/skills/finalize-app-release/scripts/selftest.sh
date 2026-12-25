@@ -13,8 +13,9 @@ git -C "$w/apps/demo" remote add origin "$w/roypadina/demo.git"
 run() { # want(gap|clean) name changelog
   printf '%b' "$3" > "$w/apps/demo/CHANGELOG.md"
   got=clean
-  PATH="$w/bin:$PATH" APPS_ROOT="$w/apps" TAP_WORK="$w/tap" SITE_WORK="$w/site" FAR_STATE_DIR="$w/state" \
-    bash "$here/release-state.sh" "$w/apps/demo" 2>&1 | grep -q '^GAP .*support card' && got=gap
+  out=$(PATH="$w/bin:$PATH" APPS_ROOT="$w/apps" TAP_WORK="$w/tap" SITE_WORK="$w/site" FAR_STATE_DIR="$w/state" \
+    bash "$here/release-state.sh" "$w/apps/demo" 2>&1)
+  grep -q '^GAP .*support card' <<<"$out" && got=gap
   if [ "$got" = "$1" ]; then echo "ok   $2"; else echo "FAIL $2 (got $got)"; fail=1; fi
 }
 run gap   "Unreleased mentions Ko-fi"      '## [Unreleased]\n- The KO-FI card waits.\n## [1.0.0]\n- A.\n'
