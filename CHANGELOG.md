@@ -18,6 +18,9 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ### Added
 - session-management 0.13.0: `/finish-session autorun [notes]` closes a session out with nobody watching. It asks nothing and waits for no `close`: reviews the session, deletes what the session made and nothing needs any more, settles the open items whose answer is clear, gives the unclear ones to at most one subagent on a model you choose, records its decisions, notifies you once when one is worth knowing, and closes. It stays open only when closing would lose work, while a push / deploy / migration hangs, or for an irreversible decision that is yours. Merged worktrees, local branches and remote branches are removed one at a time by the new `scripts/autorun-clean.py`, which proves that this session made it (or handled its PR), that it is merged (squash merges through the merged PR), clean and fully pushed, and keeps everything else; never `--force`. Optional settings `notify_command` and `decision_model` in `~/.claude/session-management/autorun.json`. `force` is unchanged: closes at once, cleans nothing.
 
+### Changed
+- finalize-app-release 0.11.3: notes for two apps: where SmartHiddenBar's Guide pages break the line, and how to test the AgentsSessionHopper hook without touching its live state.
+
 ## 2026-12-22
 
 ### Fixed
