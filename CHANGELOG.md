@@ -17,6 +17,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 - finalize-app-release 0.12.0: the Ko-fi / support card is never announced (CHANGELOG, release notes, appcast, What's New, site) and never causes a release on its own. `release-state.sh` GAPs on a mention in `[Unreleased]` or the newest CHANGELOG entry.
 
 ### Fixed
+- finalize-app-release 0.12.4: GuideKit 1.1.5. Built with the macOS 27 SDK, the Guide window's picture backdrop turned almost white and its main button blue; it now draws in the app's shared look (`GuideApp.theme`, PadinaDesignSystem). `release-state.sh` compares apps with this kit.
 - session-management 0.13.1: the listener that the PullPing plugin runs in every session is no longer reported by `/finish-session` as something the close would kill, never stopped by `autorun`, and left alone by `/session-pause`.
 
 ### Changed
