@@ -1,12 +1,13 @@
-# GuideKit 1.1.4 — Welcome Guide + What's New for menu-bar apps
+# GuideKit 1.1.5 — Welcome Guide + What's New for menu-bar apps
 
 A paged guide for new users (`tour`) and version-stamped What's New pages for upgraders (`news`), vendored into each
-app as plain source. No package dependency: two kit files are copied byte-for-byte, one content file is the app's own.
+app as plain source. Two kit files are copied byte-for-byte, one content file is the app's own. The window draws in the
+shared look, so the app needs PadinaDesignSystem and gives its theme as `GuideApp.theme` (since 1.1.5).
 
 | File | In the app | Rule |
 |---|---|---|
 | `Sources/GuideKit/GuideState.swift` | app target | identical everywhere (`cmp` drift check), pure Foundation |
-| `Sources/GuideKit/GuideWindow.swift` | app target | identical everywhere; names only kit types + the app's `GuideApp`, `GuideArt`, `GuidePicture` |
+| `Sources/GuideKit/GuideWindow.swift` | app target | identical everywhere; names only kit types, the shared look + the app's `GuideApp`, `GuideArt`, `GuidePicture` |
 | `Sources/GuideKit/GuideContent.swift` | app target | template: copy once, then the app owns it (adapter, pages, pictures) |
 | `Tests/GuideKitTests/GuideStateTests.swift` | a test target that can `@testable import` the app | identical except the import line |
 | `Tests/GuideKitTests/GuideTests.swift` | same | identical except the import line |
@@ -18,7 +19,7 @@ Apps without a test target (`swiftc` builds) rely on this run, which is valid be
 ## Adopt in 6 steps
 
 1. Copy the two kit files into the app target unchanged. Copy `GuideContent.swift` beside them and fill in `GuideApp`
-   (name, release-notes URL, version, `isBusy`, `present`), the tour pages and their `GuidePicture` views (the app's
+   (name, theme, release-notes URL, version, `isBusy`, `present`), the tour pages and their `GuidePicture` views (the app's
    real views with made-up, fixed data). Released apps start `news` with the adoption page
    `GuidePage(news: "guide", …, title: "New: the <App> Guide", …, guide: "<first tour id>")`.
    Kit in a library module (Swift package target) and menus in the app target: add a small public bridge in the

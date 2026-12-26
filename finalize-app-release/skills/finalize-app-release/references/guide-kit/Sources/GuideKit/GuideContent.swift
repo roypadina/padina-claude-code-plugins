@@ -1,4 +1,5 @@
 // GuideKit template — copy once into the app target as GuideContent.swift; from then on the app owns it.
+import PadinaDesignSystem
 import SwiftUI
 
 /// The app's side of the guide kit (GuideState.swift + GuideWindow.swift are vendored and identical everywhere): the
@@ -8,6 +9,8 @@ import SwiftUI
 @MainActor
 enum GuideApp {
     static let name = "Example"
+    /// The shared look with the app's accent (the app's own `PDTheme`): the guide window's colours.
+    static let theme = PDTheme()
     /// The app's site page, else its GitHub releases.
     static let releaseNotes = URL(string: "https://github.com/OWNER/REPO/releases")!
     /// Marketing version (CFBundleShortVersionString).
