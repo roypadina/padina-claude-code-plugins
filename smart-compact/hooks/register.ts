@@ -11,10 +11,13 @@ import type { Register } from 'claude-code'
 // /config rows (userConfig): `autoMode` picks the source. env (the default, or no such row): the env
 // vars, as before. on / off: on or off, with the number rows as the thresholds. Every python call
 // carries the rows (--rows); python keeps them for the hooks and the other installed copy.
-// /auto-compact on|off|env|status|now|cancel.
+// /auto-compact on|off|env|status|now|cancel|set. `set` (this session's own three percents) lives
+// in python's `<sid>.auto-at`, so it survives a reload, and both installed copies read it.
 const CMD = 'smart-compact'
 const IDLE_FALLBACK_MS = 4 * 60_000
-const USAGE = '/auto-compact on | off | env | status | now | cancel — thresholds: /config'
+const USAGE =
+  '/auto-compact on | off | env | status | now | cancel | set <idle> <turn-end> <mid-turn> | set default ' +
+  '— thresholds: /config, or set for this session only'
 const ROW = 'the /config row "Smart compact auto mode"'
 const SCOPE =
   'It holds for this session and for new ones; sessions that are already open follow when they reload or restart. ' +
@@ -209,7 +212,9 @@ async function status($: any) {
     : s.source === 'config' ? '/config'
     : 'env'
   const from =
-    s.thresholds === 'config' ? '/config' : 'env; the /config number rows are not used while the mode there is env'
+    s.thresholds === 'set' ? 'set for this session only: /auto-compact set'
+    : s.thresholds === 'session' ? 'turn end: this session; the rest: env or /config'
+    : s.thresholds === 'config' ? '/config' : 'env; the /config number rows are not used while the mode there is env'
   const tokens = s.idle_tokens ? ` or ≥ ${Number(s.idle_tokens).toLocaleString('en-US')} tokens` : ''
   const wait = s.idle_min ? `${s.idle_min} min` : 'a cache-aware wait'
   const now = s.prep ? 'a prep is under way' : idleTimer ? 'waiting for the session to be idle' : 'nothing pending'
@@ -220,6 +225,18 @@ async function status($: any) {
     `mid-turn pause ≥ ${s.hard_at ?? '?'}%\n` +
     `now: ${now}${left}`
   )
+}
+
+// `set`: python validates, stores and words the answer.
+async function setAt($: any, values: string): Promise<string> {
+  const r = await $.process.run([
+    'python3', `${$.plugin.root}/scripts/smart_compact.py`, 'auto-at',
+    '--session-id', await $.session.id(), `--values=${values}`, '--rows', rows,
+  ])
+  const text = String(r.stdout).trim()
+  if (!text) throw new Error('no answer')
+  await decide($, 'status').catch(() => {}) // the new mid-turn percent, before the next tool call
+  return text
 }
 
 // The rows as python takes them: none while `autoMode` is env (python then reads the env vars).
@@ -248,8 +265,8 @@ export const register: Register = (on, options) => {
         name: 'auto-compact',
         immediate: true,
         isTerminalOnly: true,
-        argumentHint: 'on|off|env|status|now|cancel',
-        description: 'smart-compact auto mode: on, off, env, status, now, cancel',
+        argumentHint: 'on|off|env|status|now|cancel|set <idle> <turn-end> <mid-turn>|set default',
+        description: 'smart-compact auto mode: on, off, env, status, now, cancel, set (this session)',
       })
     } catch {
       // no command; auto mode itself still runs
@@ -263,8 +280,10 @@ export const register: Register = (on, options) => {
   })
 
   on('command.run', { command: 'auto-compact' }, async ($, e: any) => {
-    const verb = String(e.args ?? '').trim().split(/\s+/)[0]?.toLowerCase() || 'status'
+    const [word, ...words] = String(e.args ?? '').trim().split(/\s+/)
+    const verb = word?.toLowerCase() || 'status'
     try {
+      if (verb === 'set') return { text: await setAt($, words.join(' ')) }
       if (verb === 'on' || verb === 'off' || verb === 'env') {
         let deny: string | undefined
         try {

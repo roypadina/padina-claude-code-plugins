@@ -8,11 +8,13 @@ type Answer = Record<string, unknown>
 function world($: any, on: any, answers: Record<string, Answer> = {}, surfaces = ['terminal']) {
   const clock = mock.clock(on)
   const ctx = { percent: 75, tokens: 750_000 }
-  const seen = { runs: [] as string[][], phases: [] as string[], skill: [] as string[], compacts: 0, toasts: [] as string[], registered: [] as any[], submits: [] as string[],
+  const seen = { runs: [] as string[][], phases: [] as string[], skill: [] as string[], compacts: 0, toasts: [] as string[], registered: [] as any[], submits: [] as string[], setText: '',
     compactAnswer: (): any => ({ messages: [{ role: 'user', text: 'summary', toolUses: [] }] }) }
   on('process.run', (_: any, e: any) => {
     const argv = [...e.argv] as string[]
     seen.runs.push(argv)
+    if (argv.includes('auto-at'))
+      return { value: { exitCode: 0, stdout: seen.setText, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     const phase = argv[argv.indexOf('--phase') + 1]!
     seen.phases.push(phase)
     const out = { hard_at: 80, ...(answers[phase] ?? { action: 'none' }) }
@@ -214,6 +216,32 @@ test('status with the mode on env says the number rows are not used; an idle wai
   expect(text).toContain('thresholds (env; the /config number rows are not used while the mode there is env)')
   expect(text).toContain('after a cache-aware wait')
   expect(text).toContain('now: waiting for the session to be idle')
+})
+
+test('set hands the values and rows to python, shows its line, and refreshes the mid-turn percent', { options: { autoMode: 'on' } }, async ($, on) => {
+  const answers: Record<string, Answer> = { status: { action: 'none', hard_at: 60 }, 'mid-turn': { action: 'none' } }
+  const { seen, cmd, clock } = world($, on, answers)
+  seen.setText = 'Auto-compact: this session now uses idle ≥ 40%.'
+  expect(await cmd('set 40 50 60')).toBe('Auto-compact: this session now uses idle ≥ 40%.')
+  const argv = seen.runs[0]!
+  expect(argv).toContain('auto-at')
+  expect(argv).toContain('--values=40 50 60')
+  expect(argv[argv.indexOf('--session-id') + 1]).toBe('s1')
+  expect(rows(argv).AUTO).toBe('on')
+  expect(seen.phases).toEqual(['status'])
+  await $.tool.call({ tool: 'Bash', input: {} }) // 75 % is over the new 60, under the old 80
+  await clock.advance(1)
+  expect(seen.phases).toEqual(['status', 'mid-turn'])
+})
+
+test('set with no answer from python says nothing changed', async ($, on) => {
+  const { cmd } = world($, on)
+  expect(await cmd('set default')).toBe('Auto-compact: that failed; nothing changed.')
+})
+
+test('status says the thresholds are set for this session', async ($, on) => {
+  const { cmd } = world($, on, { status: { action: 'none', depth: 'mid-work', source: 'env', thresholds: 'set', force_at: 75, idle_at: 60, hard_at: 85 } })
+  expect(await cmd('status')).toContain('thresholds (set for this session only: /auto-compact set): turn end ≥ 75%, idle ≥ 60%')
 })
 
 test('an unknown word answers the usage', async ($, on) => {

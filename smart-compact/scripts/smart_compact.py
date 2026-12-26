@@ -1311,7 +1311,7 @@ def auto_block(session_id: str, transcript: str, pct: float) -> str | None:
     # v1 fallback: only for an explicit per-session `auto` marker, never the global default — a
     # headless `claude -p` child inherits the env (and GHOSTEX_GLOBAL_SESSION_REF) but no marker.
     try:
-        depth = auto_path(session_id).read_text(encoding="utf-8").strip()
+        depth = auto_path(session_id).read_text(encoding="utf-8").strip().partition(" ")[0]
     except OSError:
         depth = None
     if (depth not in AUTO_DEPTHS or not os.environ.get("GHOSTEX_GLOBAL_SESSION_REF")
@@ -1997,6 +1997,11 @@ def cmd_demo(_args=None) -> int:
             auto_path("r1").write_text("mid-work", encoding="utf-8")             # the session marker beats the row
             st = auto_status("r1")                                               # ... with the rows' thresholds
             assert (st["depth"], st["source"], st["force_at"]) == ("mid-work", "session", 60), st
+            auto_path("r1").write_text("mid-work 45", encoding="utf-8")          # its own percent beats the row
+            use_rows("r1")
+            st = auto_status("r1")
+            assert (st["depth"], st["thresholds"], st["force_at"]) == ("mid-work", "session", 45), st
+            assert json.loads(mod_path("r1").read_text())["AUTO_FORCE_AT"] == 60 # and is never written back
             auto_path("r1").unlink()
             use_rows("r1", {"AUTO": "on"})                                       # ours set: ours replace them
             assert auto_depth("r1") == "long-haul" and ROWS["_by"] == ENV
@@ -2041,6 +2046,52 @@ def cmd_demo(_args=None) -> int:
             assert auto_decide(sid, str(tr), 60, "idle")["why"] == "cooldown"
             assert auto_decide(sid, str(tr), 85, "mid-turn")["action"] == "none"
             assert auto_decide(sid, str(tr), 75, "now")["action"] == "prep" and auto_status(sid)["prep"]
+            ROWS.clear()
+
+            # set: this session's own thresholds beat /config and env, in either installed copy
+            def set_at(values: str, sid: str = "s1", rows: str = "{}") -> tuple[int, str]:
+                with contextlib.redirect_stdout(io.StringIO()) as buf:
+                    rc = cmd_auto_at(argparse.Namespace(session_id=sid, values=values, rows=rows))
+                return rc, buf.getvalue().strip()
+
+            def nums(sid: str = "s1") -> tuple:
+                use_rows(sid)
+                st = auto_status(sid)
+                return st["idle_at"], st["force_at"], st["hard_at"]
+
+            os.environ.update({ENV + "AUTO": "mid-work", ENV + "AUTO_AT": "40",
+                               ENV + "AUTO_FORCE_AT": "65", ENV + "AUTO_HARD_AT": "90"})
+            rc, out = set_at("60 75 85")
+            assert rc == 0 and "idle ≥ 60%, turn end ≥ 75%, mid-turn pause ≥ 85%" in out and "off" not in out, out
+            assert nums() == (60, 75, 85) and auto_status("s1")["thresholds"] == "set"
+            assert nums("s2") == (40, 65, 90)                                    # another session: unchanged
+            for bad in ("", "60 75", "60 75 85 90", "60 75.5 85", "60% 75 85", "-1 75 85", "0 75 85",
+                        "60 75 101", "75 60 85", "60 85 75", "a b c", "default now"):
+                rc, out = set_at(bad)
+                assert rc == 1 and "nothing changed" in out and "\n" not in out, (bad, out)
+                assert nums() == (60, 75, 85), bad
+            use_rows("s1", {"AUTO": "on", "AUTO_AT": 50, "AUTO_FORCE_AT": 70, "AUTO_HARD_AT": 80})
+            assert (auto_idle_threshold(), auto_threshold(), auto_hard_threshold()) == (60, 75, 85)
+            mod_path("s1").write_text(json.dumps({"AUTO": "on", "AUTO_AT": 10, "AUTO_FORCE_AT": 20,
+                                                  "AUTO_HARD_AT": 30, "_by": "OTHER_"}), encoding="utf-8")
+            assert nums() == (60, 75, 85)                                        # the other copy's rows lose too
+            auto_path("s1").write_text("long-haul 45", encoding="utf-8")         # ... so does `--force-at`
+            assert nums() == (60, 75, 85) and auto_status("s1")["depth"] == "long-haul"
+            fresh_claims()
+            assert auto_decide("s1", str(tr), 55, "turn-end")["why"] == "55% < 60%"
+            mod_path("s1").write_text("{}", encoding="utf-8")
+            rc, out = set_at("default")                                          # drops --force-at, keeps depth
+            assert rc == 0 and "back on the shared" in out and "turn end ≥ 65%" in out, out
+            assert nums() == (40, 65, 90) and auto_path("s1").read_text(encoding="utf-8") == "long-haul"
+            assert set_at("default")[0] == 0                                     # nothing set: still fine
+            auto_path("s1").unlink()
+            os.environ.pop(ENV + "AUTO")
+            rc, out = set_at("60 75 85")                                         # off: says so, stays off
+            assert rc == 0 and "Auto mode is off" in out and auto_depth("s1") is None, out
+            assert not auto_path("s1").exists()
+            set_at("default")
+            for k in ("AUTO_AT", "AUTO_FORCE_AT", "AUTO_HARD_AT"):
+                os.environ.pop(ENV + k)
             ROWS.clear()
 
             # template: auto or global switch, both depths fit the hook cap with the backup line
@@ -2160,6 +2211,10 @@ def use_rows(session_id: str, sent: dict | None = None) -> None:
         cur = new
     ROWS.clear()
     ROWS.update(cur)
+    if pct := _auto_marker(session_id)[1]:
+        ROWS["AUTO_FORCE_AT"] = pct     # this session's own percent beats /config and env; never written back
+    if own := _session_at(session_id):  # `/auto-compact set`: the same, for all three
+        ROWS.update(zip(AT_NAMES, own))
 
 
 def _setting(name: str) -> str:
@@ -2237,15 +2292,47 @@ def fired_path(session_id: str) -> Path:
     return state_root() / f"{safe_id(session_id)}.auto-fired"
 
 
+def _auto_marker(session_id: str) -> tuple[str | None, int | None]:
+    """`<sid>.auto`: the depth (or `off`), then an optional turn-end percent for this session."""
+    try:
+        depth, _, pct = auto_path(session_id).read_text(encoding="utf-8").strip().partition(" ")
+        return depth, int(pct) if pct.isdigit() and 0 < int(pct) <= 100 else None
+    except OSError:
+        return None, None
+
+
+AT_NAMES = ("AUTO_AT", "AUTO_FORCE_AT", "AUTO_HARD_AT")     # idle, turn end, mid-turn
+
+
+def at_path(session_id: str) -> Path:
+    state_root().mkdir(parents=True, exist_ok=True)
+    return state_root() / f"{safe_id(session_id)}.auto-at"
+
+
+def _parse_at(text: str) -> list[int] | None:
+    """`idle turn-end mid-turn`: three whole numbers, 1-100, never falling; else None."""
+    words = text.split()
+    if len(words) != 3 or not all(re.fullmatch(r"[0-9]{1,3}", w) for w in words):
+        return None
+    a, b, c = (int(w) for w in words)
+    return [a, b, c] if 1 <= a <= b <= c <= 100 else None
+
+
+def _session_at(session_id: str) -> list[int] | None:
+    """`<sid>.auto-at`: this session's own thresholds, if it set any."""
+    try:
+        return _parse_at(at_path(session_id).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
 def auto_depth(session_id: str) -> str | None:
     """Depth of this session's auto mode: its `<sid>.auto` marker (a depth, or `off`, which beats
     the global default), else the /config row `autoMode` (off, or on at ENV+AUTO's depth, else
     mid-work), else the global default ENV+AUTO, else None."""
-    try:
-        d = auto_path(session_id).read_text(encoding="utf-8").strip()
+    d = _auto_marker(session_id)[0]
+    if d is not None:
         return d if d in AUTO_DEPTHS else None
-    except OSError:
-        pass
     mode = ROWS.get("AUTO")
     g = os.environ.get(ENV + "AUTO", "").strip().lower()
     if mode == "off":
@@ -2336,11 +2423,40 @@ def cmd_auto(args) -> int:
         auto_path(sid).write_text("off", encoding="utf-8")   # beats the global default
         print("auto: off (this session)")
         return 0
-    auto_path(sid).write_text(args.depth, encoding="utf-8")
+    auto_path(sid).write_text(f"{args.depth} {args.force_at}" if args.force_at else args.depth, encoding="utf-8")
     use_rows(sid)                       # the threshold below may come from the /config rows
     where = "the plugin's module compacts it (any terminal; without the module only in Ghostex)"
     print(f"auto: {args.depth} — at {auto_threshold()}% fill ({where}); unsteered compactions "
           f"get the minimized {args.depth} prompt")
+    return 0
+
+
+def cmd_auto_at(args) -> int:
+    """`/auto-compact set …`: this session's own thresholds, or `default` to drop them.
+    Changes numbers only, never the mode. Prints the one line the person sees."""
+    sid = args.session_id or os.environ.get("CLAUDE_CODE_SESSION_ID") or ""
+    if not sid:
+        print("Auto-compact: no session id; nothing changed.")
+        return 1
+    values = args.values.strip().lower()
+    nums = _parse_at(values)
+    if values != "default" and not nums:
+        print("Auto-compact: nothing changed. Use set <idle> <turn-end> <mid-turn> (whole numbers "
+              "1-100, idle <= turn-end <= mid-turn, e.g. set 60 75 85) or set default.")
+        return 1
+    if nums:
+        at_path(sid).write_text(" ".join(map(str, nums)), encoding="utf-8")
+    else:
+        at_path(sid).unlink(missing_ok=True)
+        depth, pct = _auto_marker(sid)      # an `auto … --force-at` percent goes too; the depth stays
+        if pct:
+            auto_path(sid).write_text(depth, encoding="utf-8")
+    rows = json.loads(args.rows) if args.rows else None
+    use_rows(sid, rows if isinstance(rows, dict) else None)
+    head = "this session now uses" if nums else "this session is back on the shared thresholds:"
+    off = "" if auto_depth(sid) else " Auto mode is off in this session; set does not turn it on."
+    print(f"Auto-compact: {head} idle ≥ {auto_idle_threshold()}%, turn end ≥ {auto_threshold()}%, "
+          f"mid-turn pause ≥ {auto_hard_threshold()}%.{off}")
     return 0
 
 
@@ -2418,7 +2534,9 @@ def auto_status(session_id: str) -> dict:
     except OSError:
         left = 0
     return {"action": "none", "depth": auto_depth(session_id) or "off",
-            "source": "session" if auto_path(session_id).exists() else rows, "thresholds": rows,
+            "source": "session" if auto_path(session_id).exists() else rows,
+            "thresholds": ("set" if _session_at(session_id) else
+                           "session" if _auto_marker(session_id)[1] else rows),
             "force_at": auto_threshold(), "idle_at": auto_idle_threshold(),
             "hard_at": auto_hard_threshold(), "idle_tokens": _row_count("AUTO_IDLE_TOKENS"),
             "idle_min": _row_count("AUTO_IDLE_MINUTES"), "prep": prep_path(session_id).exists(),
@@ -2841,6 +2959,8 @@ def main(argv: list[str]) -> int:
 
     a = sub.add_parser("auto", help="auto mode for this session: self-compact at the auto threshold")
     a.add_argument("depth", choices=[*AUTO_DEPTHS, "off"])
+    a.add_argument("--force-at", type=int, choices=range(1, 101), metavar="1-100",
+                   help="turn-end percent for this session only (default: /config or env)")
     a.add_argument("--session-id", help="default: $CLAUDE_CODE_SESSION_ID")
 
     ad = sub.add_parser("auto-decide", help="the auto-mode mod's decision (JSON)")
@@ -2851,6 +2971,11 @@ def main(argv: list[str]) -> int:
     ad.add_argument("--phase", choices=["turn-end", "idle", "mid-turn", "now", "giveup", "vetoed",
                                         "cancel", "status"], default="turn-end")
     ad.add_argument("--rows", help="the module's /config rows as JSON ({}: its autoMode row is env)")
+
+    at = sub.add_parser("auto-at", help="this session's own idle / turn-end / mid-turn percents")
+    at.add_argument("--values", default="", help="'<idle> <turn-end> <mid-turn>' or 'default'")
+    at.add_argument("--session-id", help="default: $CLAUDE_CODE_SESSION_ID")
+    at.add_argument("--rows", help="as in auto-decide")
 
     qc = sub.add_parser("queue-compact", help="type /compact into this session's own Ghostex terminal")
     qc.add_argument("--session-id", help="default: $CLAUDE_CODE_SESSION_ID")
@@ -2873,6 +2998,8 @@ def main(argv: list[str]) -> int:
         return cmd_auto(args)
     if args.cmd == "auto-decide":
         return cmd_auto_decide(args)
+    if args.cmd == "auto-at":
+        return cmd_auto_at(args)
     if args.cmd == "queue-compact":
         return cmd_queue_compact(args)
     if args.cmd == "digest":
