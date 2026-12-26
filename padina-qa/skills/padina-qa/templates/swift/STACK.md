@@ -53,6 +53,14 @@ preconditions. Recipe:
 - Swift Testing (`@Test`) suites are not covered by `QACase`; write scenario tests in XCTest (both can live in
   one target).
 
+## Pressing SwiftUI controls offscreen
+A view in an `NSHostingView` inside a window that is never shown can be read and pressed in process: no click, focus or
+screen. SwiftUI builds its accessibility tree only for an assistive app, so ask for it first, in the test process:
+`NSApplication.shared.accessibilitySetValue(true, forAttribute: .init(rawValue: "AXEnhancedUserInterface"))`. Walk
+`value(forKey: "accessibilityChildren")` (SwiftUI's nodes do not conform to `NSAccessibilityProtocol`), match
+`accessibilityRole` (`AXButton`, `AXCheckBox`) and label or title, then `perform(Selector(("accessibilityPerformPress")))`
+and run the run loop for ~0.2 s. Give the view closures that only record: a press runs the real action.
+
 ## Evidence
 - `evidence("when-request.txt", text)` / `evidence("then-screen", png: data)` in a `QACase` test: kept in
   `$QA_EVIDENCE/<ID>/` for PASS and FAIL, linked in the round report (under the step its name starts with).

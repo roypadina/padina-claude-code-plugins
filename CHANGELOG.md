@@ -8,6 +8,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## [Unreleased]
 
 ### Added
+- padina-qa 0.7.1: the Swift stack note says how to read and press SwiftUI controls in a window that is never shown (Swift only; the Reeco twin has no Swift stack)
 - smart-compact 0.10.0: `/auto-compact set <idle> <turn-end> <mid-turn>` (e.g. `set 60 75 85`) gives one session its own auto-compact percents; they beat `/config` and env and survive a resume, a reload, an account switch and a compaction. `set default` goes back; `status` says when they are set; bad input changes nothing; auto mode is not turned on or off. Also in this version: `--force-at <percent>` on the `auto` dial (turn-end percent for one session).
 
 ### Removed
