@@ -52,6 +52,14 @@ dissolves into the first (loops cleanly).
 (first, a mid-crossfade, last, poster) and look at them. Then the fable review gate (SKILL § C2).
 
 ## Gotchas
+- An app whose views need its engine or its own model types: compile the engine and the app sources (without `main`, the app
+  delegate and the Sparkle file) as static modules with `-enable-testing` and `@testable import` them. An app type named like a
+  kit type (`StatusItem`) then does not clash, and the scene drives the real engine with fake data (agents-messager `docs/demo/`).
+- `canvas.panel` does not clip: a SwiftUI view with an opaque background shows square corners. Draw it with `canvas.window(…, radius:)`.
+- A scrolled view (a transcript) is at the top in a still: lay it out in a throwaway window, send the app's own jump-to-latest, then
+  capture the same controller.
+- `UserDefaults(suiteName:)` with a new UUID leaves a plist in `~/Library/Preferences` on every render: use fixed suite names and
+  `removePersistentDomain` before and after.
 - macOS has no `timeout`: wrap `swiftc`, the render and `ffmpeg` as `perl -e 'alarm shift; exec @ARGV' 600 <cmd>`.
 - Agents that view images can hang. The builder extracts frames and does not open them; a separate reviewer
   views them (≤ 8, downscaled with `sips -Z 1000`).

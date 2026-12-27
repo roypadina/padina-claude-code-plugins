@@ -11,6 +11,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ### Changed
 
+- finalize-app-release 0.12.6: demo how-to gotchas for apps with their own engine, opaque panels, scrolled views and leftover preferences
 - finalize-app-release 0.12.5: check releases for paths from the build Mac; a Sparkle update that never stages; `app-work` HANDOFF with a waiting peer
 
 ### Added
