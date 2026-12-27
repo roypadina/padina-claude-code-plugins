@@ -38,8 +38,10 @@ preconditions. Recipe:
 - If you override `tearDown()`, end it with `super.tearDown()` (QACase writes the result line there).
 - A process the test spawns (built app/CLI) gets an explicit minimal environment: HOME and the app's state variable inside `sandbox`; never the inherited one.
 - Files and state: `sandbox` (a per-test dir under `$QA_SANDBOX`) for every path the code under test writes.
-- Settings: never `UserDefaults.standard` or the app's real suite. Use `UserDefaults(suiteName: "qa.\(UUID())")!`
-  and `removePersistentDomain(forName:)` in `tearDown`. A changed `HOME` does NOT redirect
+- Settings: never `UserDefaults.standard` or the app's real suite. Code that can take a small protocol or closure
+  gets an in-memory stand-in (a dictionary). Code that needs a real `UserDefaults` gets `defaults` from `QACase`:
+  one fixed suite per test target, empty at the start, plist removed at the end. Never make your own suite
+  (`qa.<UUID>`): each one leaves an empty plist in `~/Library/Preferences`. A changed `HOME` does NOT redirect
   `UserDefaults.standard`, `NSHomeDirectory()` or `FileManager` home URLs reliably: code that reads them must
   take the store/path as a parameter (a harness task in B1, smallest injection possible).
 - `knownBug` takes a sync closure: `await` first, assert inside. `@MainActor` core types → `@MainActor final class

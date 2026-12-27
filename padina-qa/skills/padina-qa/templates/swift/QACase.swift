@@ -21,6 +21,30 @@ class QACase: XCTestCase {
         return url
     }()
 
+    /// For code that takes a UserDefaults: one fixed suite per test target ("qa.<target>"), empty at the start of
+    /// the test, its plist removed at the end. A lock makes parallel workers take turns on it.
+    lazy var defaults: UserDefaults = {
+        let suite = "qa." + String(reflecting: type(of: self)).prefix { $0 != "." }
+        let lock = open(NSHomeDirectory(), O_RDONLY)
+        flock(lock, LOCK_EX)
+        let store = UserDefaults(suiteName: suite)!
+        store.removePersistentDomain(forName: suite)
+        addTeardownBlock {
+            store.removePersistentDomain(forName: suite)
+            // Only `defaults delete` stops cfprefsd writing an empty plist back after the unlink.
+            let delete = Process()
+            delete.executableURL = URL(fileURLWithPath: "/usr/bin/defaults")
+            delete.arguments = ["delete", suite]
+            delete.standardError = FileHandle.nullDevice
+            try? delete.run()
+            delete.waitUntilExit()
+            unlink(FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("Preferences/\(suite).plist").path)
+            close(lock)
+        }
+        return store
+    }()
+
     /// Attach an input, output or log to this scenario's evidence (kept for PASS and FAIL). Start the name with
     /// given-, when- or then- to show it under that step. Text over 64 KB is cut. Never attach secrets or real user data.
     func evidence(_ name: String, _ text: String) {
