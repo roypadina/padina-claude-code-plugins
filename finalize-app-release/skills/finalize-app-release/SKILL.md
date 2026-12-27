@@ -49,6 +49,9 @@ Steps 2–3.
 - **Public = clean.** No employer or client names, internal hostnames, emails, tokens, notification
   topics or home paths in code, docs, screenshots or history.
 - **Processes.** Quit or kill only by exact PID. Never a name pattern.
+- **`ready` returns `HANDOFF` while a peer is only `working`** (its branch waits for your release): run
+  `app-work ready <app> --now` and tell the peer to freeze pushes. Read the result before any publish step: never chain
+  `ready` with `;` into one (Vault Git Watcher 0.7.0).
 - **Dead peer in `app-work`** (Padina CLAUDE.md "App work registry" rule 8): `takeover` removes only a `leading` entry. A dead peer still marked `working` makes the next `ready` hand you off again and keeps a release-state GAP: after `takeover`, do not call `ready` again (`app-work check` confirms the lead), and report the stale entry (ASH 1.31.1).
 - **Parallel sessions release too.** Another Claude session may be releasing the same app (e.g. a
   "push all + finalize all" batch). Before the version bump and again before tagging: `git fetch --tags`,
@@ -290,6 +293,11 @@ doubt → run the reviewer below.
    Apps with the feedback kit (`FeedbackKit.swift`) build with `FEEDBACK_ENDPOINT=<relay URL>` (value: `FeedbackEndpoint` in any
    recent release's Info.plist, or the `app-feedback` skill); before tagging, `PlistBuddy -c 'Print :FeedbackEndpoint'` on the
    unzipped app must print it. A build without it still succeeds but ships no in-app reports or usage data (ASH 1.30.0).
+    **No paths from this Mac:** `LC_ALL=C grep -a -oE "/Users/$USER/|/var/folders/|/private/tmp/|/tmp/rel" <binary> | wc -l`
+    and `otool -l <binary> | grep -c __llvm_covmap` must both be 0. `xcodebuild -scheme` with a test plan turns code
+    coverage on, which records every source path: add `ENABLE_CODE_COVERAGE=NO CLANG_COVERAGE_MAPPING=NO` and
+    `strip -S -x` the main binary before signing (Agents Monitor, MaccyPlus, LanGuard, 2026-12-27). SwiftPM apps: build
+    from a neutral folder under `/private/tmp`, never under the home folder.
 10. Tag `vX.Y.Z` on the pushed commit and push the tag. Then
     `gh release create vX.Y.Z <zip> --repo roypadina/<Repo> --verify-tag --title vX.Y.Z --notes-file notes.md`
     (tag pushed first; never type a short or invented `--target` sha). Build and check the file first:
@@ -415,6 +423,11 @@ how-to: its `README.md`, `docs/design.md`, `CLAUDE.md`. Skip when the app has no
       Agents Monitor, OVGW).
     - Verified on MeetAlert 1.9.2 → 1.9.3 (2026-11-13): staged within seconds of launch, installed on quit.
 
+    - Nothing staged after two tries: Sparkle may hold an old feed in its HTTP cache. Quit the app, delete
+      `~/Library/Caches/<bundle id>/Cache.db*`, `defaults delete <bundle id> SULastCheckTime`, relaunch (VaultBar 0.8.0
+      staged at once). Only then fall back to brew.
+    - "Do not install here" is not enough when `SUAutomaticallyUpdate` = 1: the installed copy updates itself at its next
+      daily check. Tell the user (LanGuard 1.8.0).
     **B. brew** — no Sparkle, a CLI cask or formula, or the app's first Sparkle release (the installed copy
     has no Sparkle yet, so it cannot update itself):
     - Default: `brew upgrade --cask roypadina/tap/<token>` (a Sparkle cask with `auto_updates true` needs

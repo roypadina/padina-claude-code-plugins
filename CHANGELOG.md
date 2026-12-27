@@ -7,6 +7,12 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-27
+
+### Changed
+
+- finalize-app-release 0.12.5: check releases for paths from the build Mac; a Sparkle update that never stages; `app-work` HANDOFF with a waiting peer
+
 ### Added
 - padina-qa 0.7.2: Swift tests no longer leave empty `qa.<UUID>.plist` files in `~/Library/Preferences`; `QACase` gives one cleared suite per test target and removes its file (Swift only; the Reeco twin has no Swift stack)
 - padina-qa 0.7.1: the Swift stack note says how to read and press SwiftUI controls in a window that is never shown (Swift only; the Reeco twin has no Swift stack)
