@@ -11,6 +11,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ### Changed
 
+- finalize-app-release 0.12.8: a deploy can pass without "What's new"; how to check.
 - finalize-app-release 0.12.7: two per-app notes (MeetAlert build paths, Vault Git Watcher package pin).
 
 ## 2026-12-27
