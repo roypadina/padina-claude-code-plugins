@@ -95,6 +95,18 @@ AW=${FAR_APP_WORK:-$APPS_ROOT/.claude/bin/app-work}
     && info "app-work: no claim (HEAD is a release tag, done) - claim before new edits" || gap "app-work: $AWS" ;;
   *) gap "app-work: $AWS" ;; esac; }; }
 
+# ---------- twin: the same app for the other system, in its own repo (.github/workflows/twin.yml names it) ----------
+TWIN=$(sed -nE "s#^ *repo: *$OWNER/([A-Za-z0-9._-]+) *\$#\1#p" .github/workflows/twin.yml 2>/dev/null | head -1)
+[ -n "$TWIN" ] && for T in "$SLUG" "$TWIN"; do
+  TR=$(GH run list -R "$OWNER/$T" -w Twin -b main -L 1 --json conclusion,status,createdAt \
+    -q '.[0] | (if .conclusion == "" then .status else .conclusion end) + " " + .createdAt[:16]' 2>/dev/null)
+  if ! TI=$(GH issue list -R "$OWNER/$T" -l twin -s open --json number -q '.[].number' 2>/dev/null) || [ -z "$TR" ]; then
+    gap "twin: could not read the Twin run or issues of $T"; continue; fi
+  case $TR in "success "*) ;; *) gap "twin: the Twin check of $T is not green ($TR): shared files moved on" ;; esac
+  [ -n "$TI" ] && gap "twin: $T issue #$(echo $TI | sed 's/ / #/g') lists changes nobody has looked at"
+  case $TR/$TI in "success "*/) ok "twin: $T has looked at everything (run of ${TR#success } UTC)" ;; esac
+done
+
 # ---------- plugin marketplace: its own checks, then stop (the app sections below do not apply) ----------
 # An app repo that also ships its own Claude Code plugin (agents-messager) has a marketplace.json too: app checks win.
 if [ -f .claude-plugin/marketplace.json ] && [ ! -f Package.swift ] && ! compgen -G '*.xcodeproj' >/dev/null; then

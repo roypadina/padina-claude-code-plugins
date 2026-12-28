@@ -76,7 +76,10 @@ finds the version source, tag, latest GitHub release and its assets, the cask or
 CHANGELOG/appcast top entry, README install line, screenshots with transparent pixels, the demo GIF
 (sources, UI drift since its last render, site video, orphan media), Ko-fi everywhere,
 stale mentions of the previous version, a support or tip card mention in the newest CHANGELOG text (B3), the usage-data settings snapshot against the
-relay's allow-list (B6a), and the installed copy in `/Applications`.
+relay's allow-list (B6a), and the installed copy in `/Applications`. For an app with a twin for the other system
+(`.github/workflows/twin.yml`) it also reads the newest `Twin` run and the open `twin` issue of both repos: a GAP means the
+apps drifted apart. A run older than the other repo's last push: start it again first (`gh workflow run Twin -R <repo>`).
+Releasing with that GAP is allowed when the release text or the twin's notes say what is missing.
 
 The script SKIPs any path outside `~/Code/Padina`, including a feature worktree in a ClaudWork folder.
 Run it on the shared clone: before the merge for the docs checks, after the merge for the release.

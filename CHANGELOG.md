@@ -11,6 +11,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ### Changed
 
+- finalize-app-release 0.12.10: `release-state.sh` reports a GAP when an app and its twin for the other system drifted apart (red `Twin` run or open `twin` issue in either repo).
 - finalize-app-release 0.12.9: PullPing notes (a second plugin version file; live test for sign-in changes).
 - finalize-app-release 0.12.8: a deploy can pass without "What's new"; how to check.
 - finalize-app-release 0.12.7: two per-app notes (MeetAlert build paths, Vault Git Watcher package pin).
