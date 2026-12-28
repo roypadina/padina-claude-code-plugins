@@ -7,6 +7,9 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+### Changed
+- finalize-app-release: `win-release` names `SetupName` when the setup's file name has a space.
+
 ## 2026-12-28
 
 ### Added

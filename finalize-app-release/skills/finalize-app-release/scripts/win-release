@@ -322,7 +322,7 @@ def check_build(app, commit, folder, public_key):
             "feed": f"https://github.com/{app['repo']}/releases/latest/download/{FEED}"}
     for name, value in want.items():
         need(built.get(name) == value, f"the setup was built with {name} '{built.get(name)}', expected '{value}'")
-    need(re.fullmatch(r"[A-Za-z0-9._-]+-Setup\.exe", built["file"]), f"'{built['file']}': GitHub would change this file name. Set AppFolder without spaces")
+    need(re.fullmatch(r"[A-Za-z0-9._-]+-Setup\.exe", built["file"]), f"'{built['file']}': GitHub would change this file name. Set SetupName without spaces")
     setup = folder / built["file"]
     need(setup.exists() and setup.stat().st_size == built["length"] and hashlib.sha256(setup.read_bytes()).hexdigest() == built["sha256"],
          "the setup is not the one the build made: it was changed")
