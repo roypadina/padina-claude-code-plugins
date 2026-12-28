@@ -379,9 +379,10 @@ how-to: its `README.md`, `docs/design.md`, `CLAUDE.md`. Skip when the app has no
     The push by URL leaves `origin/main` stale, so `status -sb` then shows "ahead 1" for a commit already on the
     server: `git fetch` before judging it (or compare with `git ls-remote`).
     Several apps released together → edit all their lines in one commit, one deploy.
-    A green deploy can still drop "What's new": the build fetches each CHANGELOG from raw.githubusercontent and on an
-    HTTP 503 only warns (seven pages, 2026-12-28). `gh run view <id> --log | grep 'changelog: https'` must be empty
-    (the `127.0.0.1:9/nope` line is a test); else `gh workflow run deploy --repo roypadina/roypadina-apps` again.
+    The build retries a failed CHANGELOG fetch for up to a minute, then FAILS naming the apps (also on a 404 or a file
+    with no version sections), and the live site stays as it was. Outage → `gh run rerun <id> --failed --repo
+    roypadina/roypadina-apps` later; 404/empty → fix the app's CHANGELOG. An app page without a changelog on purpose
+    has `"changelog": false` in `apps.json`.
     A clone `ahead 1` that `ls-remote` shows is NOT on the server is another session's unpushed release commit
     (e.g. `agentctl 0.14.0`): never push it with yours. Prepare your edit, `git fetch` again right before the push
     (it usually lands within minutes); still unpushed → commit yours in a worktree at `origin/main` and push that.

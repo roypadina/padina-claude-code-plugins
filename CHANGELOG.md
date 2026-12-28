@@ -10,6 +10,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## 2026-12-28
 
 ### Changed
+- finalize-app-release 0.12.11: the release note on the apps site deploy matches the new build (retries, then fails when a changelog is missing).
 
 - finalize-app-release 0.12.10: `release-state.sh` reports a GAP when an app and its twin for the other system drifted apart (red `Twin` run or open `twin` issue in either repo).
 - finalize-app-release 0.12.9: PullPing notes (a second plugin version file; live test for sign-in changes).
