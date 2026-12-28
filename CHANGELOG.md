@@ -9,6 +9,9 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## 2026-12-28
 
+### Added
+- finalize-app-release 0.13.0: releases for the Windows apps. `win-release` builds in CI, signs on the Mac with a key of its own, makes the signed feed and publishes only with `--publish`; `release-state.sh` has a Windows mode; `win-key-backup` saves the key in Bitwarden without showing it.
+
 ### Changed
 - finalize-app-release 0.12.11: the release note on the apps site deploy matches the new build (retries, then fails when a changelog is missing).
 

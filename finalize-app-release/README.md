@@ -35,6 +35,9 @@ forgotten — and a tap push that silently failed still upgrades your own Mac, s
   marketing site (`roypadina-apps/data/apps.json`, override `SITE_WORK`) is not behind the latest tag
   (skipped for apps not on the site or when the site repo is absent), and that the live app page's
   "What's new" (built from `CHANGELOG.md`) shows the latest tag.
+- **Windows apps** (`<App>-Windows` repos): `scripts/win-release` has CI build the setup, signs it on this Mac, makes the
+  signed feed, checks everything as an installed app would, and publishes only with `--publish`. It refuses anything that is not
+  a Windows app's repo. The state script has its own checks for such a repo.
 - **Release size** — before the bump it reads the diff since the last tag and the app's QA history (kept by
   `padina-qa`). Commits no QA round covered go through `padina-qa` first (it sizes the QA itself). A small patch
   release (only fixes, a small diff, no risky code, no docs or media change) drops the heavy steps: the Opus tip

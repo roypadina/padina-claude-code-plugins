@@ -6,6 +6,8 @@
 # listed, version bumped after its last change, CHANGELOG line, READMEs, wiki page + Home + sidebar, and
 # the installed version in each Claude config dir — plus wiki push state and the site card.
 #
+# A Windows app's repo (<App>-Windows) gets its own checks instead: repo, version, tag, release with setup + signed feed.
+#
 #   release-state.sh [repo-dir]            report (default: current dir)
 #   release-state.sh [repo-dir] --stamp    record "finalized" for the current state
 #
@@ -53,6 +55,18 @@ cd "$R" || exit 0
 TOKEN=$(env -u GITHUB_TOKEN command gh auth token -u $OWNER 2>/dev/null)
 GH() { env -u GITHUB_TOKEN GH_TOKEN="$TOKEN" command gh "$@"; }
 
+# A Windows app has a repo of its own, <App>-Windows. Nothing below the Windows part (tap, cask, Info.plist, site) is about it.
+is_windows() { case $SLUG in *-[Ww]indows) true ;; *) false ;; esac; }
+
+# the support / tip card is never announced (SKILL § B3): [Unreleased] and the newest version entry
+card_check() {
+  local KC
+  [ -f CHANGELOG.md ] || return 0
+  KC=$(awk '/^## /{ if ($0 !~ /[Uu]nreleased/ && ++n > 1) exit; f=1 } f' CHANGELOG.md \
+    | grep -iE -m1 'ko-?fi|(^|[^a-z])(support|tip) (card|popup|prompt)')
+  [ -n "$KC" ] && gap "CHANGELOG mentions the support card — never announced, delete the line: ${KC:0:100}"
+}
+
 # ---------- repo ----------
 REMOTE=$(git remote -v | awk -v o="$OWNER/" 'index($2,o) && /\(push\)/ {print $1; exit}')
 SLUG=""; VIS=""
@@ -67,7 +81,7 @@ case "$R/" in "$APPS_ROOT"/*) ;; *) echo "SKIP  $R is not under $APPS_ROOT — n
 case $SLUG in homebrew-tap|*.wiki) echo "SKIP  $SLUG is not an app repo"; exit 0 ;; esac
 grep -qisE "github\.com/$OWNER/$SLUG([/\"]|\.git)" "$TAP_WORK"/Casks/*.rb "$TAP_WORK"/Formula/*.rb 2>/dev/null \
   || [ -e Package.swift ] || [ -e Info.plist ] || compgen -G '*.xcodeproj' >/dev/null \
-  || [ -f .claude-plugin/marketplace.json ] \
+  || [ -f .claude-plugin/marketplace.json ] || is_windows \
   || { echo "SKIP  $OWNER/$SLUG is not in the tap and has no Mac app project"; exit 0; }
 BRANCH=$(git branch --show-current)
 echo "== $(basename "$R")  repo=$OWNER/$SLUG remote=$REMOTE visibility=${VIS:-?} branch=$BRANCH"
@@ -153,6 +167,54 @@ if [ -f .claude-plugin/marketplace.json ] && [ ! -f Package.swift ] && ! compgen
     [ -n "$CARD" ] && info "site card — must name the current plugins: $CARD" || info "site: $SLUG has no entry in $SITE_WORK/data/apps.json"
   fi
   finish "plugins head=$(git rev-parse --short HEAD) wiki=$( [ -n "$WIKI" ] && git -C "$WIKI" rev-parse --short HEAD || echo -) tap=-"
+fi
+
+# ---------- a Windows app: its own checks, then stop ----------
+if is_windows; then
+  WR="$SELF_DIR/win-release"; WKEY="$SELF_DIR/../references/windows-update-key.json"
+  WC=$("$WR" --check "$R" 2>&1) && ok "repo: $WC" || gap "repo: ${WC#REFUSED: }"
+  VER=$(sed -nE 's#.*<Version>[[:space:]]*([^<[:space:]]+)[[:space:]]*</Version>.*#\1#p' Directory.Build.props 2>/dev/null | head -1)
+  LATEST=$(git tag -l 'v[0-9]*' | sed 's/^v//' | sort -V | tail -1)
+  if git rev-parse -q --verify "refs/tags/v$VER" >/dev/null; then
+    AHEAD=$(git rev-list --count "v$VER"..HEAD)
+    ok "tag v$VER exists"; [ "$AHEAD" -gt 0 ] && warn "$AHEAD commit(s) on HEAD since v$VER — unreleased changes (raise the last number + release?)"
+  else gap "tag v${VER:-?} missing (latest tag: ${LATEST:-none}) — release not cut (win-release)"; fi
+  [ "$(jq -r .savedInBitwarden "$WKEY")" = true ] && ok "update key is saved in Bitwarden" || gap "the Windows update key is not saved in Bitwarden: the user runs scripts/win-key-backup in their own terminal"
+
+  J=$(GH release view --repo "$OWNER/$SLUG" --json tagName,isPrerelease,body,assets 2>&1)   # no tag: what the feed address serves
+  case $J in '{'*) RELS=read ;; *"release not found"*) RELS=none; J='{}' ;; *) RELS=error; J='{}' ;; esac
+  REL_TAG=$(jq -r '.tagName // empty' <<<"$J")
+  NEWEST=$(GH release list --repo "$OWNER/$SLUG" --limit 1 --json tagName,isDraft,isPrerelease -q '.[0] | "\(.tagName) \(.isDraft) \(.isPrerelease)"' 2>/dev/null)
+  case $NEWEST in *" true "*) warn "release ${NEWEST%% *} is still a draft — a broken try of win-release? look at it" ;;
+    *" true") gap "release ${NEWEST%% *} is marked pre-release: the feed address skips it, no app would find it" ;; esac
+  if [ $RELS = error ]; then gap "could not read the releases of $OWNER/$SLUG"
+  elif [ -z "$REL_TAG" ]; then info "no public release yet"
+  else
+    [ "$REL_TAG" = "v$VER" ] && ok "latest release $REL_TAG" || gap "latest release $REL_TAG ≠ source v$VER"
+    # The whole release as an installed app judges it. 80 MB, so once for the same files, key and slug.
+    WSL=$(git ls-files '*.iss' | xargs grep -h '#define *AppSlug' 2>/dev/null | head -1 | cut -d'"' -f2)
+    WF=$({ jq -r '.assets | sort_by(.name)[] | "\(.name) \(.digest)"' <<<"$J"; cat "$WKEY"; echo "$WSL"; } | shasum -a 256 | cut -c1-16)
+    WV="$HOME/.cache/release-state-sign/$SLUG-$REL_TAG-$WF"; mkdir -p "${WV%/*}"
+    if [ ! -s "$WV" ]; then
+      SD=$(mktemp -d)
+      GH release download "$REL_TAG" --repo "$OWNER/$SLUG" -D "$SD" >/dev/null 2>&1
+      WO=$("$WR" --verify "$SD" --repo "$OWNER/$SLUG" --slug "$WSL" --version "${REL_TAG#v}" 2>&1) && jq -r .sha256 <<<"$WO" > "$WV" || gap "release $REL_TAG: ${WO#REFUSED: } — installed apps refuse it"
+      rm -rf "$SD"
+    fi
+    if [ -s "$WV" ]; then
+      ok "release $REL_TAG: setup and feed are signed with the Windows key"
+      jq -r .body <<<"$J" | grep -qF "SHA-256: $(cat "$WV")" && ok "release notes list the setup's SHA-256" || gap "release notes lack 'SHA-256: $(cat "$WV")'"
+    fi
+  fi
+
+  CL=$(grep -m1 -E '^## \[?v?[0-9]' CHANGELOG.md 2>/dev/null | sed -E 's/^## \[?v?([0-9][^] ]*).*/\1/')
+  [ "$CL" = "$VER" ] && ok "CHANGELOG top entry $CL" || gap "CHANGELOG top entry ${CL:-none} ≠ $VER"
+  card_check
+  grep -qs "github.com/$OWNER/$SLUG/releases" README.md && ok "README links the download" || gap "README has no link to https://github.com/$OWNER/$SLUG/releases/latest"
+  if [ "$VIS" = PUBLIC ]; then
+    grep -qs "$KOFI" README.md && grep -qs "ko_fi: $OWNER" .github/FUNDING.yml && ok "Ko-fi in README and FUNDING.yml" || gap "Ko-fi missing in README.md or .github/FUNDING.yml"
+  fi
+  finish "v$VER head=$(git rev-parse --short HEAD) wiki=- tap=-"
 fi
 
 # ---------- version ----------
@@ -331,12 +393,7 @@ elif [ "$VIS" = PUBLIC ]; then
 else
   warn "no CHANGELOG.md"
 fi
-# the support / tip card is never announced (SKILL § B3): [Unreleased] and the newest version entry
-if [ -f CHANGELOG.md ]; then
-  KC=$(awk '/^## /{ if ($0 !~ /[Uu]nreleased/ && ++n > 1) exit; f=1 } f' CHANGELOG.md \
-    | grep -iE -m1 'ko-?fi|(^|[^a-z])(support|tip) (card|popup|prompt)')
-  [ -n "$KC" ] && gap "CHANGELOG mentions the support card — never announced, delete the line: ${KC:0:100}"
-fi
+card_check
 if [ -f appcast.xml ]; then
   AC=$(grep -m1 -oE 'shortVersionString="[^"]+"' appcast.xml | cut -d'"' -f2)
   [ "$AC" = "$VER" ] && ok "appcast.xml top item $AC" || gap "appcast.xml top item ${AC:-none} ≠ $VER"

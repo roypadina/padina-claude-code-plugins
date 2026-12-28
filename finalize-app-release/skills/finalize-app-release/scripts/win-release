@@ -1,0 +1,427 @@
+#!/usr/bin/env python3
+"""win-release: builds, signs and publishes one release of a Windows app (a <App>-Windows repo with the shared Windows kit).
+
+  win-release <repo-dir>             everything except publishing: CI builds the setup, this Mac signs it. Shows what would go out.
+  win-release <repo-dir> --publish   the same, then a draft release, checked after the upload, and only then public.
+  win-release <repo-dir> --beta      "Beta" in the title. GitHub's pre-release mark is never set: the feed address skips those.
+  win-release --check <repo-dir>     what the repo itself says: right repo, version, setup script, CHANGELOG text, calling workflow.
+  win-release --verify <dir> --repo <owner/name> [--slug S] [--version V]    checks a folder with a finished release (setup, appcast.xml, appcast.xml.signature).
+
+It touches one GitHub repo, the app's own Windows repo. It knows no Homebrew tap, no cask and no Mac app.
+The private key stays in the login Keychain (Sparkle's sign_update reads it) and is never printed, written or passed as an argument.
+
+Tests only: --test-key <file> (a throwaway private key) and --sample (a repo that is no Windows app). Neither can publish.
+WIN_RELEASE_WORK: where the files are built (default ~/Library/Caches/win-release). SIGN_UPDATE, OPENSSL: the two tools.
+"""
+import argparse, base64, fcntl, glob, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
+import urllib.error, urllib.request
+import xml.etree.ElementTree as ET
+from xml.sax.saxutils import escape, quoteattr
+
+OWNER = "roypadina"
+SPARKLE = "http://www.andymatuschak.org/xml-namespaces/sparkle"
+KIT = "https://padina.dev/kit"
+KEY_FILE = pathlib.Path(__file__).resolve().parent.parent / "references/windows-update-key.json"
+VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?")
+FEED, SIGNATURE, ARTIFACT = "appcast.xml", "appcast.xml.signature", "windows-release"
+
+
+class Refused(Exception):
+    pass
+
+
+def need(condition, why):
+    if not condition:
+        raise Refused(why)
+
+
+def run(*command, cwd=None, seconds=120, **more):
+    try:
+        done = subprocess.run([str(c) for c in command], cwd=cwd, capture_output=True, text=True, timeout=seconds, **more)
+    except subprocess.TimeoutExpired:
+        raise Refused(f"{pathlib.Path(str(command[0])).name} gave no answer in {seconds} s")
+    need(done.returncode == 0, f"{' '.join(str(c) for c in command[:4])}: {(done.stderr or done.stdout).strip()[:400]}")
+    return done.stdout.strip()
+
+
+def is_version(text):
+    """As the kit reads it: plain numbers that fit 32 bits."""
+    return bool(VERSION.fullmatch(text or "")) and all(int(p) < 2**31 for p in text.split("."))
+
+
+def number(version):
+    parts = [int(p) for p in version.split(".")]
+    return tuple(parts + [0] * (4 - len(parts)))
+
+
+def is_windows_repo(slug):
+    return bool(re.fullmatch(rf"{OWNER}/[A-Za-z0-9._-]+-windows", slug, re.IGNORECASE))
+
+
+class GitHub:
+    """gh as the personal account, bound to one repo. Writing needs a Windows repo, whatever was checked before."""
+
+    def __init__(self, slug):
+        self.slug = slug
+        self.env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_TOKEN", "GH_TOKEN")}
+        self.env["GH_TOKEN"] = run("gh", "auth", "token", "-u", OWNER, env=self.env)
+
+    def read(self, *args, **more):
+        return run("gh", *args, "-R", self.slug, env=self.env, **more)
+
+    def api(self, path):
+        return json.loads(run("gh", "api", f"repos/{self.slug}/{path}", env=self.env))
+
+    def write(self, *args, **more):
+        need(is_windows_repo(self.slug), f"{self.slug} is not a Windows repo: nothing is written there")
+        return self.read(*args, **more)
+
+
+# ---------- the app, read from its repo ----------
+
+def read_app(repo, sample):
+    repo = pathlib.Path(run("git", "-C", repo, "rev-parse", "--show-toplevel"))
+    remote = run("git", "-C", repo, "remote", "get-url", "origin")
+    match = re.search(r"[:/]([\w.-]+/[\w.-]+?)(\.git)?$", remote)
+    need(match, f"cannot read the repo from {remote}")
+    slug = match[1]
+    if not sample:
+        need(is_windows_repo(slug), f"{slug} is not a Windows app's repo ({OWNER}/<App>-Windows). Mac apps are released with the Mac steps")
+        need(not list(repo.glob("Package.swift")) and not list(repo.glob("*.xcodeproj")), f"{slug} has a Mac project in it")
+
+    scripts = [p for p in run("git", "-C", repo, "ls-files", "*.iss").splitlines()
+               if "padina.iss" in (repo / p).read_text() and not p.endswith("padina.iss")]
+    need(len(scripts) == 1, f"expected one setup script (.iss) that includes padina.iss, found {scripts or 'none'}")
+    text = (repo / scripts[0]).read_text()
+    defines = dict(re.findall(r'^\s*#define\s+(\w+)\s+"([^"]+)"', text, re.MULTILINE))
+    need({"AppName", "AppSlug", "AppId", "RepoUrl"} <= defines.keys(), f"{scripts[0]} lacks AppName, AppSlug, AppId or RepoUrl")
+    need(defines["RepoUrl"].lower() == f"https://github.com/{slug}".lower(), f"RepoUrl in {scripts[0]} is {defines['RepoUrl']}, not this repo")
+    if not sample:
+        need(defines["AppSlug"].endswith("-windows"), f"AppSlug '{defines['AppSlug']}' has no -windows ending: the relay would count these PCs as Macs")
+        known = repo / "external/PadinaDesignSystem/windows/PadinaKit.Core/Contact/KitApps.cs"
+        if known.exists():
+            need(f'["{defines["AppSlug"]}"] = "{defines["AppId"]}_is1"' in known.read_text(),
+                 "AppId is not the one the kit knows for this slug: Windows would see another app and not update the installed one")
+
+    props = repo / ("windows/KitSample/Directory.Build.props" if sample else "Directory.Build.props")
+    found = re.search(r"<Version>\s*([^<]+?)\s*</Version>", props.read_text()) if props.exists() else None
+    need(found, f"no <Version> in {props}")
+    need(is_version(found[1]), f"version '{found[1]}' has an ending or is not three or four numbers: such an app could never update again")
+    return {"dir": repo, "repo": slug, "name": defines["AppName"], "slug": defines["AppSlug"], "version": found[1]}
+
+
+def changelog(repo, version):
+    path = repo / "CHANGELOG.md"
+    need(path.exists(), "no CHANGELOG.md")
+    section = re.search(rf"^## \[?v?{re.escape(version)}\]?(?=[ \n]).*?\n(.*?)(?=^## |^\[[^\]]+\]: |\Z)", path.read_text(), re.MULTILINE | re.DOTALL)
+    need(section and section[1].strip(), f"CHANGELOG.md has no text for {version}")
+    notes = section[1].strip()
+    need(not re.search(r"ko-?fi|\b(support|tip) (card|popup|prompt)", notes, re.IGNORECASE), "the CHANGELOG section names the support card: it is never announced")
+    return notes
+
+
+def plain(notes):
+    """The update window shows plain text."""
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", notes)
+    text = re.sub(r"^#+ *", "", text, flags=re.MULTILINE)
+    return re.sub(r"^- ", "• ", text.replace("**", "").replace("`", ""), flags=re.MULTILINE).replace("]]>", "] ]>")
+
+
+# ---------- keys and signatures ----------
+
+def tool(name, places):
+    found = os.environ.get(name) or next((p for place in places for p in sorted(glob.glob(os.path.expanduser(place)))), None)
+    need(found and os.access(found, os.X_OK), f"{name.lower()} not found (set {name})")
+    return found
+
+
+def sign(path, account, test_key):
+    """The signature of a file as it is. Sparkle's tool would change an .xml or a notes file, so it gets a copy with a neutral name."""
+    signer = tool("SIGN_UPDATE", ["~/Code/Padina/*/.build/artifacts/sparkle/Sparkle/bin/sign_update",
+                                  "~/Code/Padina/*/build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update"])
+    key = ["--ed-key-file", test_key] if test_key else ["--account", account]
+    with tempfile.TemporaryDirectory() as folder:
+        copy = pathlib.Path(folder) / "file.bin"
+        shutil.copyfile(path, copy)
+        # The first use of a key asks for the Keychain: only the user answers that.
+        signature = run(signer, *key, "-p", copy, seconds=180)
+        need(copy.read_bytes() == pathlib.Path(path).read_bytes(), "the signing tool changed the file")
+    return signature
+
+
+def is_signed(path, signature, public_key):
+    openssl = tool("OPENSSL", ["/opt/homebrew/opt/openssl@3/bin/openssl", "/usr/local/opt/openssl@3/bin/openssl"])
+    try:
+        raw, key = base64.b64decode(signature or "", validate=True), base64.b64decode(public_key, validate=True)
+    except ValueError:
+        return False
+    if len(raw) != 64 or len(key) != 32:
+        return False
+    with tempfile.TemporaryDirectory() as folder:
+        folder = pathlib.Path(folder)
+        (folder / "key").write_bytes(bytes.fromhex("302a300506032b6570032100") + key)
+        (folder / "sig").write_bytes(raw)
+        return subprocess.run([openssl, "pkeyutl", "-verify", "-pubin", "-keyform", "DER", "-inkey", folder / "key", "-rawin",
+                               "-in", path, "-sigfile", folder / "sig"], capture_output=True).returncode == 0
+
+
+# ---------- the feed ----------
+
+def make_feed(app, build, signature, notes):
+    address = f"https://github.com/{app['repo']}/releases/download/v{app['version']}/{build['file']}"
+    return (f'<?xml version="1.0" encoding="utf-8"?>\n<rss version="2.0" xmlns:sparkle="{SPARKLE}" xmlns:kit="{KIT}">\n  <channel>\n'
+            f'    <title>{escape(app["name"])}</title>\n    <item kit:app={quoteattr(app["slug"])}>\n      <title>{app["version"]}</title>\n'
+            f'      <description><![CDATA[{plain(notes)}]]></description>\n'
+            f'      <enclosure url={quoteattr(address)} length="{build["length"]}" type="application/octet-stream"\n'
+            f'                 sparkle:version="{app["version"]}" sparkle:edSignature="{signature}" />\n    </item>\n  </channel>\n</rss>\n')
+
+
+def feed_version(data):
+    """The highest version in a feed. The kit reads both places."""
+    root = ET.fromstring(data)
+    versions = [i.get(f"{{{SPARKLE}}}version") for i in root.iter("enclosure") if i.get(f"{{{SPARKLE}}}version")]
+    versions += [(i.text or "").strip() for i in root.iter(f"{{{SPARKLE}}}version")]
+    need(versions and all(is_version(v) for v in versions), "the feed has no plain version")
+    return max(versions, key=number)
+
+
+def verify(folder, repo, public_key, slug=None, version=None):
+    """A finished release as an installed app will judge it. Only files count here, nothing that was known before."""
+    folder = pathlib.Path(folder)
+    feed, signature = folder / FEED, folder / SIGNATURE
+    need(feed.exists() and signature.exists(), f"{FEED} or its signature is missing")
+    need(signature.stat().st_size <= 1024 and is_signed(feed, signature.read_text().strip(), public_key),
+         "the feed is not signed with this key, or was changed after signing")
+    # What UpdateFeed.cs in the kit refuses, too.
+    need(feed.stat().st_size <= 2 * 1024 * 1024 and b"<!DOCTYPE" not in feed.read_bytes(), "the feed is over 2 MB, or has a DOCTYPE")
+    root = ET.fromstring(feed.read_bytes())
+    items = root.findall("channel/item")
+    need(root.tag == "rss" and len(items) == 1, "the feed must be an rss with one item")
+    item, enclosure = items[0], items[0].find("enclosure")
+    need(enclosure is not None and enclosure.get(f"{{{SPARKLE}}}os") is None and item.find(f"{{{SPARKLE}}}version") is None,
+         "the feed's item has no enclosure, names a system, or has a second version")
+    found, name = enclosure.get(f"{{{SPARKLE}}}version"), item.get(f"{{{KIT}}}app")
+    need(slug is None or name == slug, f"the feed is for '{name}', not '{slug}'")
+    need(is_version(found) and version in (None, found), f"the feed offers {found}, not {version}")
+    address = enclosure.get("url")
+    prefix = f"https://github.com/{repo}/releases/download/v{found}/"
+    file = address[len(prefix):]
+    need(address.startswith(prefix) and re.fullmatch(r"[A-Za-z0-9._-]+\.exe", file), f"the setup's address is not in this release: {address}")
+    setup = folder / file
+    need(setup.exists(), f"{file} is missing")
+    need(setup.read_bytes()[:2] == b"MZ", f"{file} is no Windows program")
+    need(setup.stat().st_size == int(enclosure.get("length")), f"{file} has another size than the feed says: it was changed")
+    need(is_signed(setup, enclosure.get(f"{{{SPARKLE}}}edSignature"), public_key), f"{file} is unsigned, or was changed after signing")
+    return {"version": found, "slug": name, "file": file, "sha256": hashlib.sha256(setup.read_bytes()).hexdigest()}
+
+
+# ---------- what is live ----------
+
+def fetch(address):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(address, headers={"User-Agent": "win-release", "Cache-Control": "no-cache"}), timeout=30) as answer:
+            return answer.read()
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise Refused(f"{address}: {e}")
+    except OSError as e:
+        raise Refused(f"{address}: {e}")
+
+
+def live_version(app, github):
+    """What installed apps see. GitHub's own word about the latest release must fit: the public address can be late."""
+    releases = [r for r in github.api("releases?per_page=100") if not r["draft"]]
+    data = fetch(f"https://github.com/{app['repo']}/releases/latest/download/{FEED}")
+    live = feed_version(data) if data else None
+    with_feed = [r["tag_name"][1:] for r in releases if not r["prerelease"] and any(a["name"] == FEED for a in r["assets"])]
+    newest = max((v for v in with_feed if is_version(v)), key=number, default=None)
+    need(live == newest, f"the feed address says {live or 'nothing'}, GitHub's releases say {newest or 'nothing'}. Wait a minute and try again, or look at the releases")
+    return live
+
+
+def check_newer(app, github):
+    live = live_version(app, github)
+    need(live is None or number(app["version"]) > number(live), f"version {app['version']} is not above the live feed's {live}: no installed app would take it")
+    tags = [r["tag_name"] for r in github.api("releases?per_page=100")]
+    need(f"v{app['version']}" not in tags, f"release v{app['version']} is there already (a draft of a broken try? look at it, then delete it by hand)")
+    need(not run("git", "-C", app["dir"], "ls-remote", "--tags", "origin", f"refs/tags/v{app['version']}"),
+         f"the tag v{app['version']} is there without a release: GitHub would publish that commit's source, not this one")
+    for tag in tags:
+        need(not is_version(tag[1:]) or number(tag[1:]) < number(app["version"]), f"release {tag} is newer than {app['version']}")
+    return live
+
+
+# ---------- build ----------
+
+def check_source(app):
+    repo = app["dir"]
+    need(not run("git", "-C", repo, "status", "--porcelain"), "the working tree has uncommitted changes")
+    run("git", "-C", repo, "fetch", "-q", "origin", "main")
+    head = run("git", "-C", repo, "rev-parse", "HEAD")
+    need(head == run("git", "-C", repo, "rev-parse", "origin/main"), "HEAD is not main on GitHub")
+    return head
+
+
+def caller(app):
+    """The workflow that calls the kit's windows-app.yml. It must be pinned to the kit commit the app is built with."""
+    for path in sorted((app["dir"] / ".github/workflows").glob("*.y*ml")):
+        used = re.search(r"uses:\s*\S*/windows-app\.yml(?:@(\S+))?", path.read_text())
+        if not used:
+            continue
+        if used[1]:
+            pinned = run("git", "-C", app["dir"], "rev-parse", "HEAD:external/PadinaDesignSystem")
+            need(used[1] == pinned, f"{path.name} calls windows-app.yml@{used[1]}, the submodule is at {pinned}")
+        return path.name
+    raise Refused("no workflow here calls the kit's windows-app.yml")
+
+
+def finished_build(github, workflow, commit):
+    """The newest good release build of this commit whose setup is still there, waiting for one that runs. GitHub keeps it 7 days."""
+    runs = github.api(f"actions/workflows/{workflow}/runs?event=workflow_dispatch&head_sha={commit}&per_page=20")["workflow_runs"]
+    for found in runs:
+        if found["status"] != "completed":
+            print(f"Build {found['id']}: tests, setup and a real update must pass…", flush=True)
+            github.read("run", "watch", found["id"], "--interval", "15", seconds=3000)
+            return finished_build(github, workflow, commit)
+        if found["conclusion"] == "success" and found["head_sha"] == commit and artifact(github, found["id"]):
+            return found["id"]
+    return None
+
+
+def artifact(github, run_id):
+    return any(a["name"] == ARTIFACT and not a["expired"] for a in github.api(f"actions/runs/{run_id}/artifacts")["artifacts"])
+
+
+def build(app, commit, github):
+    workflow = caller(app)
+    if found := finished_build(github, workflow, commit):
+        return found
+    path = f"actions/workflows/{workflow}/runs?event=workflow_dispatch&head_sha={commit}&per_page=1"
+    before = [r["id"] for r in github.api(path)["workflow_runs"]]
+    print(f"Starting the release build of {commit[:7]} ({workflow})…", flush=True)
+    github.write("workflow", "run", workflow, "--ref", "main", "-f", "release=true")
+    for _ in range(30):
+        time.sleep(4)
+        if [r["id"] for r in github.api(path)["workflow_runs"]] != before:
+            break
+    found = finished_build(github, workflow, commit)
+    need(found, "the release build failed, or left no setup: look at it on GitHub")
+    return found
+
+
+def download(github, run_id, folder):
+    github.read("run", "download", run_id, "-n", ARTIFACT, "-D", folder, seconds=900)
+
+
+def check_build(app, commit, folder, public_key):
+    path = folder / "build.json"
+    need(path.exists(), "the build has no build.json: was it a release build?")
+    built = json.loads(path.read_text(encoding="utf-8-sig"))
+    want = {"repo": app["repo"], "commit": commit, "slug": app["slug"], "version": app["version"], "key": public_key,
+            "feed": f"https://github.com/{app['repo']}/releases/latest/download/{FEED}"}
+    for name, value in want.items():
+        need(built.get(name) == value, f"the setup was built with {name} '{built.get(name)}', expected '{value}'")
+    need(re.fullmatch(r"[A-Za-z0-9._-]+-Setup\.exe", built["file"]), f"'{built['file']}': GitHub would change this file name. Set AppFolder without spaces")
+    setup = folder / built["file"]
+    need(setup.exists() and setup.stat().st_size == built["length"] and hashlib.sha256(setup.read_bytes()).hexdigest() == built["sha256"],
+         "the setup is not the one the build made: it was changed")
+    return built
+
+
+# ---------- publish ----------
+
+def publish(app, commit, folder, notes_file, result, public_key, beta, github):
+    tag = f"v{app['version']}"
+    title = f"{app['name']} {app['version']}" + (" (Beta)" if beta else "")
+    github.write("release", "create", tag, "--draft", "--target", commit, "--title", title, "--notes-file", notes_file,
+                 folder / result["file"], folder / FEED, folder / SIGNATURE, seconds=1200)
+    with tempfile.TemporaryDirectory() as back:
+        github.read("release", "download", tag, "-D", back, seconds=1200)
+        need(verify(back, app["repo"], public_key, app["slug"], app["version"]) == result, "the uploaded files are not the signed ones. The draft stays a draft")
+    # The upload takes minutes. Another session may have released meanwhile.
+    live = live_version(app, github)
+    need(live is None or number(app["version"]) > number(live), f"{live} went live meanwhile. The draft stays a draft")
+    github.write("release", "edit", tag, "--draft=false", "--prerelease=false", "--latest")
+    address = f"https://github.com/{app['repo']}/releases/latest/download/"
+    for _ in range(12):
+        if all(fetch(address + name) == (folder / name).read_bytes() for name in (FEED, SIGNATURE)):
+            print(f"Live: {title} (before: {live or 'nothing'})")
+            return
+        time.sleep(5)
+    raise Refused("published, but the feed address does not show it yet: look at it by hand")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
+    parser.add_argument("dir", nargs="?")
+    parser.add_argument("--publish", action="store_true")
+    parser.add_argument("--beta", action="store_true")
+    parser.add_argument("--check", metavar="REPO")
+    parser.add_argument("--verify", metavar="DIR")
+    for name in "--repo", "--slug", "--version":
+        parser.add_argument(name)
+    parser.add_argument("--test-key")
+    parser.add_argument("--test-public-key")
+    parser.add_argument("--sample", action="store_true")
+    parser.add_argument("--run", help="tests: take this build instead of starting one")
+    options = parser.parse_args()
+
+    key = json.loads(KEY_FILE.read_text())
+    public_key = options.test_public_key or key["publicKey"]
+    testing = bool(options.test_key or options.test_public_key or options.sample or options.run)
+    need(not (testing and options.publish), "a test cannot publish")
+    if options.verify:
+        need(options.repo, "--verify needs --repo")
+        print(json.dumps(verify(options.verify, options.repo, public_key, options.slug, options.version), indent=2))
+        return
+    if options.check:
+        app = read_app(options.check, options.sample)
+        changelog(app["dir"], app["version"])
+        print(f"{app['name']} {app['version']} ({app['slug']}), built by {caller(app)}")
+        return
+    need(options.dir, "which repo? win-release <repo-dir>")
+    need(public_key, "there is no Windows update key yet")
+    need(options.test_key or key["savedInBitwarden"], "the update key is not saved in Bitwarden yet: if this Mac died, no installed app could be updated again")
+
+    app = read_app(options.dir, options.sample)
+    work = pathlib.Path(os.environ.get("WIN_RELEASE_WORK") or "~/Library/Caches/win-release").expanduser() / app["repo"].split("/")[1]
+    work.mkdir(parents=True, exist_ok=True)
+    lock = open(work / "lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        raise Refused("another win-release works on this repo right now")
+
+    notes = changelog(app["dir"], app["version"]) if not options.sample else "### Added\n- A made-up release of the sample."
+    github = GitHub(app["repo"])
+    live = check_newer(app, github)
+    commit = check_source(app)
+
+    # Fresh every time: what lay here since the last run could have been changed, and would be signed.
+    folder = work / (f"{app['version']}-test" if testing else app["version"])
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir()
+    download(github, options.run or build(app, commit, github), folder)
+    built = check_build(app, commit, folder, public_key)
+
+    (folder / FEED).write_text(make_feed(app, built, sign(folder / built["file"], key["account"], options.test_key), notes), encoding="utf-8")
+    (folder / SIGNATURE).write_text(sign(folder / FEED, key["account"], options.test_key))
+    result = verify(folder, app["repo"], public_key, app["slug"], app["version"])
+    need(result["sha256"] == built["sha256"], "the signed setup is not the one the build made")
+    notes_file = folder / "notes.md"
+    notes_file.write_text(f"SHA-256: {result['sha256']}\n\n{notes}\n", encoding="utf-8")
+
+    print(f"Ready: {app['name']} {app['version']}{' (Beta)' if options.beta else ''} for {app['repo']} at {commit[:7]}\n"
+          f"  live now: {live or 'nothing'}\n  setup: {result['file']}, {built['length'] // 1_000_000} MB, SHA-256 {result['sha256']}\n  files: {folder}")
+    if options.publish:
+        publish(app, commit, folder, notes_file, result, public_key, options.beta, github)
+    else:
+        print("Not published" + (" (a test)." if testing else ". Add --publish to do that."))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Refused as reason:
+        sys.exit(f"REFUSED: {reason}")

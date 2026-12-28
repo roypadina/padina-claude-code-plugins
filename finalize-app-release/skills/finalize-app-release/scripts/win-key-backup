@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""win-key-backup: saves the Windows update key from the login Keychain in Bitwarden, and reads it back to be sure.
+
+For the user, in their own terminal: it asks for the Bitwarden master password, and macOS asks for the Mac's password.
+The key goes from the Keychain through this program's memory to Bitwarden. It is never shown, never in a file, never in the clipboard.
+At the end it marks the key as saved (references/windows-update-key.json). Only then win-release builds with it.
+"""
+import base64, json, os, pathlib, subprocess, sys, tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+KEY_FILE = pathlib.Path(os.environ.get("WIN_KEY_FILE") or HERE.parent / "references/windows-update-key.json")
+NAME = "Update key of the Windows apps (Ed25519) — Padina"
+SERVICE = "https://sparkle-project.org"
+
+
+def out(*command, given=None, env=None, asks=False):
+    """The output of a command. What goes in and comes out stays in memory. Its error text could hold the key, so it is shown only
+    for a command that asks the user something and knows no key yet."""
+    done = subprocess.run(command, input=given, stdout=subprocess.PIPE, stderr=None if asks else subprocess.DEVNULL, env=env)
+    if done.returncode:
+        sys.exit(f"Stopped: {command[0]} {command[1]} did not work. Nothing was marked as saved.")
+    return done.stdout
+
+
+def public_half(private_key):
+    seed = base64.b64decode(private_key, validate=True)
+    if len(seed) != 32:
+        sys.exit("Stopped: the Keychain entry is not a key of the expected kind.")
+    openssl = os.environ.get("OPENSSL", "/opt/homebrew/opt/openssl@3/bin/openssl")
+    der = out(openssl, "pkey", "-inform", "DER", "-pubout", "-outform", "DER", given=bytes.fromhex("302e020100300506032b657004220420") + seed)
+    return base64.b64encode(der[-32:]).decode()
+
+
+def main():
+    if not sys.stdin.isatty() and not os.environ.get("WIN_KEY_TEST"):
+        sys.exit("Run this in your own terminal: it asks for passwords.")
+    key = json.loads(KEY_FILE.read_text())
+
+    print("1 of 3  Bitwarden: type your master password.")
+    session = out("bw", "unlock", "--raw", asks=True).decode().strip()
+    env = os.environ | {"BW_SESSION": session}
+    try:
+        out("bw", "sync", env=env)
+        found = [i for i in json.loads(out("bw", "list", "items", "--search", "Update key of the Windows apps", env=env)) if i["name"] == NAME]
+
+        print("2 of 3  macOS asks if 'security' may read the key: type your Mac password, then Allow.")
+        private_key = out("security", "find-generic-password", "-s", SERVICE, "-a", key["account"], "-w").decode().strip()
+        if public_half(private_key) != key["publicKey"]:
+            sys.exit("Stopped: this Keychain entry does not belong to the public key in the release tool.")
+
+        if found:
+            print("        It is in Bitwarden already. Checking that one.")
+            item = found[0]["id"]
+        else:
+            note = {"type": 2, "secureNote": {"type": 0}, "name": NAME, "favorite": False, "folderId": None, "organizationId": None,
+                    "notes": f"Signs the updates of the Windows apps. Not the Mac apps' key.\nPublic half: {key['publicKey']}\n"
+                             f"Restore on a new Mac: put the hidden field into a file, run Sparkle's "
+                             f"generate_keys --account {key['account']} -f <file>, delete the file.",
+                    "fields": [{"name": "private key", "value": private_key, "type": 1}]}
+            item = json.loads(out("bw", "create", "item", given=base64.b64encode(json.dumps(note).encode()), env=env))["id"]
+            out("bw", "sync", env=env)
+        saved = json.loads(out("bw", "get", "item", item, env=env))
+        value = next((f["value"] for f in saved.get("fields") or [] if f["name"] == "private key"), "")
+        if value != private_key:
+            sys.exit("Stopped: Bitwarden gave back something else than the key. Look at the entry by hand.")
+    finally:
+        subprocess.run(["bw", "lock"], stdout=subprocess.DEVNULL, env=env)
+
+    print("3 of 3  macOS asks if 'sign_update' may use the key: type your Mac password, then Always Allow.")
+    signer = os.environ.get("SIGN_UPDATE") or next(iter(sorted((pathlib.Path.home() / "Code/Padina").glob("*/.build/artifacts/sparkle/Sparkle/bin/sign_update"))), None)
+    if signer:
+        with tempfile.NamedTemporaryFile() as file:
+            file.write(b"a test"); file.flush()
+            out(str(signer), "--account", key["account"], "-p", file.name)
+
+    KEY_FILE.write_text(json.dumps(key | {"savedInBitwarden": True}, indent=2) + "\n")
+    print("Done. The key is in Bitwarden, read back and compared.")
+
+
+if __name__ == "__main__":
+    main()
