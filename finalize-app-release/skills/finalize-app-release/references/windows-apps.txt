@@ -5,3 +5,4 @@ AgentsSessionHopper AgentsSessionHopper-Windows
 PullPing PullPing-Windows
 agents-messager agents-messager-windows
 NtfyBar NtfyBar-Windows
+maccyplus MaccyPlus-Windows
