@@ -1,4 +1,4 @@
-// GuideKit 1.1.4 — vendored from finalize-app-release/references/guide-kit. Do not edit here.
+// GuideKit 1.1.6 — vendored from finalize-app-release/references/guide-kit. Do not edit here.
 // The guide + What's New version logic, pure Foundation. Identical in every app; no app code here.
 import Foundation
 
@@ -44,8 +44,8 @@ enum GuideBadge: Equatable, Sendable {
     case new(String), updated(String)
     var text: String {
         switch self {
-        case let .new(v): "New in \(v)"
-        case let .updated(v): "Updated in \(v)"
+        case let .new(v): String(localized: "New in \(v)")
+        case let .updated(v): String(localized: "Updated in \(v)")
         }
     }
     var version: String {
@@ -173,6 +173,6 @@ enum GuideSchedule {
     /// A tour page opened again from Help: "New" / "Updated" since the user last closed the tour (nil = never closed).
     static func tourCapsule<P: GuideStamped>(_ page: P, tourSeen: String?) -> String? {
         guard let tourSeen, let seen = GuideVersion(tourSeen), let stamp = GuideVersion(page.stamp), stamp > seen else { return nil }
-        return GuideVersion(page.introduced).map { $0 > seen } ?? false ? "New" : "Updated"
+        return GuideVersion(page.introduced).map { $0 > seen } ?? false ? String(localized: "New") : String(localized: "Updated")
     }
 }

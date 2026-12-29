@@ -1,4 +1,4 @@
-# GuideKit 1.1.5 — Welcome Guide + What's New for menu-bar apps
+# GuideKit 1.1.6 — Welcome Guide + What's New for menu-bar apps
 
 A paged guide for new users (`tour`) and version-stamped What's New pages for upgraders (`news`), vendored into each
 app as plain source. Two kit files are copied byte-for-byte, one content file is the app's own. The window draws in the
@@ -57,6 +57,13 @@ Apps without a test target (`swiftc` builds) rely on this run, which is valid be
   fixes (CI, tests, logs nobody sees) are skipped; a release whose fixes are all internal sets
   `static let fixesReviewedFor = "X.Y.Z"` in `GuideApp`. A patch release with only fixes still gets the page.
   The Ko-fi / support card is never listed, on this page or any other (finalize-app-release § B3).
+
+## Other languages (since 1.1.6)
+
+The kit looks every text it shows up in the app's own `Localizable` table: its buttons, badges and titles (`String(localized:)`), and the
+page texts of `GuideContent.swift`, which stay plain English literals there. An app without a catalog shows exactly the English of the code
+and changes nothing. An app that wants a language adds a string catalog; the compiler can't extract the page texts, so its catalog tool
+reads them from `GuideContent.swift` (example: NtfyBar's `Scripts/l10n.py`).
 
 ## Behaviour (what users see)
 

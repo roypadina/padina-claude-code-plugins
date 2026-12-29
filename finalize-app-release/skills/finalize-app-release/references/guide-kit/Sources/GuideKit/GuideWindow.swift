@@ -1,4 +1,4 @@
-// GuideKit 1.1.5 — vendored from finalize-app-release/references/guide-kit. Do not edit here.
+// GuideKit 1.1.6 — vendored from finalize-app-release/references/guide-kit. Do not edit here.
 // The guide + What's New window and launcher (AppKit + SwiftUI). Identical in every app: names only the kit's own
 // types, the shared look and the app's `GuideApp`, `GuideArt` and `GuidePicture` (GuideContent.swift). No app code here.
 import OSLog
@@ -23,14 +23,18 @@ struct GuidePage: Identifiable, Equatable, GuideStamped {
 
     init(tour id: String, introduced: String, updated: String? = nil, changed: String? = nil,
          title: String, text: String, picture: String, art: GuideArt) {
-        (list, self.id, self.introduced, self.updated, self.changed) = (.tour, id, introduced, updated, changed)
-        (self.title, self.text, self.picture, self.art, guide) = (title, text, picture, art, nil)
+        (list, self.id, self.introduced, self.updated, self.changed) = (.tour, id, introduced, updated, changed.map(Self.pageText))
+        (self.title, self.text, self.picture, self.art, guide) = (Self.pageText(title), Self.pageText(text), Self.pageText(picture), art, nil)
     }
 
     init(news id: String, introduced: String, updated: String? = nil, changed: String? = nil,
          title: String, text: String, picture: String, art: GuideArt, guide: String? = nil) {
-        (list, self.id, self.introduced, self.updated, self.changed) = (.news, id, introduced, updated, changed)
-        (self.title, self.text, self.picture, self.art, self.guide) = (title, text, picture, art, guide)
+        (list, self.id, self.introduced, self.updated, self.changed) = (.news, id, introduced, updated, changed.map(Self.pageText))
+        (self.title, self.text, self.picture, self.art, self.guide) = (Self.pageText(title), Self.pageText(text), Self.pageText(picture), art, guide)
+    }
+
+    private static func pageText(_ text: String) -> String {
+        Bundle.main.localizedString(forKey: text, value: text, table: nil)
     }
 }
 
@@ -75,7 +79,7 @@ final class GuideWindow: NSWindow {
     static func showTour(at id: String? = nil) {
         let store = GuideLauncher.store
         let labels = GuideApp.tour.map { GuidePageLabel(badge: GuideSchedule.tourCapsule($0, tourSeen: store.tourSeenVersion)) }
-        show(GuideApp.tour, labels: labels, page: GuideApp.tour.firstIndex { $0.id == id } ?? 0, title: "\(GuideApp.name) Guide") {
+        show(GuideApp.tour, labels: labels, page: GuideApp.tour.firstIndex { $0.id == id } ?? 0, title: String(localized: "\(GuideApp.name) Guide")) {
             GuideSchedule.closedTour(store, current: GuideApp.version)
         }
     }
@@ -98,7 +102,7 @@ final class GuideWindow: NSWindow {
             if case .updated = badge { return GuidePageLabel(badge: badge.text, changed: page.changed) }
             return GuidePageLabel(badge: badge.text)
         }
-        show(pages, labels: labels, isNews: true, title: "What's New in \(GuideApp.name)") {
+        show(pages, labels: labels, isNews: true, title: String(localized: "What's New in \(GuideApp.name)")) {
             if marks { GuideSchedule.closedNews(GuideLauncher.store, from: from, current: GuideApp.version) }
         }
     }
@@ -136,7 +140,7 @@ final class GuideWindow: NSWindow {
                                                                               w?.closedByUser = true  // seen; showTour closes it
                                                                               showTour(at: id)
                                                                           }))
-        w.title = title ?? "\(GuideApp.name) Guide"  // not a default argument: those run outside the main actor
+        w.title = title ?? String(localized: "\(GuideApp.name) Guide")  // not a default argument: those run outside the main actor
         w.isReleasedWhenClosed = false
         w.isRestorable = false  // never comes back by itself after a relaunch
         w.titlebarAppearsTransparent = true  // the title bar takes the window's colour
@@ -311,8 +315,13 @@ struct GuideView: View {
     }
 
     private func announce(_ p: Int) {
-        let badge = model.labels[p].badge.map { " \($0)." } ?? ""
-        AccessibilityNotification.Announcement("Page \(p + 1) of \(model.pages.count): \(model.pages[p].title).\(badge)").post()
+        let title = model.pages[p].title
+        let announcement = if let badge = model.labels[p].badge {
+            String(localized: "Page \(p + 1) of \(model.pages.count): \(title). \(badge).")
+        } else {
+            String(localized: "Page \(p + 1) of \(model.pages.count): \(title).")
+        }
+        AccessibilityNotification.Announcement(announcement).post()
     }
 
     /// An inset well under the picture: the shared look's backdrop with a soft inner shadow and a hairline edge.
