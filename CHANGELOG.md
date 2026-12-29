@@ -16,6 +16,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 - finalize-app-release 0.13.2: for apps with a Windows version (`references/windows-apps.txt`), a step early in the Mac and the Windows release asks which Mac changes go into the Windows app: now, later or not for Windows. The answers are kept in `MAC-CHANGES.md` of the Windows repo. `release-state.sh` reports a GAP for changes without an answer and shows what is still to do.
 
 ### Fixed
+- finalize-app-release 0.13.5: `win-release` refused a build whose version had the commit behind it (`1.2.0+<commit>`), as .NET writes it by default. It takes that when it is the released commit.
 - finalize-app-release 0.13.4: `win-key-backup --by-hand` shows its steps one per line and says that the window must stay open until "Done". Enter alone no longer counts as "no" at its last question. The Windows update key is marked as saved, so release builds are possible.
 - finalize-app-release 0.13.1: `win-key-backup` asks which Bitwarden account keeps the key and signs in to it in a data folder of its own, deleted at the end. It used the account `bw` was signed in to, which can be the wrong one. New `--by-hand` for an account that `bw` cannot sign in to: through the clipboard, marked as a secret and cleared at the end. An error shows what Bitwarden said and what to do next.
 

@@ -199,6 +199,10 @@ class WinRelease(unittest.TestCase):
                 ("feed", "http://127.0.0.1:1/appcast.xml"), ("slug", "other-windows"):
             self.built(**{field: value})
             self.refused(f"built with {field}", wr.check_build, app, "c" * 40, self.folder, self.public["right"])
+        self.built(version="1.2.0+" + "d" * 40)
+        self.refused("built with version", wr.check_build, app, "c" * 40, self.folder, self.public["right"])
+        self.built(version="1.2.0+" + "c" * 40)
+        wr.check_build(app, "c" * 40, self.folder, self.public["right"])
         self.built(file="My Harbor-Setup.exe")
         self.refused("without spaces", wr.check_build, app, "c" * 40, self.folder, self.public["right"])
         self.built()
