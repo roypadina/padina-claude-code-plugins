@@ -39,7 +39,7 @@ Then install whichever you want:
 | [`heeng-keyboard-translator`](heeng-keyboard-translator) | Repairs Hebrew/English wrong-layout typing, per word | Python 3 | any OS |
 | [`espanso-control`](espanso-control) | Teaches Claude the Espanso CLI, plus `/espanso-doctor` | macOS, Espanso | Espanso |
 | [`recipe-research`](recipe-research) | Restaurant-level recipes from three parallel subagents | nothing (Obsidian optional) | any OS |
-| [`maccyplus-clipboard`](maccyplus-clipboard) | Leaves labelled values in MaccyPlus history | macOS, MaccyPlus 2.8.0+ | MaccyPlus |
+| [`maccyplus-clipboard`](maccyplus-clipboard) | Leaves labelled values in MaccyPlus history | macOS or Windows, MaccyPlus 2.8.0+ | MaccyPlus |
 | [`agents-session-hopper`](agents-session-hopper) | Claude steers AgentsSessionHopper: account, usage, switch, hold, resume after a move | macOS, AgentsSessionHopper 0.1.8+ | AgentsSessionHopper |
 | [`obsidian-vault-manager`](obsidian-vault-manager) | Structure note, index, safe restructuring and reference updates for any Obsidian vault | Python 3 (git optional) | Obsidian |
 | [`mac-design`](mac-design) | Design, build and review native macOS UI (SwiftUI + AppKit) to Apple quality, with a ranked-fix audit mode | nothing (`curl`, `jq`, `rg` for live checks and audits) | macOS 14–27 apps |
@@ -232,7 +232,7 @@ The value carries a label (the session name) and a note (`DataGrip → prod`, `r
 and your live clipboard is not touched. Claude can also read, pin, move, copy, relabel and delete
 history items.
 
-**Requires** MaccyPlus 2.8.0+ (`brew install --cask roypadina/tap/maccyplus`), running.
+**Requires** MaccyPlus 2.8.0+ (`brew install --cask roypadina/tap/maccyplus`) or [MaccyPlus for Windows](https://github.com/roypadina/MaccyPlus-Windows), running.
 
 → [Plugin README](maccyplus-clipboard/README.md) · [Wiki page](https://github.com/roypadina/padina-claude-code-plugins/wiki/maccyplus-clipboard)
 

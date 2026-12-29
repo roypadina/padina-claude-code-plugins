@@ -1,6 +1,6 @@
 ---
 name: maccyplus-clipboard
-description: Hand the user a value (SQL query, shell command, id, snippet) through their MaccyPlus clipboard history, labelled with this session's name and a note saying what it is and where to run it — and read, pin, move, copy, relabel or delete history items. Use whenever you would otherwise say "copied to your clipboard", `pbcopy` something for the user, give them a query to run in a database client, or a command to run in another pane/terminal; also for "what's in my clipboard", "label/pin/remove that clip", "find the query from session X".
+description: Hand the user a value (SQL query, shell command, id, snippet) through their MaccyPlus clipboard history, labelled with this session's name and a note saying what it is and where to run it — and read, pin, move, copy, relabel or delete history items. Works on macOS and Windows. Use whenever you would otherwise say "copied to your clipboard", `pbcopy` or `clip.exe` something for the user, give them a query to run in a database client, or a command to run in another pane/terminal; also for "what's in my clipboard", "label/pin/remove that clip", "find the query from session X".
 ---
 
 # MaccyPlus clipboard (agent API)
@@ -11,8 +11,11 @@ from and clobbers whatever the user is copying right now. Instead, leave the val
 **note** (what it is / where to run it). The user sees the label as a chip on the row, the note on
 hover and in the preview, and can type the label in the popup search to filter.
 
-The CLI is the app's own binary. The app must be running; it answers in ~0.1 s. Exit codes:
-0 ok · 1 error (message on stderr) · 2 app not running.
+The CLI comes with the app. The app must be running; it answers in ~0.1 s. Exit codes:
+0 ok · 1 error (message on stderr) · 2 app not running. Commands, flags and JSON are the same on
+macOS and Windows; only the way to find and call the program differs.
+
+**macOS**
 
 ```bash
 M=/Applications/MaccyPlus.app/Contents/MacOS/MaccyPlus
@@ -21,13 +24,44 @@ M=/Applications/MaccyPlus.app/Contents/MacOS/MaccyPlus
 
 Not installed → `brew install --cask roypadina/tap/maccyplus` (ask the user first).
 
+**Windows, Git Bash** (the Bash tool of Claude Code, and Codex when it runs Bash)
+
+```bash
+M="$(cygpath -u "$LOCALAPPDATA")/Programs/MaccyPlus/bin/maccyplus.exe"
+export MSYS2_ARG_CONV_EXCL='*'   # else Git Bash rewrites values such as /api/orders as Windows paths
+```
+
+The examples below then work as they are.
+
+**Windows, PowerShell**
+
+```powershell
+$M = Join-Path $env:LOCALAPPDATA 'Programs\MaccyPlus\bin\maccyplus.exe'
+$OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+@'
+SELECT count(*) FROM orders WHERE ...;
+'@ | & $M history add --label $L --note 'DataGrip → prod (read-only). Counts orphaned orders.'
+```
+
+Keep double quotes out of `--label` and `--note` there: Windows PowerShell 5.1 drops them. In the piped value they are fine.
+
+Program not there → look for its folder under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{11223B4F-1C65-48B2-B149-7ED42B3D0C70}_is1`,
+value `InstallLocation`. Not installed → tell the user and use the fallback in Rules.
+
 ## Leave a value for the user (the main use)
 
 1. Compute the label once per session — the session's name (its `/rename` name; in Ghostex its
    session title), else `<folder>·<session id prefix>`:
    ```bash
    L=$(ghostex agents whoami --json 2>/dev/null | jq -r '.title // empty' 2>/dev/null)
-   [ -n "$L" ] || L="$(basename "$PWD")·${CLAUDE_CODE_SESSION_ID:0:8}"
+   ID="${CLAUDE_CODE_SESSION_ID:-$CODEX_THREAD_ID}"
+   [ -n "$L" ] || L="$(basename "$PWD")${ID:+·${ID:0:8}}"
+   ```
+   PowerShell:
+   ```powershell
+   $id = if ($env:CLAUDE_CODE_SESSION_ID) { $env:CLAUDE_CODE_SESSION_ID } else { $env:CODEX_THREAD_ID }
+   $L = Split-Path -Leaf (Get-Location)
+   if ($id) { $L += '·' + $id.Substring(0, 8) }
    ```
    Label = single line, ≤60 chars. Never put task detail in the label.
 2. Add the value. Pipe it via stdin with a quoted heredoc (quoting-safe, multi-line ok):
@@ -72,4 +106,4 @@ case-insensitive substring matches (`--search` also matches label and note).
 - Read history only for the task at hand; it holds the user's personal copies. Don't dump it into chat.
 - Never delete or relabel items you didn't add unless the user asks.
 - There is no `clear` command, on purpose.
-- Exit 2 (app not running) → fall back to `pbcopy` and give the label/note in chat.
+- Exit 2 (app not running) → fall back to `pbcopy` (Windows: `clip.exe` in Git Bash for plain ASCII, `Set-Clipboard` in PowerShell for everything) and give the label/note in chat.

@@ -1,6 +1,6 @@
 # maccyplus-clipboard
 
-Lets Claude Code hand you values through your [MaccyPlus](https://github.com/roypadina/maccyplus)
+Lets Claude Code or Codex hand you values through your [MaccyPlus](https://github.com/roypadina/maccyplus)
 clipboard history instead of a bare `pbcopy`. Each value carries a **label** (the session that
 produced it) and a **note** (what it is, where to run it).
 
@@ -37,13 +37,15 @@ No hooks, no agents, no MCP server.
 ## Requirements
 
 - macOS with MaccyPlus **2.8.0+**, running: `brew install --cask roypadina/tap/maccyplus`
+- or Windows with [MaccyPlus for Windows](https://github.com/roypadina/MaccyPlus-Windows), running;
+  the skill has the calls for Git Bash and PowerShell
 - Optional: [Ghostex](https://ghostex.dev) for readable session-name labels (its session title);
   without it the label is `<folder>·<session id prefix>`.
 
 ## Privacy
 
 The CLI can read your whole clipboard history, like any process running as you could already
-(`pbpaste`, the app's database). Claude Code's Bash permission is the gate. The skill tells Claude
+(`pbpaste`, `Get-Clipboard`, the app's own files). The agent's shell permission is the gate. The skill tells Claude
 to read history only for the task at hand, never to store secrets, and never to change items it
 did not add.
 
