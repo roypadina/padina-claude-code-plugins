@@ -116,23 +116,27 @@ AW=${FAR_APP_WORK:-$APPS_ROOT/.claude/bin/app-work}
 read -r MACR WINR < <(awk -v s="$SLUG" '$1 == s || $2 == s' "${FAR_WINDOWS_APPS:-$SELF_DIR/../references/windows-apps.txt}")
 [ -z "$WINR" ] && { is_windows || grep -qs "^ *repo: *$OWNER/" .github/workflows/twin.yml; } && gap "twin: $SLUG is not in references/windows-apps.txt, so nobody asks which Mac changes it needs"
 [ -n "$WINR" ] && for T in "$MACR" "$WINR"; do
-  TR=$(GH run list -R "$OWNER/$T" -w Twin -b main -L 1 --json conclusion,status,createdAt \
-    -q '.[0] | (if .conclusion == "" then .status else .conclusion end) + " " + .createdAt' 2>/dev/null)
-  TI=$(GH issue list -R "$OWNER/$T" -l twin -s open --json number,body -q '.[] | "#\(.number)", (.body | split("\n")[] | select(test("^(- |and [0-9]+ more)")))' 2>/dev/null) \
-    || { gap "twin: could not read the twin issues of $T"; continue; }
+  TR=$(GH run list -R "$OWNER/$T" -w Twin -b main -L 1 --json conclusion,status,createdAt,databaseId \
+    -q '.[0] | (if .conclusion == "" then .status else .conclusion end) + " " + .createdAt + " " + (.databaseId | tostring)' 2>/dev/null)
+  RUN=${TR##* }; TR=${TR% *}
   if [ -z "$TR" ]; then
     [ "$T" = "$MACR" ] && info "twin: $T has no Twin check, so changes made first on Windows are not listed" || gap "twin: could not read the Twin run of $T"
     continue; fi
+  # The run's log lists every open change; the issue comes only after a day. A repo with an older check has them only in the issue.
+  TL=$(GH run view "$RUN" -R "$OWNER/$T" --log 2>/dev/null) && TI=$(GH issue list -R "$OWNER/$T" -l twin -s open --json body -q '.[].body' 2>/dev/null) \
+    || { gap "twin: could not read the open changes of $T (Twin run $RUN, $TR)"; continue; }
+  TL=$(awk -F'\t' '{ sub(/^[^ ]* ?/, "", $3); $0 = $3 } /^Open changes in /{ on = 1; next } on && /^- /{ print; next } on && !/^\r?$/{ exit }' <<<"$TL")
+  TI=${TL:-$(grep -E '^(- |and [0-9]+ more)' <<<"$TI")}
   case $TR in "success "*) ;; *) gap "twin: the Twin check of $T is not green ($TR): gh run view shows why" ;; esac
   if [ "$T" = "$WINR" ]; then
     PUSHED=$(GH run list -R "$OWNER/$MACR" -b main -e push -L 1 --json createdAt -q '.[0].createdAt' 2>/dev/null)
     STALE=""; [ -n "$PUSHED" ] && ! [[ "$PUSHED" > "${TR#* }" ]] || STALE=1
     [ -n "$STALE" ] && gap "twin: $T was checked before the last push to $MACR: gh workflow run Twin -R $OWNER/$T, wait for it, run this again"
-    [ -n "$TI" ] && TWINGAP=1 && gap "twin: changes in $MACR without an answer, ask the user (§ Step 1b; $T issue ${TI%%$'\n'*}):" && sed -nE '2,$s/^(- )?/        /p' <<<"$TI"
+    [ -n "$TI" ] && TWINGAP=1 && gap "twin: changes in $MACR without an answer, ask the user (§ Step 1b; from the Twin run of $T):" && sed -E 's/^(- )?/        /' <<<"$TI"
     TODO=$(GH api "repos/$OWNER/$T/contents/MAC-CHANGES.md" -H 'Accept: application/vnd.github.raw' 2>/dev/null) || gap "twin: could not read MAC-CHANGES.md of $T"
     TODO=$(sed -nE 's/^[[:space:]]*\|[[:space:]]*(.*[^[:space:]])[[:space:]]*\|[[:space:]]*to do[[:space:]]*\|[[:space:]]*$/        \1/p' <<<"$TODO")
     [ -n "$TODO" ] && info "twin: still to do in $T ($(wc -l <<<"$TODO" | tr -d ' ')), never blocks a Mac release:" && echo "$TODO"
-  elif [ -n "$TI" ]; then gap "twin: $T issue ${TI%%$'\n'*} lists changes made on Windows that nobody has looked at"; fi
+  elif [ -n "$TI" ]; then gap "twin: changes made on Windows that nobody has looked at (from the Twin run of $T):" && sed -E 's/^(- )?/        /' <<<"$TI"; fi
   case $TR/$TI$STALE in "success "*/) ok "twin: $T has nothing open (run of ${TR#success })" ;; esac
 done
 

@@ -77,7 +77,7 @@ CHANGELOG/appcast top entry, README install line, screenshots with transparent p
 (sources, UI drift since its last render, site video, orphan media), Ko-fi everywhere,
 stale mentions of the previous version, a support or tip card mention in the newest CHANGELOG text (B3), the usage-data settings snapshot against the
 relay's allow-list (B6a), and the installed copy in `/Applications`. For an app with a Windows version it also reads the `Twin`
-runs and `twin` issues of both repos and the Windows to-do list (Step 1b). For every repo it lists the open issues (G17b).
+runs and their lists of open changes, and the Windows to-do list (Step 1b). For every repo it lists the open issues (G17b).
 
 The script SKIPs any path outside `~/Code/Padina`, including a feature worktree in a ClaudWork folder.
 Run it on the shared clone: before the merge for the docs checks, after the merge for the release.
@@ -90,7 +90,8 @@ clone" GAP is false there (the wiki clone sits next to the shared clone); tag, r
 For the apps in `references/windows-apps.txt`, in a Mac release and in a Windows release, before anything is bumped.
 Each Windows repo has `MAC-CHANGES.md`: one line per change in the Mac app, with the user's answer.
 
-1. Step 1 lists the Mac changes without an answer under a `GAP twin:`. No such GAP → show the user the open "still to do" lines, go on.
+1. Step 1 lists the Mac changes without an answer under a `GAP twin:`, also new ones: it reads the last Twin run. The `twin` issue is
+   opened only when a change has waited for a day. No such GAP → show the user the open "still to do" lines, go on.
 2. **Ask the user about all of them in one go**, one question per piece of work (its commits together): **Now**, **Later** or
    **Not for Windows**, with your recommendation and one line why. Never answer for the user. A session that cannot ask reports the
    questions to its coordinator or parent.
@@ -105,7 +106,7 @@ Each Windows repo has `MAC-CHANGES.md`: one line per change in the Mac app, with
 6. The answer comes before the pin (`external/<Mac repo>`): Twin turns red when the pin passes a change without an answer.
 
 `to do` lines never block a Mac release. In a Windows release, show them and ask whether one has to go in first.
-Changes made first on Windows are the other direction: the Mac repo's `twin-seen` and its own `twin` issue.
+Changes made first on Windows are the other direction: the Mac repo's `twin-seen` and its own Twin run.
 
 ## Step 2 — version
 
