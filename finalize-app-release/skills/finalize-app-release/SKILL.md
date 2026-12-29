@@ -76,16 +76,36 @@ finds the version source, tag, latest GitHub release and its assets, the cask or
 CHANGELOG/appcast top entry, README install line, screenshots with transparent pixels, the demo GIF
 (sources, UI drift since its last render, site video, orphan media), Ko-fi everywhere,
 stale mentions of the previous version, a support or tip card mention in the newest CHANGELOG text (B3), the usage-data settings snapshot against the
-relay's allow-list (B6a), and the installed copy in `/Applications`. For an app with a twin for the other system
-(`.github/workflows/twin.yml`) it also reads the newest `Twin` run and the open `twin` issue of both repos: a GAP means the
-apps drifted apart. A run older than the other repo's last push: start it again first (`gh workflow run Twin -R <repo>`).
-Releasing with that GAP is allowed when the release text or the twin's notes say what is missing.
+relay's allow-list (B6a), and the installed copy in `/Applications`. For an app with a Windows version it also reads the `Twin`
+runs and `twin` issues of both repos and the Windows to-do list (Step 1b).
 
 The script SKIPs any path outside `~/Code/Padina`, including a feature worktree in a ClaudWork folder.
 Run it on the shared clone: before the merge for the docs checks, after the merge for the release.
 A release worktree outside `~/Code/Padina` can still be pre-checked before the merge:
 `APPS_ROOT=<the worktree's parent folder> SITE_WORK=<site worktree> release-state.sh <worktree>`. Its "wiki … no local
 clone" GAP is false there (the wiki clone sits next to the shared clone); tag, release, tap and installed GAPs are expected.
+
+## Step 1b — which changes go into the Windows version
+
+For the apps in `references/windows-apps.txt`, in a Mac release and in a Windows release, before anything is bumped.
+Each Windows repo has `MAC-CHANGES.md`: one line per change in the Mac app, with the user's answer.
+
+1. Step 1 lists the Mac changes without an answer under a `GAP twin:`. No such GAP → show the user the open "still to do" lines, go on.
+2. **Ask the user about all of them in one go**, one question per piece of work (its commits together): **Now**, **Later** or
+   **Not for Windows**, with your recommendation and one line why. Never answer for the user. A session that cannot ask reports the
+   questions to its coordinator or parent.
+3. Write the answers into `MAC-CHANGES.md` (What, Mac commits, date, state) and push it to the Windows repo. That starts its Twin check:
+   - Now → build it in both repos: `` done `<Windows commit>` ``. Until that commit is there: `to do`.
+   - Later → `to do`
+   - Not for Windows → `not for Windows: <reason>`
+   - Known but not asked yet → `no answer yet`. It stays a GAP.
+4. A commit that only carries a version number, stamps or release texts needs no question: add its ID to the line "Version numbers
+   and release texts". Do it for this release's own commit too, right after its push.
+5. **The file is public:** neutral words, nothing private. For a security fix that is not released yet write "A fix, described with its release".
+6. The answer comes before the pin (`external/<Mac repo>`): Twin turns red when the pin passes a change without an answer.
+
+`to do` lines never block a Mac release. In a Windows release, show them and ask whether one has to go in first.
+Changes made first on Windows are the other direction: the Mac repo's `twin-seen` and its own `twin` issue.
 
 ## Step 2 — version
 
@@ -592,6 +612,7 @@ A Windows app has its own repo, its own key and its own feed. Steps 2, 3 E to F 
 `Info.plist` and `/Applications` do not apply; `release-state.sh` prints only the Windows checks for such a repo.
 Never release a Mac app and its Windows twin in one step: two repos, two versions, two passes.
 
+0. **Step 1b:** answers for every Mac change, and the open `to do` lines shown to the user.
 1. **Version** in `Directory.Build.props`, numbers only. First two = what the Mac app of that version can do, the last one is free.
    No `-beta`: such an app could never update again. "Beta" goes in the release title (`--beta`) and in About.
 2. **CHANGELOG** section with that number, README, `release-state.sh <repo>`, C2 review, commit, push, CI green.

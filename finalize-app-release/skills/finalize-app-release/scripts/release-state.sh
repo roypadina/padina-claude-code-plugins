@@ -7,6 +7,7 @@
 # the installed version in each Claude config dir — plus wiki push state and the site card.
 #
 # A Windows app's repo (<App>-Windows) gets its own checks instead: repo, version, tag, release with setup + signed feed.
+# An app with a Windows version (references/windows-apps.txt), from either repo: Mac changes without an answer (GAP), the Windows to-do list (INFO).
 #
 #   release-state.sh [repo-dir]            report (default: current dir)
 #   release-state.sh [repo-dir] --stamp    record "finalized" for the current state
@@ -16,7 +17,7 @@
 # dark previews in $TMPDIR/release-state-dark.
 # Overrides: APPS_ROOT (where personal apps live), TAP_WORK (tap working copy), SITE_WORK (marketing-site
 # repo, default $APPS_ROOT/roypadina-apps), RELAY_WORK (app-feedback-relay clone, default $APPS_ROOT/app-feedback-relay), FAR_STATE_DIR (stamp dir), FAR_CLAUDE_DIRS (Claude config
-# dirs whose installed plugin versions are compared, default ~/.claude ~/.claude-work2 ~/.claude3).
+# dirs whose installed plugin versions are compared, default ~/.claude ~/.claude-work2 ~/.claude3), FAR_WINDOWS_APPS (the list of apps with a Windows version).
 
 OWNER=roypadina
 TAP_SLUG=$OWNER/homebrew-tap
@@ -41,10 +42,10 @@ finish() {
   if [ $STAMP = 1 ]; then
     mkdir -p "$STATE_DIR" && echo "$FP $(date +%F)" > "$SF" && info "stamped: $FP"
     [ $GAPS -gt 0 ] && warn "stamped with $GAPS open GAP(s) — only right if the user accepted them"
-  elif [ -f "$SF" ] && [ "$(cut -d' ' -f1-4 "$SF")" = "$FP" ]; then
+  elif [ -z "${TWINGAP:-}" ] && [ -f "$SF" ] && [ "$(cut -d' ' -f1-4 "$SF")" = "$FP" ]; then
     info "STAMP MATCH — finalized on $(cut -d' ' -f5 "$SF"), nothing changed since (repo, wiki, tap)"
   else
-    info "stamp: ${SF/#$HOME/~} $( [ -f "$SF" ] && echo "is stale ($(cat "$SF"))" || echo "none")"
+    info "stamp: ${SF/#$HOME/~} $( [ -f "$SF" ] && echo "$([ -n "${TWINGAP:-}" ] && echo "does not count: changes without an answer" || echo "is stale") ($(cat "$SF"))" || echo "none")"
   fi
   echo "== $GAPS GAP, $WARNS WARN"
   exit 0
@@ -109,16 +110,28 @@ AW=${FAR_APP_WORK:-$APPS_ROOT/.claude/bin/app-work}
     && info "app-work: no claim (HEAD is a release tag, done) - claim before new edits" || gap "app-work: $AWS" ;;
   *) gap "app-work: $AWS" ;; esac; }; }
 
-# ---------- twin: the same app for the other system, in its own repo (.github/workflows/twin.yml names it) ----------
-TWIN=$(sed -nE "s#^ *repo: *$OWNER/([A-Za-z0-9._-]+) *\$#\1#p" .github/workflows/twin.yml 2>/dev/null | head -1)
-[ -n "$TWIN" ] && for T in "$SLUG" "$TWIN"; do
+# ---------- twin: the same app for Windows, in its own repo ----------
+read -r MACR WINR < <(awk -v s="$SLUG" '$1 == s || $2 == s' "${FAR_WINDOWS_APPS:-$SELF_DIR/../references/windows-apps.txt}")
+[ -z "$WINR" ] && { is_windows || grep -qs "^ *repo: *$OWNER/" .github/workflows/twin.yml; } && gap "twin: $SLUG is not in references/windows-apps.txt, so nobody asks which Mac changes it needs"
+[ -n "$WINR" ] && for T in "$MACR" "$WINR"; do
   TR=$(GH run list -R "$OWNER/$T" -w Twin -b main -L 1 --json conclusion,status,createdAt \
-    -q '.[0] | (if .conclusion == "" then .status else .conclusion end) + " " + .createdAt[:16]' 2>/dev/null)
-  if ! TI=$(GH issue list -R "$OWNER/$T" -l twin -s open --json number -q '.[].number' 2>/dev/null) || [ -z "$TR" ]; then
-    gap "twin: could not read the Twin run or issues of $T"; continue; fi
-  case $TR in "success "*) ;; *) gap "twin: the Twin check of $T is not green ($TR): shared files moved on" ;; esac
-  [ -n "$TI" ] && gap "twin: $T issue #$(echo $TI | sed 's/ / #/g') lists changes nobody has looked at"
-  case $TR/$TI in "success "*/) ok "twin: $T has looked at everything (run of ${TR#success } UTC)" ;; esac
+    -q '.[0] | (if .conclusion == "" then .status else .conclusion end) + " " + .createdAt' 2>/dev/null)
+  TI=$(GH issue list -R "$OWNER/$T" -l twin -s open --json number,body -q '.[] | "#\(.number)", (.body | split("\n")[] | select(test("^(- |and [0-9]+ more)")))' 2>/dev/null) \
+    || { gap "twin: could not read the twin issues of $T"; continue; }
+  if [ -z "$TR" ]; then
+    [ "$T" = "$MACR" ] && info "twin: $T has no Twin check, so changes made first on Windows are not listed" || gap "twin: could not read the Twin run of $T"
+    continue; fi
+  case $TR in "success "*) ;; *) gap "twin: the Twin check of $T is not green ($TR): gh run view shows why" ;; esac
+  if [ "$T" = "$WINR" ]; then
+    PUSHED=$(GH run list -R "$OWNER/$MACR" -b main -e push -L 1 --json createdAt -q '.[0].createdAt' 2>/dev/null)
+    STALE=""; [ -n "$PUSHED" ] && ! [[ "$PUSHED" > "${TR#* }" ]] || STALE=1
+    [ -n "$STALE" ] && gap "twin: $T was checked before the last push to $MACR: gh workflow run Twin -R $OWNER/$T, wait for it, run this again"
+    [ -n "$TI" ] && TWINGAP=1 && gap "twin: changes in $MACR without an answer, ask the user (§ Step 1b; $T issue ${TI%%$'\n'*}):" && sed -nE '2,$s/^(- )?/        /p' <<<"$TI"
+    TODO=$(GH api "repos/$OWNER/$T/contents/MAC-CHANGES.md" -H 'Accept: application/vnd.github.raw' 2>/dev/null) || gap "twin: could not read MAC-CHANGES.md of $T"
+    TODO=$(sed -nE 's/^[[:space:]]*\|[[:space:]]*(.*[^[:space:]])[[:space:]]*\|[[:space:]]*to do[[:space:]]*\|[[:space:]]*$/        \1/p' <<<"$TODO")
+    [ -n "$TODO" ] && info "twin: still to do in $T ($(wc -l <<<"$TODO" | tr -d ' ')), never blocks a Mac release:" && echo "$TODO"
+  elif [ -n "$TI" ]; then gap "twin: $T issue ${TI%%$'\n'*} lists changes made on Windows that nobody has looked at"; fi
+  case $TR/$TI$STALE in "success "*/) ok "twin: $T has nothing open (run of ${TR#success })" ;; esac
 done
 
 # ---------- plugin marketplace: its own checks, then stop (the app sections below do not apply) ----------

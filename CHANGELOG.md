@@ -9,6 +9,9 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## 2026-12-29
 
+### Added
+- finalize-app-release 0.13.2: for apps with a Windows version (`references/windows-apps.txt`), a step early in the Mac and the Windows release asks which Mac changes go into the Windows app: now, later or not for Windows. The answers are kept in `MAC-CHANGES.md` of the Windows repo. `release-state.sh` reports a GAP for changes without an answer and shows what is still to do.
+
 ### Fixed
 - finalize-app-release 0.13.1: `win-key-backup` asks which Bitwarden account keeps the key and signs in to it in a data folder of its own, deleted at the end. It used the account `bw` was signed in to, which can be the wrong one. New `--by-hand` for an account that `bw` cannot sign in to: through the clipboard, marked as a secret and cleared at the end. An error shows what Bitwarden said and what to do next.
 

@@ -38,6 +38,9 @@ forgotten — and a tap push that silently failed still upgrades your own Mac, s
 - **Windows apps** (`<App>-Windows` repos): `scripts/win-release` has CI build the setup, signs it on this Mac, makes the
   signed feed, checks everything as an installed app would, and publishes only with `--publish`. It refuses anything that is not
   a Windows app's repo. The state script has its own checks for such a repo.
+- **Which changes go into the Windows version** — for the apps in `references/windows-apps.txt`, each release first lists the Mac
+  changes nobody decided on and asks you about them in one go: now, later or not for Windows. The answers are kept in
+  `MAC-CHANGES.md` of the Windows repo; "later" lines are shown and never block a release.
 - **Release size** — before the bump it reads the diff since the last tag and the app's QA history (kept by
   `padina-qa`). Commits no QA round covered go through `padina-qa` first (it sizes the QA itself). A small patch
   release (only fixes, a small diff, no risky code, no docs or media change) drops the heavy steps: the Opus tip

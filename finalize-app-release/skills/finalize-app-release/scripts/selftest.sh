@@ -44,4 +44,39 @@ has   "Windows: ends with its summary"  '^== [0-9]+ GAP'
 hasnt "Windows: no Mac checks"          'cask|homebrew| tap |info\.plist|/Applications|sparkle|wiki '
 out=$(wstate 1.2.0-beta)
 has   "Windows: a version with an ending" '^GAP +repo: .*never update again'
+
+# An app with a Windows version: Mac changes without an answer are a GAP in both repos, "to do" lines only a note.
+printf 'Harbor Harbor-Windows\n' > "$w/pairs"; export FAR_WINDOWS_APPS="$w/pairs"
+cat > "$w/bin/gh" <<'GH'
+#!/bin/bash
+# Answers as gh does after -q. $GH_ISSUE, $GH_LIST, $GH_PUSHED, $GH_TWIN come from the test.
+case "$*" in
+  *"run list"*"-w Twin"*) case "$*" in *Harbor-Windows*) echo "$GH_TWIN" ;; esac ;;
+  *"run list"*"-e push"*) echo "$GH_PUSHED" ;;
+  *"issue list"*Harbor-Windows*) printf '%s' "$GH_ISSUE" ;;
+  *"issue list"*) ;;
+  *MAC-CHANGES.md*) [ -n "$GH_LIST" ] && printf '%b' "$GH_LIST" ;;
+  *) exit 1 ;;
+esac
+GH
+export GH_TWIN='success 2026-12-29T09:00:00Z' GH_PUSHED='2026-12-29T08:00:00Z' GH_ISSUE='' GH_LIST='| What | Mac | Date | State |\n|---|---|---|---|\n| Quiet hours | `abc1234` | 2026-12-29 | to do |  \r\n| Old | `abc1235` | 2026-12-29 | done `abc1236` |\n'
+out=$(wstate 1.2.0)
+has   "answered: nothing open"            '^OK +twin: Harbor-Windows has nothing open'
+has   "to do is a note"                   '^INFO +twin: still to do in Harbor-Windows \(1\)'
+has   "to do is named"                    '^ +Quiet hours .*abc1234'
+hasnt "to do and answers are no GAP"      '^GAP +twin'
+hasnt "done is not to do"                 '^ +Old '
+mkdir -p "$w/apps/Harbor"; git init -q -b main "$w/apps/Harbor"; touch "$w/apps/Harbor/Package.swift"
+git -C "$w/apps/Harbor" remote add origin "$w/roypadina/Harbor.git"
+export GH_ISSUE=$'#7\n- [abc1237](https://x) 2026-12-29 `Sounds per topic`' GH_PUSHED='2026-12-29T09:00:01Z'
+out=$(PATH="$w/bin:$PATH" APPS_ROOT="$w/apps" TAP_WORK="$w/tap" SITE_WORK="$w/site" FAR_STATE_DIR="$w/state" bash "$here/release-state.sh" "$w/apps/Harbor" 2>&1)
+has   "Mac repo: no answer is a GAP"      '^GAP +twin: changes in Harbor without an answer.*issue #7'
+has   "Mac repo: the change is named"     '^ +\[abc1237\].*Sounds per topic'
+has   "Mac repo: an old check is a GAP"   '^GAP +twin: Harbor-Windows was checked before the last push'
+export GH_ISSUE=''
+out=$(wstate 1.2.0); hasnt "an old check is never all clear" '^OK +twin: Harbor-Windows'
+export GH_LIST=''
+out=$(wstate 1.2.0); has "a missing list is a GAP" '^GAP +twin: could not read MAC-CHANGES.md'
+printf '# none\n' > "$w/pairs"
+out=$(wstate 1.2.0); has "a Windows repo that is not listed is a GAP" '^GAP +twin: Harbor-Windows is not in references'
 exit $fail

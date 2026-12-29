@@ -1,0 +1,7 @@
+# The apps with a Windows version: Mac repo, Windows repo. Read by release-state.sh and SKILL § Step 1b.
+# A new Windows app gets its line in the change that creates its repo.
+AgentsMonitor AgentsMonitor-Windows
+AgentsSessionHopper AgentsSessionHopper-Windows
+PullPing PullPing-Windows
+agents-messager agents-messager-windows
+NtfyBar NtfyBar-Windows
