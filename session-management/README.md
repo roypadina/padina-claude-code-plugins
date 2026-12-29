@@ -46,7 +46,12 @@ case itself and keeps everything it cannot prove:
 - **Merged:** contained in the remote default branch, or in the head of a merged GitHub PR (squash
   and rebase merges; needs `gh`). A commit made after the merge keeps it.
 - **Worktree:** clean, not locked, no rebase under way, no process and no other recent session
-  working in it, no ignored file that exists only there. Never `--force`.
+  working in it, no ignored file that exists only there. Never `--force`,
+  with one exception:
+- **Worktree with submodules:** git refuses to remove one without `--force`, also when it is clean.
+  The script uses it only when this session made the worktree itself, and the worktree and every
+  submodule (nested ones too) have nothing changed, untracked or stashed, and every commit of the
+  submodules is on their origin or in a merged PR. It checks this again right before the removal.
 - **Remote branch:** never a shared or protected one, never from a fork, never someone else's PR,
   never one an open PR still uses.
 

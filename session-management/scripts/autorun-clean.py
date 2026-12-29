@@ -25,8 +25,14 @@ Removed only when all of this holds:
     signed-in user opened from this same repository, not from a fork, and no open PR uses it.
     Elsewhere this session created it, not checked out an existing one.
 
-Never uses --force: `git worktree remove` refuses again by itself, and the remote delete carries a
-lease on the exact commit that was checked. Exit 0 = removable, removed or already gone;
+A worktree with checked-out submodules is the only one removed with --force, because git refuses it
+otherwise, also when it is clean. For that one this session must have made the worktree itself (--pr is not
+enough), and right before the removal, in it and in every submodule, nested ones too:
+  - nothing changed, staged, untracked or stashed, no lost ignored file, no operation under way;
+  - every commit of a submodule (HEAD, where HEAD has been, all local refs) is on its origin as it is
+    now, or in the head of a merged PR of that branch. An origin on this computer does not count.
+Any other worktree goes without --force, so `git worktree remove` refuses again by itself, and the
+remote delete carries a lease on the exact commit that was checked. Exit 0 = removable, removed or already gone;
 1 = kept (the line says why).
 """
 import argparse, datetime, filecmp, glob, json, os, re, subprocess, sys, time
@@ -37,6 +43,8 @@ REBUILT = {"node_modules", ".venv", "venv", "bin", "obj", "dist", "build", ".bui
            "DerivedData", "Pods", "__pycache__", ".next", ".turbo", ".cache", ".gradle", ".swiftpm",
            "coverage", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".DS_Store"}
 ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k.startswith("GIT_SSH")}
+# Local grafts and replace refs can make a commit look published. The path never exists.
+ENV.update(GIT_NO_REPLACE_OBJECTS="1", GIT_GRAFT_FILE="/dev/null/none")
 
 
 class Keep(Exception):
@@ -126,7 +134,7 @@ class Origin:
         if not m:
             raise Keep("origin has no default branch")
         self.default, self.tip = m.groups()
-        git(repo, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin", f"refs/heads/{self.default}")
+        git(repo, "fetch", "-q", "--refmap=", "--no-tags", "--no-write-fetch-head", "origin", f"refs/heads/{self.default}")
         self.slug = self.github()
 
     def github(self):
@@ -172,7 +180,7 @@ class Origin:
             if pr["state"] != "MERGED" or (name and pr["headRefName"] != name):
                 continue
             if pr["headRefOid"] != tip:
-                run("git", "-C", self.repo, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin",
+                run("git", "-C", self.repo, "fetch", "-q", "--refmap=", "--no-tags", "--no-write-fetch-head", "origin",
                     f"refs/pull/{pr['number']}/head")
                 if not contains(self.repo, tip, pr["headRefOid"]):
                     continue
@@ -210,15 +218,16 @@ def working_in(path):
                 pass
     else:
         dirs, pid, name = [], "", ""
-        for line in run("lsof", "-w", "-d", "cwd", "-Fpcn").stdout.splitlines():
+        r = run("lsof", "-w", "-d", "cwd", "-Fpcn")
+        for line in r.stdout.splitlines():
             if line[0] == "p":
                 pid = line[1:]
             elif line[0] == "c":
                 name = line[1:]
             elif line[0] == "n":
                 dirs.append((pid, name, line[1:]))
-        if not dirs:
-            raise Keep("cannot tell whether a process works in it (lsof gave nothing)")
+        if not dirs or r.returncode:
+            raise Keep("cannot tell whether a process works in it (lsof failed)")
     return next((f"{n} (pid {p})" for p, n, d in dirs if d == path or d.startswith(path + "/")), None)
 
 
@@ -237,6 +246,117 @@ def other_session(path):
     return None
 
 
+def idle(gitdir):
+    if any(os.path.exists(f"{gitdir}/{x}") for x in ("rebase-merge", "rebase-apply", "MERGE_HEAD",
+                                                     "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG")):
+        raise Keep("a rebase, merge, cherry-pick or bisect is under way in it")
+
+
+def clean(path, main, doomed=None):
+    """Keep when the checkout at `path` holds a file that git or the checkout at `main` does not.
+
+    `doomed`: the folder that --force will delete; then a warning of git or a copy in there counts too."""
+    r = run("git", "-C", path, "status", "--porcelain", "-z", "--untracked-files=normal", "--ignored=traditional",
+            "--ignore-submodules=none")
+    if r.returncode or (doomed and r.stderr.strip()):
+        raise Keep(f"git status: {(r.stderr.strip() or 'failed').splitlines()[-1]}")
+    lost = []
+    for entry in filter(None, r.stdout.split("\0")):
+        if not entry.startswith("!! "):
+            raise Keep("it has uncommitted or untracked files")
+        rel = entry[3:].rstrip("/")
+        a, b = f"{path}/{rel}", f"{main}/{rel}"
+        if os.path.basename(rel) in REBUILT or rel.endswith(".pyc"):
+            continue
+        if not (os.path.isfile(a) and os.path.isfile(b) and filecmp.cmp(a, b, shallow=False)) or (
+                doomed and os.path.realpath(b).startswith(doomed + "/")):
+            lost.append(rel)
+    if lost:
+        raise Keep(f"ignored files exist only here: {', '.join(lost[:5])}{' …' if len(lost) > 5 else ''}")
+    hidden = [f[2:] for f in git(path, "ls-files", "-v", "-z").split("\0") if f[:1].islower() or f[:1] == "S"]
+    if any(os.path.lexists(f"{path}/{f}") for f in hidden):
+        raise Keep("files marked assume-unchanged or skip-worktree may hide edits")
+
+
+# --- submodules: git removes their worktree only with --force, so nothing is left to git here ----
+
+def submodules(path, gitdir):
+    """({checked out submodule: its repository}, [every submodule repository]) of a worktree, nested too.
+
+    A repository can outlive its checkout (deinit, a branch without the submodule)."""
+    def unreadable(e):
+        raise Keep(f"cannot read {e.filename}")
+
+    repos, checkouts, todo = [], {}, [""]
+    kept = f"{gitdir}/modules"
+    for at, dirs, files in os.walk(kept, onerror=unreadable) if os.path.lexists(kept) else ():
+        if {"HEAD", "objects"} & {*dirs, *files}:
+            repos.append(at)
+            dirs[:] = [d for d in dirs if d == "modules"]
+    while todo:
+        tree = todo.pop()
+        for entry in git(f"{path}/{tree}", "ls-files", "-s", "-z").split("\0"):
+            if not entry.startswith("160000 "):
+                continue
+            rel = tree + entry.split("\t", 1)[1]
+            sub = f"{path}/{rel}"
+            if os.path.lexists(f"{sub}/.git"):
+                repo = os.path.realpath(git(sub, "rev-parse", "--absolute-git-dir"))
+                if repo not in repos:
+                    raise Keep(f"submodule {rel} keeps its repository in an unusual place")
+                checkouts[rel] = repo
+                todo.append(f"{rel}/")
+            elif os.path.lexists(sub) and (not os.path.isdir(sub) or os.listdir(sub)):
+                raise Keep(f"submodule {rel} is not checked out, but its folder has files")
+    return checkouts, repos
+
+
+def unpublished(repo, tips, *commits):
+    """A commit reachable from `commits` and from none of `tips`, or ""."""
+    return git(repo, "rev-list", "-n1", *commits, "--not", *tips)
+
+
+def published(repo):
+    """The commits that the origin of submodule repository `repo` has now, by their tips."""
+    url = git(repo, "remote", "get-url", "origin")
+    if not re.match(r"(https?|ssh|git)://|(?!file:)[^/:]+:(?!//)", url):
+        raise Keep("its origin is a folder on this computer")
+    refs = dict(reversed(line.split("\t")) for line in
+                git(repo, "ls-remote", "--heads", "--tags", "--refs", "origin", why="its origin cannot be reached").splitlines())
+    if not refs:
+        raise Keep("its origin is empty")
+    git(repo, "fetch", "-q", "--refmap=", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no", "origin", *refs)
+    tips = list(refs.values())
+    for line in git(repo, "for-each-ref", "--format=%(objectname) %(refname:lstrip=2)", "refs/heads").splitlines():
+        tip, name = line.split(" ", 1)
+        if unpublished(repo, tips, tip):
+            found = Origin(repo).merged_pr(name, tip, None)
+            if found:
+                tips.append(found["headRefOid"])
+    return tips
+
+
+def nothing_only_here(repo, tips):
+    idle(repo)
+    if git(repo, "for-each-ref", "refs/stash"):
+        raise Keep("it has a stash")
+    if git(repo, "ls-files", "-s"):  # empty after a switch to a branch without the submodule
+        git(repo, "diff-index", "--cached", "--quiet", "HEAD", "--", why="it has staged changes")
+    if len(worktrees(repo)) > 1:
+        raise Keep("it has worktrees of its own")
+    been = git(repo, "rev-list", "-g", "HEAD").split() if os.path.exists(f"{repo}/logs/HEAD") else []
+    commit = unpublished(repo, tips, "HEAD", "--exclude=refs/remotes/*", "--all", *been)
+    if commit:
+        raise Keep(f"commit {commit[:9]} is not on its origin")
+
+
+def inside(rel, check, *args):
+    try:
+        return check(*args)
+    except Keep as e:
+        raise Keep(f"submodule {rel}: {e}")
+
+
 def worktree(path, pr, do):
     if not os.path.isabs(path):
         raise Keep("give the literal absolute path")
@@ -251,44 +371,43 @@ def worktree(path, pr, do):
         raise Keep("locked")
     main = trees[0]["worktree"]
     gitdir = git(path, "rev-parse", "--absolute-git-dir")
-    if any(os.path.exists(f"{gitdir}/{x}") for x in ("rebase-merge", "rebase-apply", "MERGE_HEAD",
-                                                     "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG")):
-        raise Keep("a rebase, merge, cherry-pick or bisect is under way in it")
+    idle(gitdir)
 
     own = made_here(os.path.getmtime(f"{gitdir}/commondir"), os.path.basename(path), r"\bworktree\s+add\b")
     if not own and not (pr and handled(pr)):
         raise Keep("not made by this session")
 
-    status = git(path, "status", "--porcelain", "-z", "--untracked-files=normal", "--ignored=traditional",
-                 "--ignore-submodules=none")
-    lost = []
-    for entry in filter(None, status.split("\0")):
-        if not entry.startswith("!! "):
-            raise Keep("it has uncommitted or untracked files")
-        rel = entry[3:].rstrip("/")
-        a, b = f"{path}/{rel}", f"{main}/{rel}"
-        if os.path.basename(rel) in REBUILT or rel.endswith(".pyc"):
-            continue
-        if not (os.path.isfile(a) and os.path.isfile(b) and filecmp.cmp(a, b, shallow=False)):
-            lost.append(rel)
-    if lost:
-        raise Keep(f"ignored files exist only here: {', '.join(lost[:5])}{' …' if len(lost) > 5 else ''}")
-    hidden = [f[2:] for f in git(path, "ls-files", "-v", "-z").split("\0") if f[:1].islower() or f[:1] == "S"]
-    if any(os.path.lexists(f"{path}/{f}") for f in hidden):
-        raise Keep("files marked assume-unchanged or skip-worktree may hide edits")
+    clean(path, main)
+    checkouts, repos = submodules(path, os.path.realpath(gitdir))
+    if repos and not own:
+        raise Keep("not made by this session, and it has submodules")
 
     branch = me.get("branch", "").removeprefix("refs/heads/")
     how, found = Origin(path).proof(branch, me["HEAD"], pr)
     if not own and not found:
         raise Keep(f"not made by this session, and not the head of PR #{pr}")
+    names = {repo: rel for rel, repo in checkouts.items()}
+    tips = {repo: inside(names.get(repo, os.path.basename(repo)), published, repo) for repo in repos}
     other = other_session(path)
     if other:
         raise Keep(f"session {other} worked in it in the last day")
     busy = working_in(path)
     if busy:
         raise Keep(f"{busy} is working in it")
+    if repos:  # --force skips git's own checks, so all of them again, last, after the slow ones above
+        if submodules(path, os.path.realpath(gitdir)) != (checkouts, repos) or git(path, "rev-parse", "HEAD") != me["HEAD"]:
+            raise Keep("it changed during the check")
+        stashes = git(main, "stash", "list", "--format=%gs").splitlines()
+        if any(re.match(rf"(WIP on|On) {re.escape(branch or '(no branch)')}: ", s) for s in stashes):
+            raise Keep("it has a stash")
+        idle(gitdir)
+        for repo in repos:
+            inside(names.get(repo, os.path.basename(repo)), nothing_only_here, repo, tips[repo])
+        for rel in checkouts:
+            inside(rel, clean, f"{path}/{rel}", f"{main}/{rel}", path)
+        clean(path, main, path)
     if do:
-        git(main, "worktree", "remove", path)
+        git(main, "worktree", "remove", *(["--force"] if repos else []), path)
     return f"worktree {path} ({branch or 'detached'} at {me['HEAD'][:9]}, {how})"
 
 
@@ -344,7 +463,7 @@ def remote_branch(repo, name, pr, do):
     if not line:
         return None
     tip = line.split()[0]
-    git(repo, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin", f"refs/heads/{name}")
+    git(repo, "fetch", "-q", "--refmap=", "--no-tags", "--no-write-fetch-head", "origin", f"refs/heads/{name}")
     local = tip_of(repo, name)
     if local and not contains(repo, local, tip):
         raise Keep("the local branch has commits the remote one does not")

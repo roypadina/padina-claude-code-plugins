@@ -2,7 +2,7 @@
 """The runnable check for autorun-clean.py and autorun-note.py: throwaway repos in a temp folder, a
 fake `ssh` that serves a local bare repo as github.com, a fake `gh`, and a canned transcript.
 
-  scripts/autorun-selfcheck.py
+  scripts/autorun-selfcheck.py         (the two submodule parts run beside the rest)
 """
 import datetime, json, os, subprocess, sys, tempfile, time
 
@@ -23,7 +23,8 @@ put(f"{T}/bin/ssh", f'''#!/bin/sh
 [ "$1" = -G ] && {{ echo "hostname github.com"; exit 0; }}
 for last; do :; done
 cmd=${{last%% *}}
-exec "$cmd" "{T}/hub.git"
+hub=hub; case "$last" in *lib.git*) hub=lib;; *deep.git*) hub=deep;; esac
+exec "$cmd" "{T}/$hub.git"
 ''', 0o755)
 put(f"{T}/bin/gh", f'''#!/usr/bin/env python3
 import json, sys
@@ -35,6 +36,11 @@ if a[0] == "api":
 elif a[1] == "view": print(json.dumps(next(p for p in hub["prs"] if p["number"] == int(a[2]))))
 else: print(json.dumps([p for p in hub["prs"] if p["state"] == opt("--state").upper()
         and opt("--head") in (None, p["headRefName"]) and opt("--base") in (None, p.get("base", "main"))]))
+''', 0o755)
+put(f"{T}/spy/git", f'''#!/bin/sh
+PATH="{T}/bin:{os.environ['PATH']}"
+case " $* " in *" ls-remote "*) [ -z "$SPY_RUN" ] || sh -c "$SPY_RUN";; *" worktree remove "*) echo "$*" >{T}/removal;; esac
+exec git "$@"
 ''', 0o755)
 put(f"{T}/home/.gitconfig", "[user]\nname=t\nemail=t@example.com\n[init]\ndefaultBranch=main\n[advice]\ndetachedHead=false\n")
 ENV = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "CLAUDE", "GH_"))}
@@ -126,6 +132,138 @@ put(f"{T}/app/.env", "KEY=1\n")
 sh("git add .gitignore && git commit -qm first && git remote add origin work-github:me/app.git && git push -qu origin main")
 APP = f"{T}/app"
 
+
+# --- worktrees with submodules, one inside the other: app > ext/lib > deep ------------------------
+def submodule_checks(part):
+    for name in ("deep", "lib"):
+        sh(f"git init -q --bare {T}/{name}.git && git init -q {T}/{name}", T)
+        put(f"{T}/{name}/.gitignore", "bin/\n*.local\n")
+        sh(f"git add . && git commit -qm first && git remote add origin work-github:me/{name}.git", f"{T}/{name}")
+        if name == "lib":
+            sh("git submodule add -q work-github:me/deep.git deep && git commit -qm deep", f"{T}/{name}")
+        sh("git push -qu origin main", f"{T}/{name}")
+    sh("git submodule add -q work-github:me/lib.git ext/lib && git commit -qm lib && git push -q origin main")
+    SUB = f"{T}/wt-sub"
+    LIB, DEEP = f"{SUB}/ext/lib", f"{SUB}/ext/lib/deep"
+
+    def stays(label, says, before, after=None, cwd=SUB):
+        """`before` makes the submodule worktree unsafe, `after` puts it back."""
+        if before:
+            sh(before, cwd)
+        check(f"submodules, {label}: stays", "KEEP", "worktree", SUB, "--do", says=says)
+        expect("  … it is still there", os.path.exists(f"{DEEP}/.gitignore"))
+        if after:
+            sh(after, cwd)
+
+    ran(f"git worktree add -q -b feat/sub {SUB}")
+    sh("git submodule update -q --init --recursive", SUB)
+    refused = subprocess.run(["git", "-C", APP, "worktree", "remove", SUB], env=ENV, capture_output=True, text=True)
+    expect("git itself refuses a clean worktree with submodules", "submodules cannot be" in refused.stderr)
+    if part == "files":
+        for label, at in (("worktree", SUB), ("submodule", LIB), ("nested submodule", DEEP)):
+            stays(f"untracked file in the {label}", "uncommitted", "echo x >new.txt", "rm new.txt", at)
+            stays(f"changed file in the {label}", "uncommitted", "echo x >>.gitignore", "git checkout -q .gitignore", at)
+            stays(f"staged file in the {label}", "uncommitted", "echo x >new.txt; git add new.txt", "git rm -qf new.txt", at)
+            stays(f"stash in the {label}", "stash", "echo x >>.gitignore; git stash -q", "git stash drop -q", at)
+            stays(f"ignored file only in the {label}", "notes.local", "echo x >notes.local", "rm notes.local", at)
+            stays(f"merge under way in the {label}", "under way", 'touch "$(git rev-parse --absolute-git-dir)/MERGE_HEAD"',
+                  'rm "$(git rev-parse --absolute-git-dir)/MERGE_HEAD"', at)
+            stays(f"cherry-pick under way in the {label}", "under way",
+                  'touch "$(git rev-parse --absolute-git-dir)/CHERRY_PICK_HEAD"',
+                  'rm "$(git rev-parse --absolute-git-dir)/CHERRY_PICK_HEAD"', at)
+            stays(f"rebase under way in the {label}", "under way", 'mkdir "$(git rev-parse --absolute-git-dir)/rebase-merge"',
+                  'rmdir "$(git rev-parse --absolute-git-dir)/rebase-merge"', at)
+        return
+    stays("edit in a submodule hidden by assume-unchanged", "hide edits",
+          "git update-index --assume-unchanged .gitignore; echo x >>.gitignore",
+          "git update-index --no-assume-unchanged .gitignore; git checkout -q .gitignore", DEEP)
+    stays("locked", "locked", f"git worktree lock {SUB}", f"git worktree unlock {SUB}")
+    p = subprocess.Popen(["sleep", "60"], cwd=DEEP)
+    stays("a process works in one", "is working in it", None)
+    p.kill(); p.wait()
+    stays("unmerged commit in the worktree", "not provably merged", "git commit -q --allow-empty -m more",
+          "git reset -q --hard HEAD~1")
+    stays("commit on a submodule's HEAD only", "uncommitted", "git commit -q --allow-empty -m more",
+          "git checkout -q HEAD~1; git reflog expire --expire=now --all", DEEP)
+    stays("commit on a local branch of a submodule", "is not on its origin",
+          "git branch side $(git commit-tree -m side HEAD^{tree})", None, LIB)
+    hub["prs"].append(dict(number=70, state="OPEN", headRefName="side", headRefOid=sh("git rev-parse side", LIB)))
+    stays("  … also with an open PR of it", "is not on its origin", None)
+    hub["prs"][-1]["state"] = "MERGED"
+    check("  … but not when a merged PR has it", "REMOVABLE", "worktree", SUB)
+    hub["prs"].pop(); sh("git branch -qD side", LIB)
+    stays("commit a submodule moved away from", "is not on its origin", "git commit -q --allow-empty -m more; git checkout -q HEAD~1",
+          "git reflog expire --expire=now --all", DEEP)
+    sh("git push -q origin HEAD:refs/heads/tmp && git commit -q --allow-empty -m more && git push -q origin HEAD:tmp", DEEP)
+    sh("git checkout -q HEAD~1 && git fetch -q", DEEP); sh("git update-ref -d refs/heads/tmp", f"{T}/deep.git")
+    stays("commit on a branch that is deleted on its origin", "is not on its origin", None,
+          "git reflog expire --expire=now --all", DEEP)
+    stays("a submodule has its own worktree", "worktrees of its own", f"git worktree add -q --detach {T}/wt-lib",
+          f"git worktree remove {T}/wt-lib", LIB)
+    stays("origin of a submodule cannot be reached", "origin cannot be reached", f"mv {T}/deep.git {T}/away.git",
+          f"mv {T}/away.git {T}/deep.git")
+    stays("origin of a submodule is a local folder", "folder on this computer", f"git remote set-url origin {T}/lib.git",
+          "git remote set-url origin work-github:me/lib.git", LIB)
+    sh("git branch side $(git commit-tree -m side HEAD^{tree})", LIB)
+    sh("git submodule deinit -q --all", LIB); sh("git submodule deinit -q --all", SUB)
+    check("submodules, commit in one that is no longer checked out: stays", "KEEP", "worktree", SUB, "--do", says="is not on its origin")
+    put(f"{LIB}/lost.txt", "x")
+    check("submodules, file in the folder of one that is not checked out: stays", "KEEP", "worktree", SUB, "--do", says="has files")
+    os.remove(f"{LIB}/lost.txt")
+    sh("git submodule update -q --init --recursive", SUB); sh("git branch -qD side", LIB)
+    sh("echo x >new.txt && git add new.txt", DEEP)
+    sh("git submodule deinit -q -f --all", LIB); sh("git submodule deinit -q -f --all", SUB)
+    check("submodules, staged file in one that is no longer checked out: stays", "KEEP", "worktree", SUB, "--do", says="staged changes")
+    sh("git submodule update -q --init --recursive", SUB)
+    sh("git reset -q --hard", DEEP)
+    stays("local branch that the origin's fetch setting would overwrite", "is not on its origin",
+          "git config --add remote.origin.fetch +refs/heads/main:refs/heads/side; "
+          "git branch side $(git commit-tree -m side HEAD^{tree})", None, LIB)
+    stays("  … also when a graft makes it look published", "is not on its origin",
+          'echo "$(git rev-parse HEAD) $(git rev-parse side)" >"$(git rev-parse --absolute-git-dir)/info/grafts"',
+          'rm "$(git rev-parse --absolute-git-dir)/info/grafts"; git branch -qD side; '
+          "git config --unset remote.origin.fetch refs/heads/side", LIB)
+    stays("the only other copy of an ignored file is a link to it", "a.local",
+          f"echo x >a.local; ln -s {DEEP}/a.local {APP}/ext/lib/deep/a.local", f"rm a.local {APP}/ext/lib/deep/a.local", DEEP)
+    stays("a folder git cannot read", "git status", "mkdir shut; echo x >shut/x; chmod 0 shut", "chmod 700 shut; rm -r shut", DEEP)
+    spy = {"PATH": f"{T}/spy:{ENV['PATH']}"}
+    for what, cmd, undo, says in (
+            ("a file", f"echo x >{DEEP}/late.txt", f"rm {DEEP}/late.txt", "uncommitted"),
+            ("a commit", f"git -C {SUB} commit -q --allow-empty -m late", f"git -C {SUB} reset -q --hard HEAD~1", "changed during")):
+        check(f"submodules, {what} made while it checks: stays", "KEEP", "worktree", SUB, "--do", says=says, env={**spy, "SPY_RUN": f"[ -e {T}/once ] || {{ touch {T}/once; {cmd}; }}"})
+        sh(undo); os.remove(f"{T}/once")
+    base = sh("git rev-parse HEAD", SUB)
+    sh("git submodule update -q --init --recursive")
+    sh("git commit -q --allow-empty -m more", f"{SUB}/ext/lib")
+    sh("git add ext/lib && git commit -qm 'lib with a commit nobody pushed' && git push -q origin HEAD:main", SUB)
+    stays("the worktree is merged and clean, a submodule's HEAD was never pushed", "is not on its origin", None)
+    sh(f"git push -qf origin {base}:main && git reset -q --hard {base} && git submodule -q update --recursive", SUB)
+    sh("git reflog expire --expire=now --all", LIB)
+    other = f"{T}/home/.claude/projects/-x/sid-3.jsonl"
+    ran(f"git -C {SUB} status", other)
+    stays("another session worked in it today", "session sid-3", None)
+    os.utime(other, (1, 1))
+    put(f"{DEEP}/bin/x", "built")
+    kept = LOG + ".kept"
+    os.rename(LOG, kept); note("user", "please review PR #5")
+    pr(5, "feat/sub", sh("git rev-parse HEAD", SUB))
+    stays("not made by this session", "not made by this session", None)
+    check("  … also with a PR it handled: stays", "KEEP", "worktree", SUB, "--pr", "5", "--do", says="not made by this session")
+    os.rename(kept, LOG)
+    check("submodules, all of it safe, without --do", "REMOVABLE", "worktree", SUB)
+    expect("  … it is still there", os.path.exists(f"{DEEP}/.gitignore"))
+    check("submodules, all of it safe", "REMOVED", "worktree", SUB, "--do", env=spy)
+    expect("  … with force", "worktree remove --force" in open(f"{T}/removal").read())
+    expect("  … it is gone", not os.path.exists(SUB))
+    expect("  … the main checkout is not", os.path.exists(f"{APP}/ext/lib/.git"))
+
+
+if sys.argv[1:]:
+    submodule_checks(sys.argv[1])
+    sys.exit(bool(fails))
+parts = [subprocess.Popen([sys.executable, __file__, part], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+         for part in ("files", "commits")]
+
 # merged by a merge commit, made by this session
 ran(f"git worktree add -q -b feat/one {T}/wt-one")
 work("feat/one", f"{T}/wt-one")
@@ -176,7 +314,9 @@ hub["down"] = False
 check("remote branch: merged, own PR", "REMOVED", "remote-branch", APP, "feat/one", "--do")
 expect("  … it is gone from origin", not on_hub("feat/one"))
 check("remote branch already deleted", "GONE", "remote-branch", APP, "feat/one", "--do")
-check("worktree: merged, clean (build output and the same .env inside)", "REMOVED", "worktree", f"{T}/wt-one", "--do")
+check("worktree: merged, clean (build output and the same .env inside)", "REMOVED", "worktree", f"{T}/wt-one", "--do",
+      env={"PATH": f"{T}/spy:{ENV['PATH']}"})
+expect("  … without force", "force" not in open(f"{T}/removal").read())
 expect("  … it is gone", not os.path.exists(f"{T}/wt-one"))
 check("local branch: merged", "REMOVED", "branch", APP, "feat/one", "--do")
 expect("  … it is gone", not has("refs/heads/feat/one"))
@@ -266,5 +406,8 @@ expect("note: failing command is reported, record written", code == 1 and "notif
 os.remove(f"{T}/sent"); tell("record")
 expect("note: record sends nothing", not os.path.exists(f"{T}/sent"))
 
+for part in parts:
+    print(part.communicate()[0], end="")
+    fails += part.returncode
 print(f"\n{fails} check(s) failed" if fails else "\nall checks passed")
 sys.exit(bool(fails))

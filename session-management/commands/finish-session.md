@@ -129,7 +129,9 @@ reply. Run from the main session, in this order:
   In that order, for the ones this session created. Add `--pr <n>` for the branch or worktree of a
   PR this session handled, and for a worktree on a detached commit. It proves ownership, the
   merge, a clean tree and no unpushed commits by itself, and prints `REMOVED`, `GONE` or
-  `KEEP …: <why>`. `KEEP` is final: note it, do not work around it. (A reason you can truly fix,
+  `KEEP …: <why>`. For a worktree with submodules (git never removes one without `--force`) the
+  script itself uses force, only when this session made it and every submodule is clean and fully
+  on its origin too; that is no permission to use it by hand. `KEEP` is final: note it, do not work around it. (A reason you can truly fix,
   such as this session's own server still running in the folder, or the wrong `gh` account → fix
   it and call once more.)
 - An unknown worktree, branch, file or process belongs to another live session: leave it, and do
