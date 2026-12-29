@@ -1,7 +1,7 @@
 # agents-session-hopper
 
 A skill that teaches Claude to steer [AgentsSessionHopper](https://github.com/roypadina/AgentsSessionHopper),
-the Mac app and CLI that keeps your own Claude accounts side by side and continues the same Claude Code
+the Mac and Windows app and CLI that keeps your own Claude accounts side by side and continues the same Claude Code
 conversation on another account near a usage limit.
 
 With it, Claude knows:
@@ -33,5 +33,16 @@ CLAUDE_CONFIG_DIR=~/.claude-work claude plugin marketplace add roypadina/padina-
 CLAUDE_CONFIG_DIR=~/.claude-work claude plugin install agents-session-hopper@padina
 ```
 
-**Requires** AgentsSessionHopper 0.1.8+ (`brew install --cask roypadina/tap/agents-session-hopper`).
+The same in PowerShell on Windows:
+
+```powershell
+$before = $env:CLAUDE_CONFIG_DIR
+$env:CLAUDE_CONFIG_DIR = "$HOME\.claude-work"
+claude plugin marketplace add roypadina/padina-claude-code-plugins
+claude plugin install agents-session-hopper@padina
+$env:CLAUDE_CONFIG_DIR = $before
+```
+
+**Requires** AgentsSessionHopper 0.1.8+ (`brew install --cask roypadina/tap/agents-session-hopper`), or
+[AgentsSessionHopper for Windows](https://github.com/roypadina/AgentsSessionHopper-Windows). The skill is the same on both.
 Not affiliated with Anthropic.

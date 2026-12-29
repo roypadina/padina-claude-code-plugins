@@ -5,7 +5,7 @@ description: Steer AgentsSessionHopper, which runs this Claude Code session on o
 
 # AgentsSessionHopper: the account this session runs on
 
-AgentsSessionHopper (CLI `sessionhopper`, plus a menu-bar app) starts the unmodified `claude` under one
+AgentsSessionHopper (CLI `sessionhopper`, plus a menu-bar app, on Windows a system tray app) starts the unmodified `claude` under one
 **profile**: one Claude Code configuration folder per account. Near a plan limit it moves the
 conversation to the next profile with room: it ends `claude` when a turn is over and runs
 `claude --resume <same id>` under the other profile. The conversation, files and history stay the same;
@@ -15,6 +15,8 @@ only the account changes.
 
 - `SESSIONHOPPER_SESSION_ID` is set: yes. `SESSIONHOPPER_PROFILE` is the current profile, and
   `SESSIONHOPPER_BIN` is the CLI. Run every command as `"${SESSIONHOPPER_BIN:-sessionhopper}" …`.
+- In PowerShell (Windows) that form does not work. Write the plain name there: `sessionhopper …`, for example
+  `sessionhopper status`. In a supervised session its folder is in the PATH; not found: `& $env:SESSIONHOPPER_BIN status`. Below, `…` stands for these forms.
 - Not set: this session cannot move. Tell the user how to supervise it: `/exit`, then
   `sessionhopper -c` in the same folder (or `sessionhopper --resume <id>`). Never restart it yourself.
 
