@@ -632,7 +632,8 @@ Never release a Mac app and its Windows twin in one step: two repos, two version
   another commit, key or feed, a setup or feed that is unsigned or was changed, work that is not on main, a second run beside it,
   and a feed address that does not say the same as GitHub's releases. Nothing from an earlier run is reused.
 - **The key** is not the Mac apps' key: Keychain account `padina-windows`, public half and backup state in
-  `references/windows-update-key.json`. `sign_update` asks for the Keychain once: only the user answers. The user saves the key with
+  `references/windows-update-key.json`. A release build gets the public half from the repo's Actions variable
+  `WINDOWS_UPDATE_PUBLIC_KEY`; a new Windows repo needs it too. `sign_update` asks for the Keychain once: only the user answers. The user saves the key with
   `scripts/win-key-backup` in their own terminal; until then `win-release` refuses to build. It never uses the sign-in that `bw` has
   on this Mac (that can be a work account): the user signs in to the account they want, in a folder that is deleted at the end.
   `--by-hand` when `bw` cannot sign in there (passkey or security key as second step).

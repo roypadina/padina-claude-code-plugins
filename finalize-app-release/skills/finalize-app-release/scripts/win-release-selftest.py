@@ -162,6 +162,12 @@ class WinRelease(unittest.TestCase):
         self.refused("no text for 1.3.0", wr.changelog, self.repo, "1.3.0")
 
     # ----- what is live -----
+    def test_a_dry_run_before_the_version_has_its_text(self):
+        log = self.repo / "CHANGELOG.md"; log.write_text("# Changelog\n\n## [Unreleased]\n\n### Added\n- Boats.\n\n## [1.1.0]\n- Old.\n")
+        with self.assertRaisesRegex(wr.Refused, "no text for 1.2.0"): wr.changelog(self.repo, "1.2.0")
+        self.assertEqual("### Added\n- Boats.", wr.changelog(self.repo, "1.2.0", dry=True))
+        self.assertEqual("- Old.", wr.changelog(self.repo, "1.1.0", dry=True))
+
     def test_older_than_the_live_feed(self):
         app = self.app()
         self.assertIsNone(wr.check_newer(app, self.github))
@@ -388,7 +394,7 @@ if a[0] == "get": print(store.read_text())
         run = self.by_hand()
         self.put("the name of the note"); self.until(run, "That was not the key")
         self.put(self.secret)
-        rest, errors = run.communicate("y\n", timeout=20)
+        rest, errors = run.communicate("\ny\n", timeout=20)  # a bare Enter is no answer
         self.assertEqual("", errors); self.assertIn("without the mark for secrets", rest); self.assertIn("read back and compared", rest)
         self.assertNotIn(self.secret, self.told + rest + self.log()); self.assertNotIn("bw ", self.log())
         self.assertTrue(self.saved()); self.assertEqual("true", self.board('b.stringForType("public.utf8-plain-text").isNil()'))
@@ -396,7 +402,7 @@ if a[0] == "get": print(store.read_text())
     def test_by_hand_in_the_wrong_account(self):
         run = self.by_hand()
         self.put(self.secret)
-        self.assertIn("Nothing was marked", run.communicate("\n", timeout=20)[1]); self.assertFalse(self.saved())
+        self.assertIn("Nothing was marked", run.communicate("n\n", timeout=20)[1]); self.assertFalse(self.saved())
 
     def test_by_hand_stopped(self):
         for how in signal.SIGINT, signal.SIGHUP:

@@ -1,5 +1,6 @@
 {
   "account": "padina-windows",
   "publicKey": "f4v608ndEXT7jUsKGagZdFGAHUJAoVX2PkQiOW+Cmgc=",
-  "savedInBitwarden": false
+  "savedInBitwarden": true,
+  "compared": "2026-12-29, by hand: the copy taken back from the saved note belongs to this public key"
 }

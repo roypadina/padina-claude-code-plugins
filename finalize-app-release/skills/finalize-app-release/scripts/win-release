@@ -110,10 +110,14 @@ def read_app(repo, sample):
     return {"dir": repo, "repo": slug, "name": defines["AppName"], "slug": defines["AppSlug"], "version": found[1]}
 
 
-def changelog(repo, version):
+def changelog(repo, version, dry=False):
     path = repo / "CHANGELOG.md"
     need(path.exists(), "no CHANGELOG.md")
-    section = re.search(rf"^## \[?v?{re.escape(version)}\]?(?=[ \n]).*?\n(.*?)(?=^## |^\[[^\]]+\]: |\Z)", path.read_text(), re.MULTILINE | re.DOTALL)
+    def text(name):
+        return re.search(rf"^## \[?v?{re.escape(name)}\]?(?=[ \n]).*?\n(.*?)(?=^## |^\[[^\]]+\]: |\Z)", path.read_text(), re.MULTILINE | re.DOTALL)
+    section = text(version)
+    if dry and not section and (section := text("Unreleased")):
+        print(f"CHANGELOG.md has no text for {version} yet: this dry run takes the one under Unreleased.", flush=True)
     need(section and section[1].strip(), f"CHANGELOG.md has no text for {version}")
     notes = section[1].strip()
     need(not re.search(r"ko-?fi|\b(support|tip) (card|popup|prompt)", notes, re.IGNORECASE), "the CHANGELOG section names the support card: it is never announced")
@@ -393,7 +397,7 @@ def main():
     except OSError:
         raise Refused("another win-release works on this repo right now")
 
-    notes = changelog(app["dir"], app["version"]) if not options.sample else "### Added\n- A made-up release of the sample."
+    notes = changelog(app["dir"], app["version"], dry=not options.publish) if not options.sample else "### Added\n- A made-up release of the sample."
     github = GitHub(app["repo"])
     live = check_newer(app, github)
     commit = check_source(app)

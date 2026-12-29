@@ -10,10 +10,12 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## 2026-12-29
 
 ### Added
+- finalize-app-release 0.13.4: `win-release` can do a dry run before the version has its CHANGELOG section: it takes the text under Unreleased and says so. `--publish` still refuses.
 - finalize-app-release 0.13.3: a release closes the issues it handled. `release-state.sh` lists the open issues that the owner, the tools or the tests opened, with a note when one is older than the newest release; issues from other people are listed apart and stay the user's decision.
 - finalize-app-release 0.13.2: for apps with a Windows version (`references/windows-apps.txt`), a step early in the Mac and the Windows release asks which Mac changes go into the Windows app: now, later or not for Windows. The answers are kept in `MAC-CHANGES.md` of the Windows repo. `release-state.sh` reports a GAP for changes without an answer and shows what is still to do.
 
 ### Fixed
+- finalize-app-release 0.13.4: `win-key-backup --by-hand` shows its steps one per line and says that the window must stay open until "Done". Enter alone no longer counts as "no" at its last question. The Windows update key is marked as saved, so release builds are possible.
 - finalize-app-release 0.13.1: `win-key-backup` asks which Bitwarden account keeps the key and signs in to it in a data folder of its own, deleted at the end. It used the account `bw` was signed in to, which can be the wrong one. New `--by-hand` for an account that `bw` cannot sign in to: through the clipboard, marked as a secret and cleared at the end. An error shows what Bitwarden said and what to do next.
 
 ### Changed

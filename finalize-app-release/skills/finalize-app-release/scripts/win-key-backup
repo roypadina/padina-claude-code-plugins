@@ -202,9 +202,13 @@ def by_hand(key):
         answer = clipboard("put", private_key)
         if not answer.startswith("put "):
             stop("the clipboard did not take the key.")
-        print("        The key is in the clipboard. Paste it into the hidden field (Cmd-V) and save the note.\n"
-              "        After that, tell your clipboard manager to ignore the next copy (MaccyPlus: hold Option and Shift, click its icon).\n"
-              "        Then open the saved note again and copy the hidden field with its copy button. I notice that by myself. Ctrl-C stops.", flush=True)
+        print("""        The key is in the clipboard. Leave this window open: it is only finished when it says "Done".
+
+        a) Paste it into the hidden field (Cmd-V) and save the note.
+        b) Tell your clipboard manager to ignore the next copy (MaccyPlus: hold Option and Shift, click its icon).
+        c) Open the saved note again and press the copy button of the hidden field.
+
+        Waiting for c), up to 15 minutes. I notice the copy by myself, press nothing here. Ctrl-C stops.""", flush=True)
         while not (answer := clipboard("wait", private_key, answer.split()[-1])).startswith("key"):
             if answer == "late":
                 stop("15 minutes went by.")
@@ -218,8 +222,9 @@ def by_hand(key):
         undisturbed(lambda: gone.append(clipboard("clear", private_key)),
                     lambda: gone == ["clear"] or print("ATTENTION: the key can still be in the clipboard. Copy something else now."))
     # The same value in the clipboard does not prove where it came from. Only the user knows that.
-    if ask("        Is the note saved, in your own account and not a work account? y/N: ") not in ("y", "yes"):
-        stop("the note is not saved in the right account.")
+    while (answer := ask("        One question left. Is the note saved, in your own account and not a work account? Type y or n: ")) not in ("y", "yes"):
+        if answer in ("n", "no"):
+            stop("the note is not saved in the right account.")
 
 
 def main():
