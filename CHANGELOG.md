@@ -10,6 +10,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## 2026-12-29
 
 ### Added
+- finalize-app-release 0.13.6: how to check quitting and updating a release build off screen with made-up data, and a reminder that pictures and FAQ answers repeat a corrected text.
 - session-management 0.14.0: `/finish-session autorun` also removes finished worktrees that have submodules. Git refuses those without `--force`, so they stayed behind. `autorun-clean.py` uses force only there, and only when the session made the worktree and it and every submodule, nested ones too, have nothing changed, untracked or stashed and no commit that is missing on the origin. Anything it cannot prove stays, with the reason.
 - finalize-app-release 0.13.4: `win-release` can do a dry run before the version has its CHANGELOG section: it takes the text under Unreleased and says so. `--publish` still refuses.
 - finalize-app-release 0.13.3: a release closes the issues it handled. `release-state.sh` lists the open issues that the owner, the tools or the tests opened, with a note when one is older than the newest release; issues from other people are listed apart and stay the user's decision.
