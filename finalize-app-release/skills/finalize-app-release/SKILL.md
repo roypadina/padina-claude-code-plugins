@@ -77,7 +77,7 @@ CHANGELOG/appcast top entry, README install line, screenshots with transparent p
 (sources, UI drift since its last render, site video, orphan media), Ko-fi everywhere,
 stale mentions of the previous version, a support or tip card mention in the newest CHANGELOG text (B3), the usage-data settings snapshot against the
 relay's allow-list (B6a), and the installed copy in `/Applications`. For an app with a Windows version it also reads the `Twin`
-runs and `twin` issues of both repos and the Windows to-do list (Step 1b).
+runs and `twin` issues of both repos and the Windows to-do list (Step 1b). For every repo it lists the open issues (G17b).
 
 The script SKIPs any path outside `~/Code/Padina`, including a feature worktree in a ClaudWork folder.
 Run it on the shared clone: before the merge for the docs checks, after the merge for the release.
@@ -127,7 +127,7 @@ Changes made first on Windows are the other direction: the Mac repo's `twin-seen
 - Never dropped: CHANGELOG, build-number bump, Guide stamps and the `fixes` page (4c), `app-work ready`, build, tests
   and CI, the signing check, the `FEEDBACK_ENDPOINT` check, the usage-settings check (B6a), release notes with `SHA-256:`, the asset sha check, tap,
   Sparkle feed, site version and deploy (15a, 15d), local install with the `env -i` relaunch, `pending-release reset`,
-  the QA history lines (G17a), the Step 1 re-run and stamp.
+  the QA history lines (G17a), closing the handled issues (G17b), the Step 1 re-run and stamp.
 
 - `WARN … commit(s) on HEAD since vX` with user-visible changes → a release is due. Patch for fixes,
   minor for features, minor for a breaking change before 1.0, major after. Docs- or CI-only changes →
@@ -515,6 +515,12 @@ how-to: its `README.md`, `docs/design.md`, `CLAUDE.md`. Skip when the app has no
     and fixed since the last tag): `{"date","kind":"escape","version":"<first release with the bug>","fixedIn":"X.Y.Z","areas":["<path prefix the fix commit changed>"],"summary"}`
     (areas from `git show --stat <fix sha>`; reuse area names already in the file). Escapes make the next QA of
     that area one level deeper, so do not skip them.
+17b. **Close the issues this release handled** (every release: Mac, Windows, plugins). Step 1 lists the open issues in two groups:
+    - **Ours** (opened by us, our tools or our tests) → go through every one. Handled by this release or earlier, or a leftover of a
+      test → `gh issue close <n> --comment "Done in vX.Y.Z."` (or why it is not needed). Not handled → it stays open: name it in the
+      report (G21) with what is missing. A note "older than vX.Y.Z" means that a release went by without a decision.
+    - **From outside people** → the user decides. List them with your recommendation; never close, answer or label one unasked.
+    - A `twin` issue is never closed by hand: its check closes it when every change has an answer (Step 1b).
 18. **Obsidian Mac inventory** (personal vault `~/Obsidian/Padina`, `mac-app-inventory` conventions): update
     `Setup/Mac/Apps/<Category>/<App>.md` (find it with `grep -rli <app> ~/Obsidian/Padina/Setup/Mac`) — version, "Last
     updated", `updated:` frontmatter, a dated Changelog line, and any system pieces the release installs
@@ -576,7 +582,7 @@ wiki page describe what the plugin does now?
    (smart-compact 0.4.0, 2026-12-02).
 9. **Wrap-up.** The `claude-setup-inventory` skill (run it without asking: `sync` + `refresh` and a changelog line
    on each changed plugin's note); the user's memory note for the plugin when it pins a version. Then
-   Step 3 G20–21: re-run Step 1, stamp, and report as a table.
+   Step 3 G17b and G20–21: close handled issues, re-run Step 1, stamp, and report as a table.
 
 ## New public app
 
@@ -620,7 +626,7 @@ Never release a Mac app and its Windows twin in one step: two repos, two version
    makes `appcast.xml` and its signature, checks all of it as an installed app would. **Publishes nothing.**
 4. The release gate (§ D) as for a Mac app, then `scripts/win-release <repo> --publish [--beta]`: draft, upload, download again,
    check, public, feed address checked. A refusal leaves a draft: look at it, delete it by hand, run again.
-5. `release-state.sh <repo>` again: it downloads the public release and checks both signatures.
+5. `release-state.sh <repo>` again: it downloads the public release and checks both signatures. Then the issues (G17b).
 
 - **It refuses:** a repo that is not `roypadina/<App>-Windows`, a version with an ending or not above the live feed, a build of
   another commit, key or feed, a setup or feed that is unsigned or was changed, work that is not on main, a second run beside it,

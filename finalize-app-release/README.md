@@ -41,6 +41,8 @@ forgotten — and a tap push that silently failed still upgrades your own Mac, s
 - **Which changes go into the Windows version** — for the apps in `references/windows-apps.txt`, each release first lists the Mac
   changes nobody decided on and asks you about them in one go: now, later or not for Windows. The answers are kept in
   `MAC-CHANGES.md` of the Windows repo; "later" lines are shown and never block a release.
+- **Issues** — a release closes the issues it handled. The state script lists every open issue that you, your tools or your tests
+  opened, with a note when one is older than the newest release. Issues from other people are listed apart and stay your decision.
 - **Release size** — before the bump it reads the diff since the last tag and the app's QA history (kept by
   `padina-qa`). Commits no QA round covered go through `padina-qa` first (it sizes the QA itself). A small patch
   release (only fixes, a small diff, no risky code, no docs or media change) drops the heavy steps: the Opus tip

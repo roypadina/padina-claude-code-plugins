@@ -10,6 +10,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## 2026-12-29
 
 ### Added
+- finalize-app-release 0.13.3: a release closes the issues it handled. `release-state.sh` lists the open issues that the owner, the tools or the tests opened, with a note when one is older than the newest release; issues from other people are listed apart and stay the user's decision.
 - finalize-app-release 0.13.2: for apps with a Windows version (`references/windows-apps.txt`), a step early in the Mac and the Windows release asks which Mac changes go into the Windows app: now, later or not for Windows. The answers are kept in `MAC-CHANGES.md` of the Windows repo. `release-state.sh` reports a GAP for changes without an answer and shows what is still to do.
 
 ### Fixed

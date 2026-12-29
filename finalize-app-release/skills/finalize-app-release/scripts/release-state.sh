@@ -12,6 +12,8 @@
 #   release-state.sh [repo-dir]            report (default: current dir)
 #   release-state.sh [repo-dir] --stamp    record "finalized" for the current state
 #
+# Every repo: the open issues, ours (with a note when older than the newest release) and those from outside people (INFO).
+#
 # Prints OK / GAP / WARN / INFO lines and a summary. Always exits 0 — it reports, the agent decides.
 # Only network/side effects: `git fetch --tags`, `git ls-remote`, `gh` reads, a relay KV read (`bin/add-app --show`) when the relay repo has no config for the app;
 # dark previews in $TMPDIR/release-state-dark.
@@ -133,6 +135,20 @@ read -r MACR WINR < <(awk -v s="$SLUG" '$1 == s || $2 == s' "${FAR_WINDOWS_APPS:
   elif [ -n "$TI" ]; then gap "twin: $T issue ${TI%%$'\n'*} lists changes made on Windows that nobody has looked at"; fi
   case $TR/$TI$STALE in "success "*/) ok "twin: $T has nothing open (run of ${TR#success })" ;; esac
 done
+
+# ---------- open issues: ours are closed once handled (SKILL § G 17b), outside people's are the user's decision ----------
+# Ours = opened by the owner or a bot. A report sent from inside an app also comes from a bot, but from an outside person; the test reports are ours.
+RELAT=$(GH release list -R "$OWNER/$SLUG" --exclude-drafts -L 1 --json tagName,publishedAt -q '.[] | .publishedAt + " " + .tagName' 2>/dev/null)
+if ISS=$(GH issue list -R "$OWNER/$SLUG" -s open -L 200 --json number,title,author,createdAt 2>/dev/null); then
+  ISS=$(jq -r --arg o "$OWNER" --arg at "${RELAT%% *}" --arg tag "${RELAT#* }" '.[]
+    | (if .author.login == "app/roypadina-app-feedback" then (.title | test("^test report"; "i")) else .author.login == $o or .author.is_bot end) as $ours
+    | (if $ours then "ours" else "theirs" end) + "        #\(.number) \(.createdAt[:10]) \(.title[:100])"
+      + (if $ours and .createdAt < $at then " (older than \($tag): handled? close it)" else "" end)' <<<"$ISS")
+  OURS=$(sed -n 's/^ours//p' <<<"$ISS"); THEIRS=$(sed -n 's/^theirs//p' <<<"$ISS")
+  [ -n "$OURS" ] && info "issues: $(wc -l <<<"$OURS" | tr -d ' ') open one(s) that we, our tools or our tests opened (§ G 17b):" && echo "$OURS"
+  [ -n "$THEIRS" ] && info "issues: $(wc -l <<<"$THEIRS" | tr -d ' ') open one(s) from outside people, the user decides:" && echo "$THEIRS"
+  [ -z "$ISS" ] && ok "issues: none open"
+else warn "issues: could not read the open issues of $SLUG"; fi
 
 # ---------- plugin marketplace: its own checks, then stop (the app sections below do not apply) ----------
 # An app repo that also ships its own Claude Code plugin (agents-messager) has a marketplace.json too: app checks win.

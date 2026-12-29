@@ -49,10 +49,12 @@ has   "Windows: a version with an ending" '^GAP +repo: .*never update again'
 printf 'Harbor Harbor-Windows\n' > "$w/pairs"; export FAR_WINDOWS_APPS="$w/pairs"
 cat > "$w/bin/gh" <<'GH'
 #!/bin/bash
-# Answers as gh does after -q. $GH_ISSUE, $GH_LIST, $GH_PUSHED, $GH_TWIN come from the test.
+# Answers as gh does after -q. $GH_ISSUE, $GH_LIST, $GH_PUSHED, $GH_TWIN, $GH_OPEN, $GH_REL come from the test.
 case "$*" in
   *"run list"*"-w Twin"*) case "$*" in *Harbor-Windows*) echo "$GH_TWIN" ;; esac ;;
   *"run list"*"-e push"*) echo "$GH_PUSHED" ;;
+  *"issue list"*"-s open -L"*) printf '%s' "${GH_OPEN-[]}"; [ -n "${GH_OPEN-[]}" ] ;;
+  *"release list"*publishedAt*) echo "$GH_REL" ;;
   *"issue list"*Harbor-Windows*) printf '%s' "$GH_ISSUE" ;;
   *"issue list"*) ;;
   *MAC-CHANGES.md*) [ -n "$GH_LIST" ] && printf '%b' "$GH_LIST" ;;
@@ -77,6 +79,24 @@ export GH_ISSUE=''
 out=$(wstate 1.2.0); hasnt "an old check is never all clear" '^OK +twin: Harbor-Windows'
 export GH_LIST=''
 out=$(wstate 1.2.0); has "a missing list is a GAP" '^GAP +twin: could not read MAC-CHANGES.md'
+# Open issues: ours with a note when older than the release, outside people's apart. A report from inside an app is an outside person's.
+iss() { printf '{"number":%s,"title":"%s","author":{"login":"%s","is_bot":%s},"createdAt":"%s"}' "$@"; }
+export GH_REL='2026-12-20T08:00:00Z v1.2.0' GH_OPEN="[$(iss 1 'Left over' roypadina false 2026-12-19T08:00:00Z),$(iss 2 'Next idea' roypadina false 2026-12-21T08:00:00Z),$(iss 3 'Review changes' app/github-actions true 2026-12-19T08:00:00Z),$(iss 4 'It crashes' app/roypadina-app-feedback true 2026-12-19T08:00:00Z),$(iss 5 'Test report, please ignore' app/roypadina-app-feedback true 2026-12-19T08:00:00Z),$(iss 6 'More languages' someone false 2026-12-19T08:00:00Z)]"
+out=$(wstate 1.2.0)
+has   "issues: four are ours"             '^INFO +issues: 4 open one\(s\) that we'
+has   "issues: two are from outside"      '^INFO +issues: 2 open one\(s\) from outside'
+has   "issues: ours, before the release"  '^ +#1 .*Left over \(older than v1\.2\.0'
+has   "issues: a tool's"                  '^ +#3 .*older than'
+has   "issues: a test report"             '^ +#5 .*older than'
+has   "issues: ours, after the release"   '^ +#2 2026-12-21 Next idea$'
+has   "issues: an app user's report"      '^ +#4 2026-12-19 It crashes$'
+has   "issues: an outside person's"       '^ +#6 2026-12-19 More languages$'
+export GH_REL=''
+out=$(wstate 1.2.0); hasnt "issues: no release, no note" 'older than'
+export GH_OPEN='[]'
+out=$(wstate 1.2.0); has "issues: none open" '^OK +issues: none open'
+export GH_OPEN=''
+out=$(wstate 1.2.0); has "issues: unreadable is no all clear" '^WARN +issues: could not read'
 printf '# none\n' > "$w/pairs"
 out=$(wstate 1.2.0); has "a Windows repo that is not listed is a GAP" '^GAP +twin: Harbor-Windows is not in references'
 exit $fail
