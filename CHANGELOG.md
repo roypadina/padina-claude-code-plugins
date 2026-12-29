@@ -7,8 +7,13 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-29
+
+### Fixed
+- finalize-app-release 0.13.1: `win-key-backup` asks which Bitwarden account keeps the key and signs in to it in a data folder of its own, deleted at the end. It used the account `bw` was signed in to, which can be the wrong one. New `--by-hand` for an account that `bw` cannot sign in to: through the clipboard, marked as a secret and cleared at the end. An error shows what Bitwarden said and what to do next.
+
 ### Changed
-- finalize-app-release: `win-release` names `SetupName` when the setup's file name has a space.
+- finalize-app-release 0.13.1: `win-release` names `SetupName` when the setup's file name has a space.
 
 ## 2026-12-28
 

@@ -606,7 +606,9 @@ Never release a Mac app and its Windows twin in one step: two repos, two version
   and a feed address that does not say the same as GitHub's releases. Nothing from an earlier run is reused.
 - **The key** is not the Mac apps' key: Keychain account `padina-windows`, public half and backup state in
   `references/windows-update-key.json`. `sign_update` asks for the Keychain once: only the user answers. The user saves the key with
-  `scripts/win-key-backup` in their own terminal; until then `win-release` refuses to build.
+  `scripts/win-key-backup` in their own terminal; until then `win-release` refuses to build. It never uses the sign-in that `bw` has
+  on this Mac (that can be a work account): the user signs in to the account they want, in a folder that is deleted at the end.
+  `--by-hand` when `bw` cannot sign in there (passkey or security key as second step).
 - **Never set GitHub's pre-release mark:** `releases/latest/download/` skips those, no app would find the update.
 - **Tests:** `scripts/win-release-selftest.py`. Dry run on the kit's sample with a throwaway key: start `windows-kit.yml` in
   PadinaDesignSystem by hand with the test's public key, then

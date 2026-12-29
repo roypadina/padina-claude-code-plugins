@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Self-test of win-release: a made-up app, a throwaway key, a fake GitHub. Needs git, openssl@3 and Sparkle's sign_update.
 Reads no Keychain and no network. Usage: scripts/win-release-selftest.py"""
-import base64, hashlib, importlib.machinery, importlib.util, json, os, pathlib, shutil, subprocess, sys, tempfile, unittest
+import base64, hashlib, importlib.machinery, importlib.util, json, os, pathlib, shutil, signal, subprocess, sys, tempfile, unittest
 
 sys.dont_write_bytecode = True
 here = pathlib.Path(__file__).resolve().parent
@@ -274,15 +274,24 @@ class WinRelease(unittest.TestCase):
         self.refused("went live meanwhile", self.publish, app)
         self.assertEqual("draft", self.github.releases["v1.2.0"])
 
-    # ----- the key's backup: a fake bw and a fake Keychain, everything they are told is logged -----
-    def backup(self, spoil="", key="right", breaks=False):
+    # ----- the key's backup: a fake bw and a fake Keychain, everything they are told is logged. No real clipboard -----
+    def backup_tools(self, spoil="", key="right", breaks=False, login="", before="unauthenticated"):
         bin_ = self.root / "bin"; bin_.mkdir(exist_ok=True)
         (bin_ / "security").write_text(f'#!/bin/sh\necho "security $*" >> "{self.root}/log"\ncat "{self.keys}/{key}"\n')
-        (bin_ / "bw").write_text(f'''#!/usr/bin/env python3
-import base64, json, pathlib, sys
+        (bin_ / "bw").write_text(f'''#!{sys.executable}
+import base64, json, os, pathlib, sys, time
 root = pathlib.Path("{self.root}"); store = root / "vault.json"; a = sys.argv[1:]
-open(root / "log", "a").write("bw " + " ".join(a) + "\\n")
-if a[0] == "unlock": print("a-session")
+own = pathlib.Path(os.environ.get("BITWARDENCLI_APPDATA_DIR") or sys.exit("the normal sign-in was used"))
+if own.stat().st_mode & 0o777 != 0o700: sys.exit("others can read the folder")
+if any(k in os.environ for k in ("BW_PASSWORD", "BW_CLIENTID")) or os.environ.get("BW_SESSION", "a-session") != "a-session": sys.exit("a setting of the other account came along")
+open(root / "log", "a").write("bw " + " ".join(a) + "\\n"); open(root / "folders", "a").write(str(own) + "\\n")
+signed_in = own / "data.json"
+if a[0] == "status": print(json.dumps({{"status": "unlocked", "userEmail": "me@example.com"}} if signed_in.exists() else {{"status": "{before}"}}))
+if a[0] == "login":
+    if "{login}" == "wait": print("waiting", file=sys.stderr, flush=True); signed_in.write_text("half a sign-in"); time.sleep(20)
+    if "{login}": sys.exit("{login}")
+    signed_in.write_text("a sign-in"); print("a-session")
+if a[0] == "logout": signed_in.unlink()
 if a[0] == "list": print("[" + (store.read_text() if store.exists() else "") + "]")
 if a[0] == "create":
     item = json.loads(base64.b64decode(sys.stdin.read())) | {{"id": "1"}}
@@ -291,31 +300,111 @@ if a[0] == "create":
     store.write_text(json.dumps(item)); print(json.dumps(item))
 if a[0] == "get": print(store.read_text())
 ''')
+        sign = bin_ / "sign_update"; sign.write_text(f'#!/bin/sh\necho "sign $*" >> "{self.root}/log"\n')
         for f in bin_.iterdir(): f.chmod(0o755)
-        sign = bin_ / "sign_update"; sign.write_text(f'#!/bin/sh\necho "sign $*" >> "{self.root}/log"\n'); sign.chmod(0o755)
         self.key_file = self.root / "key.json"
         self.key_file.write_text(json.dumps({"account": "padina-windows", "publicKey": self.public["right"], "savedInBitwarden": False}))
-        return subprocess.run([str(here / "win-key-backup")], capture_output=True, text=True, env=os.environ | {
-            "PATH": f"{bin_}:{os.environ['PATH']}", "WIN_KEY_FILE": str(self.key_file), "WIN_KEY_TEST": "1", "SIGN_UPDATE": str(sign)})
+        return os.environ | {"PATH": f"{bin_}:{os.environ['PATH']}", "WIN_KEY_FILE": str(self.key_file), "WIN_KEY_TEST": "1", "SIGN_UPDATE": str(sign),
+                             "WIN_KEY_PASTEBOARD": self.root.name, "BW_SESSION": "the other account's", "BW_PASSWORD": "x", "BW_CLIENTID": "x"}
+
+    def backup(self, answers="\ny\n", **how):
+        done = subprocess.run([str(here / "win-key-backup")], capture_output=True, text=True, input=answers, env=self.backup_tools(**how))
+        self.no_traces(done.stdout + done.stderr)
+        return done
+
+    def no_traces(self, shown):
+        for folder in (self.root / "folders").read_text().split(): self.assertFalse(os.path.exists(folder), "the sign-in stayed on disk")
+        self.assertNotIn((self.keys / "right").read_text().strip(), shown + self.log())
+
+    def saved(self): return json.loads(self.key_file.read_text())["savedInBitwarden"]
+    def log(self): return (self.root / "log").read_text()
 
     def test_the_key_is_saved_and_never_shown(self):
         for again in False, True:
             done = self.backup()
-            self.assertEqual("", done.stderr); self.assertIn("read back and compared", done.stdout)
-            self.assertTrue(json.loads(self.key_file.read_text())["savedInBitwarden"])
-        secret, log = (self.keys / "right").read_text(), (self.root / "log").read_text()
+            self.assertEqual("", done.stderr); self.assertIn("read back and compared", done.stdout); self.assertIn("Signed in as me@example.com", done.stdout)
+            self.assertTrue(self.saved())
+        secret, log = (self.keys / "right").read_text().strip(), self.log()
         for text in done.stdout, log, self.key_file.read_text(): self.assertNotIn(secret, text)
         self.assertEqual(secret, json.loads((self.root / "vault.json").read_text())["fields"][0]["value"])
-        self.assertEqual(1, log.count("bw create")); self.assertEqual(2, log.count("bw lock"))
+        self.assertEqual(1, log.count("bw create")); self.assertEqual(2, log.count("bw logout"))
+        self.assertNotIn("bw unlock", log); self.assertNotIn("bw config", log)
 
     def test_a_backup_that_went_wrong_is_not_marked(self):
         self.assertIn("something else", self.backup(spoil="yes").stderr)
-        self.assertFalse(json.loads(self.key_file.read_text())["savedInBitwarden"])
+        self.assertFalse(self.saved())
         self.assertIn("does not belong", self.backup(key="wrong").stderr)
         (self.root / "vault.json").unlink()
         done = self.backup(breaks=True)
-        self.assertIn("did not work", done.stderr); self.assertNotIn((self.keys / "right").read_text(), done.stderr + done.stdout)
-        self.assertFalse(json.loads(self.key_file.read_text())["savedInBitwarden"])
+        self.assertIn("did not work", done.stderr); self.assertNotIn((self.keys / "right").read_text().strip(), done.stderr + done.stdout)
+        self.assertFalse(self.saved())
+
+    def test_the_account_is_the_users_choice(self):
+        for answers in "\n\n", "\nn\n", "\n":
+            self.assertIn("Nothing was marked", self.backup(answers).stderr)
+        (self.root / "log").write_text("")
+        self.assertIn("another sign-in", self.backup(before="locked").stderr)
+        self.assertEqual("bw status\n", self.log(), "somebody else's sign-in was touched")
+        done = self.backup(login="No providers available for this client.")
+        self.assertIn("No providers available", done.stderr); self.assertIn("--by-hand", done.stderr)
+        self.assertNotIn("security", self.log()); self.assertNotIn("bw create", self.log()); self.assertFalse(self.saved())
+        self.assertEqual("", self.backup("mars\neu\ny\n").stderr)
+        self.assertIn("bw config server https://vault.bitwarden.eu\nbw login", self.log())
+
+    def test_ctrl_c_while_bitwarden_asks(self):
+        run = subprocess.Popen([str(here / "win-key-backup")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                               env=self.backup_tools(login="wait"), start_new_session=True)
+        run.stdin.write("\n"); run.stdin.flush()
+        self.assertEqual("waiting\n", run.stderr.readline())
+        for _ in range(3): os.killpg(run.pid, signal.SIGINT)  # as a terminal does: to bw too
+        shown, errors = run.communicate(timeout=20)
+        self.assertIn("Nothing was marked", errors); self.no_traces(shown + errors); self.assertFalse(self.saved())
+
+    def board(self, script):
+        return subprocess.run(["osascript", "-l", "JavaScript", "-e", f'ObjC.import("AppKit"); const b = $.NSPasteboard.pasteboardWithName("{self.root.name}"); {script}'],
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    def by_hand(self):
+        env = self.backup_tools()
+        run = subprocess.Popen([str(here / "win-key-backup"), "--by-hand"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+        self.addCleanup(lambda: run.poll() is None and run.kill())
+        run.stdin.write("\n"); run.stdin.flush()
+        self.told = ""
+        self.until(run, "Ctrl-C stops.")
+        self.secret = (self.keys / "right").read_text().strip()
+        self.assertEqual(self.secret, self.board('b.stringForType("public.utf8-plain-text").js'))
+        self.assertIn("org.nspasteboard.ConcealedType", self.board("ObjC.deepUnwrap(b.types).join()"))
+        return run
+
+    def until(self, run, words):
+        while words not in self.told:
+            line = run.stdout.readline()
+            self.assertTrue(line, f"ended without '{words}': {self.told}")
+            self.told += line
+
+    def put(self, text): self.board(f'b.clearContents; b.setStringForType("{text}", "public.utf8-plain-text")')
+
+    def test_by_hand(self):
+        run = self.by_hand()
+        self.put("the name of the note"); self.until(run, "That was not the key")
+        self.put(self.secret)
+        rest, errors = run.communicate("y\n", timeout=20)
+        self.assertEqual("", errors); self.assertIn("without the mark for secrets", rest); self.assertIn("read back and compared", rest)
+        self.assertNotIn(self.secret, self.told + rest + self.log()); self.assertNotIn("bw ", self.log())
+        self.assertTrue(self.saved()); self.assertEqual("true", self.board('b.stringForType("public.utf8-plain-text").isNil()'))
+
+    def test_by_hand_in_the_wrong_account(self):
+        run = self.by_hand()
+        self.put(self.secret)
+        self.assertIn("Nothing was marked", run.communicate("\n", timeout=20)[1]); self.assertFalse(self.saved())
+
+    def test_by_hand_stopped(self):
+        for how in signal.SIGINT, signal.SIGHUP:
+            run = self.by_hand()
+            run.send_signal(how)
+            rest, errors = run.communicate(timeout=20)
+            self.assertIn("Nothing was marked", errors); self.assertNotIn(self.secret, self.told + rest + errors); self.assertFalse(self.saved())
+            self.assertEqual("true", self.board('b.stringForType("public.utf8-plain-text").isNil()'))
 
     def test_the_command_line(self):
         def told(*args):
