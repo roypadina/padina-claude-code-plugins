@@ -127,7 +127,7 @@ window-organizer `Sources/WindowOrganizerApp/WindowOrganizerApp.swift` and `Sett
 
     caveats <<~EOS
       <App> is self-signed with a stable identity (not notarized), so on first launch macOS may block it.
-      Right-click <App> in /Applications and choose Open, or run once:
+      Open System Settings > Privacy & Security and click Open Anyway (right-click > Open no longer works on macOS 15+), or run once:
         xattr -dr com.apple.quarantine "/Applications/<App>.app"
     EOS
   end
