@@ -39,7 +39,7 @@ class FakeGitHub(wr.GitHub):
             self.releases[args[2]] = "draft"
             return ""
         if args[:2] == ("release", "edit"):
-            self.releases[args[2]] = "live"
+            self.releases[args[2]] = "draft" if "--draft=true" in args else "live"
             return ""
         if args[:2] in (("workflow", "run"), ("run", "watch")):
             for r in self.runs: r["status"] = "completed"
@@ -260,7 +260,7 @@ class WinRelease(unittest.TestCase):
     # ----- publishing -----
     def publish(self, app):
         notes = self.folder / "notes.md"; notes.write_text("SHA-256: x\n")
-        wr.publish(app, "c" * 40, self.folder, notes, self.check(), self.public["right"], True, self.github)
+        wr.publish(app, "c" * 40, self.folder, notes, self.check(), self.public["right"], True, self.github, wr.digest(self.folder, SETUP))
 
     def test_publishing(self):
         app = self.release()
@@ -283,6 +283,45 @@ class WinRelease(unittest.TestCase):
         self.github.spoil = lambda folder: self.github.releases.update({"v1.2.1": "live"}) or self.live.update({FEED_ADDRESS: wr.make_feed(app | {"version": "1.2.1"}, {"file": SETUP, "length": 1}, "x", "- a").encode()})
         self.refused("went live meanwhile", self.publish, app)
         self.assertEqual("draft", self.github.releases["v1.2.0"])
+
+    def test_a_release_is_taken_back(self):
+        app = self.release()
+        self.refused("there is no release v1.2.0", wr.take_back, app, "1.2.0", self.github)
+        feed = (self.folder / wr.FEED).read_bytes()
+        older = wr.make_feed(app | {"version": "1.1.0"}, {"file": SETUP, "length": 1}, "x", "- a").encode()
+        self.github.releases = {"v1.1.0": "live", "v1.2.0": "live"}
+        self.live = type("Live", (dict,), {"get": lambda me, a: feed if self.github.releases["v1.2.0"] == "live" else older})()
+        for _ in range(2):  # a second try after a stop takes nothing else
+            wr.take_back(app, "1.2.0", self.github)
+            self.assertEqual({"v1.1.0": "live", "v1.2.0": "draft"}, self.github.releases)
+        # A broken feed is a reason to take a release back, not one to refuse it.
+        self.github.releases["v1.2.0"] = "live"
+        self.live = type("Live", (dict,), {"get": lambda me, a: b"<broken" if self.github.releases["v1.2.0"] == "live" else None})()
+        wr.take_back(app, "1.2.0", self.github)
+        self.assertEqual("draft", self.github.releases["v1.2.0"])
+
+    def test_other_files_than_the_proved_ones(self):
+        app = self.release()
+        proved = wr.digest(self.folder, SETUP)
+        (self.folder / wr.SIGNATURE).write_text((self.folder / wr.SIGNATURE).read_text() + "\n")
+        self.refused("not the proved ones", wr.publish, app, "c" * 40, self.folder, self.folder / wr.FEED, self.check(), self.public["right"], True, self.github, proved)
+        self.assertEqual({"v1.2.0": "draft"}, self.github.releases)
+
+    def test_the_try_on_windows(self):
+        app = self.release()
+        title = f"{REPO} 1.2.0 before it is public"
+        self.addCleanup(lambda real=wr.secrets.token_hex: setattr(wr.secrets, "token_hex", real)); wr.secrets.token_hex = lambda n: "abcd"
+        for conclusion in "success", "failure":
+            kit = FakeGitHub(wr.KIT_REPO, self.root)
+            # An older try, and another one of the same version that starts in the same moment, are not this one.
+            kit.runs = [{"id": n, "display_title": f"{title} {mark}", "conclusion": "success", "status": "completed"} for n, mark in ((1, "1234"), (2, "5678"))]
+            kit.starts = {"id": 3, "display_title": f"{title} abcd", "conclusion": conclusion, "status": "queued"}
+            try_it = lambda: wr.trial(app, "c" * 40, self.public["right"], kit, self.folder, 77)
+            try_it() if conclusion == "success" else self.refused("the test of the release failed", try_it)
+            started = next(c for c in kit.calls if c[0] == "workflow")
+            self.assertIn("build=77", started)
+            self.assertIn("feed=" + base64.b64encode((self.folder / wr.FEED).read_bytes()).decode(), started)
+            self.assertIn(3, next(c for c in kit.calls if c[:2] == ("run", "watch")))
 
     # ----- the key's backup: a fake bw and a fake Keychain, everything they are told is logged. No real clipboard -----
     def backup_tools(self, spoil="", key="right", breaks=False, login="", before="unauthenticated"):

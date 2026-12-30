@@ -635,8 +635,21 @@ Never release a Mac app and its Windows twin in one step: two repos, two version
 2. **CHANGELOG** section with that number, README, `release-state.sh <repo>`, C2 review, commit, push, CI green.
 3. `scripts/win-release <repo>` — starts the release build in CI (tests, setup, a real update), takes the setup, signs it here,
    makes `appcast.xml` and its signature, checks all of it as an installed app would. **Publishes nothing.**
+   With `--prove` it also starts `windows-release-test.yml` in PadinaDesignSystem: a lower version with the same key and feed is
+   installed on CI's Windows, `github.com` leads to that PC, and the app must update to these very files. It must refuse a changed
+   feed, another key and a changed setup, and must say nothing bad while the repo has no release. Do it before the last check by hand.
 4. The release gate (§ D) as for a Mac app, then `scripts/win-release <repo> --publish [--beta]`: draft, upload, download again,
-   check, public, feed address checked. A refusal leaves a draft: look at it, delete it by hand, run again.
+   check, public, feed address checked. It proves first what was not proved yet, and at the end it tries the public download and the
+   update from the real `github.com` in the same way. A refusal leaves a draft: look at it, delete it by hand, run again.
+   **What was tried by hand is what goes out:** the setup belongs to one commit, and `--publish` takes the same build again as long as
+   that commit is main. So no push to the repo between the last check and publishing, not even a text. GitHub keeps the build 7 days.
+   A final build has the real relay: its first usage report comes 24 hours after the first start, at once when older data is there.
+   Turn the switch off before a test, or install with `/MERGETASKS="!usage"`.
+   **A first release:** one app alone, the README's download link and the site page only after its download was looked at (before that they answer 404), then the next app. The CHANGELOG
+   section starts with what the app does. The tool adds the install part (what Windows shows, how to check the checksum) to the notes.
+   **Something is wrong with a public version:** `scripts/win-release <repo> --take-back <version>` makes the release a draft again. The feed
+   and the download links then show the version before, or 404. Installed copies keep running, are offered nothing and never go
+   back by themselves: only a version with a higher number reaches them, so build the fix (or the old code) as one. Tell the site.
 5. `release-state.sh <repo>` again: it downloads the public release and checks both signatures. Then the issues (G17b).
 
 - **It refuses:** a repo that is not `roypadina/<App>-Windows`, a version with an ending or not above the live feed, a build of

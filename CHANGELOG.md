@@ -8,6 +8,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## [Unreleased]
 
 ### Added
+- finalize-app-release 0.14.0: `win-release --prove` lets an installed Windows app update to the signed release on a CI PC before anything is public, and `--publish` does it before and after. `--prove-public` repeats the last part, `--take-back <version>` makes a release a draft again. The release notes say how to install and how to check the download.
 - agents-session-hopper 0.6.0: the skill works on Windows too. In PowerShell the agent writes `sessionhopper …`; Bash commands stay as they were. One plugin for both systems.
 
 ### Changed

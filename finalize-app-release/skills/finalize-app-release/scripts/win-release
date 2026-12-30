@@ -2,18 +2,21 @@
 """win-release: builds, signs and publishes one release of a Windows app (a <App>-Windows repo with the shared Windows kit).
 
   win-release <repo-dir>             everything except publishing: CI builds the setup, this Mac signs it. Shows what would go out.
-  win-release <repo-dir> --publish   the same, then a draft release, checked after the upload, and only then public.
+  win-release <repo-dir> --prove     the same, then an installed app on CI's Windows updates to these very files. Still nothing public.
+  win-release <repo-dir> --publish   all of that, then a draft release, checked after the upload, and only then public. Tried once more from there.
+  win-release <repo-dir> --prove-public        only the last part: the public version is downloaded, installed and updated to from github.com.
+  win-release <repo-dir> --take-back <version>   that release becomes a draft again. Installed apps are offered nothing, or the one before.
   win-release <repo-dir> --beta      "Beta" in the title. GitHub's pre-release mark is never set: the feed address skips those.
   win-release --check <repo-dir>     what the repo itself says: right repo, version, setup script, CHANGELOG text, calling workflow.
   win-release --verify <dir> --repo <owner/name> [--slug S] [--version V]    checks a folder with a finished release (setup, appcast.xml, appcast.xml.signature).
 
-It touches one GitHub repo, the app's own Windows repo. It knows no Homebrew tap, no cask and no Mac app.
+It changes one GitHub repo, the app's own Windows repo, and starts a test in the kit's. It knows no Homebrew tap, no cask and no Mac app.
 The private key stays in the login Keychain (Sparkle's sign_update reads it) and is never printed, written or passed as an argument.
 
 Tests only: --test-key <file> (a throwaway private key) and --sample (a repo that is no Windows app). Neither can publish.
 WIN_RELEASE_WORK: where the files are built (default ~/Library/Caches/win-release). SIGN_UPDATE, OPENSSL: the two tools.
 """
-import argparse, base64, fcntl, glob, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
+import argparse, base64, fcntl, glob, hashlib, json, os, pathlib, re, secrets, shutil, subprocess, sys, tempfile, time
 import urllib.error, urllib.request
 import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape, quoteattr
@@ -24,6 +27,21 @@ KIT = "https://padina.dev/kit"
 KEY_FILE = pathlib.Path(__file__).resolve().parent.parent / "references/windows-update-key.json"
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?")
 FEED, SIGNATURE, ARTIFACT = "appcast.xml", "appcast.xml.signature", "windows-release"
+KIT_REPO, TRIAL = f"{OWNER}/PadinaDesignSystem", "windows-release-test.yml"
+# Below the CHANGELOG text on the release page, not in the update window.
+INSTALL = """
+## Install
+
+For 64-bit Windows 11. Download **{file}** below and run it. It installs for your account only and needs no administrator rights.
+
+This is a beta and the setup file is not signed yet. Windows may show "Windows protected your PC". If you trust the download, choose **More info**, then **Run anyway**. Smart App Control can block the app completely.
+
+To check the download, run this in PowerShell and compare the result with the SHA-256 at the top:
+
+```powershell
+(Get-FileHash "$HOME\\Downloads\\{file}").Hash.ToLower()
+```
+"""
 
 
 class Refused(Exception):
@@ -336,14 +354,19 @@ def check_build(app, commit, folder, public_key):
 
 # ---------- publish ----------
 
-def publish(app, commit, folder, notes_file, result, public_key, beta, github):
+def digest(folder, setup):
+    return [hashlib.sha256((pathlib.Path(folder) / name).read_bytes()).hexdigest() for name in (setup, FEED, SIGNATURE)]
+
+
+def publish(app, commit, folder, notes_file, result, public_key, beta, github, proved):
     tag = f"v{app['version']}"
     title = f"{app['name']} {app['version']}" + (" (Beta)" if beta else "")
     github.write("release", "create", tag, "--draft", "--target", commit, "--title", title, "--notes-file", notes_file,
                  folder / result["file"], folder / FEED, folder / SIGNATURE, seconds=1200)
     with tempfile.TemporaryDirectory() as back:
         github.read("release", "download", tag, "-D", back, seconds=1200)
-        need(verify(back, app["repo"], public_key, app["slug"], app["version"]) == result, "the uploaded files are not the signed ones. The draft stays a draft")
+        need(verify(back, app["repo"], public_key, app["slug"], app["version"]) == result and digest(back, result["file"]) == proved,
+             "the uploaded files are not the proved ones. The draft stays a draft")
     # The upload takes minutes. Another session may have released meanwhile.
     live = live_version(app, github)
     need(live is None or number(app["version"]) > number(live), f"{live} went live meanwhile. The draft stays a draft")
@@ -357,10 +380,66 @@ def publish(app, commit, folder, notes_file, result, public_key, beta, github):
     raise Refused("published, but the feed address does not show it yet: look at it by hand")
 
 
+# ---------- a real Windows ----------
+
+def trial(app, commit, public_key, kit, folder=None, build=None):
+    """An installed app updates to this release on CI's Windows. With a folder: before it is public. The files go along, a signature is no secret."""
+    title = f"{app['repo']} {app['version']} " + ("before it is public" if folder else "as it is public")
+    mark = secrets.token_hex(4)
+    def ours():
+        found = kit.api(f"actions/workflows/{TRIAL}/runs?event=workflow_dispatch&per_page=50")["workflow_runs"]
+        return next((r for r in found if r["display_title"] == f"{title} {mark}"), None)
+    fields = {"repo": app["repo"], "commit": commit, "version": app["version"], "key": public_key, "mark": mark}
+    if folder:
+        fields |= {"build": build, "feed": base64.b64encode((folder / FEED).read_bytes()).decode(), "signature": (folder / SIGNATURE).read_text()}
+    kit.read("workflow", "run", TRIAL, "--ref", "main", *[part for name, value in fields.items() for part in ("-f", f"{name}={value}")])
+    for _ in range(30):
+        time.sleep(4)
+        if run_ := ours():
+            break
+    else:
+        raise Refused(f"the test of the release did not start: look at {TRIAL} in {KIT_REPO}")
+    found = run_["id"]
+    print(f"Test {found}: an installed app must update to it {'and refuse changed files' if folder else 'from github.com'}…", flush=True)
+    kit.read("run", "watch", found, "--interval", "15", seconds=3000)
+    need(ours()["conclusion"] == "success", f"the test of the release failed: gh run view {found} -R {KIT_REPO} --log-failed")
+
+
+def take_back(app, version, github):
+    """Names its version, so a second try never takes the one before. Asks the releases, not the feed: that can be what is broken."""
+    found = next((r for r in github.api("releases?per_page=100") if r["tag_name"] == f"v{version}"), None)
+    need(found, f"there is no release v{version}")
+    if not found["draft"]:
+        github.write("release", "edit", f"v{version}", "--draft=true")
+    for _ in range(24):
+        try:
+            data = fetch(f"https://github.com/{app['repo']}/releases/latest/download/{FEED}")
+            now = feed_version(data) if data else None
+        except (Refused, ET.ParseError):
+            now = version
+        if now != version:
+            print(f"{app['name']} {version} is a draft. Live now: {now or 'nothing'}.\n"
+                  f"  Whoever has {version} keeps it and is offered nothing. The way out for them is a fixed version with a higher number.")
+            return
+        time.sleep(5)
+    raise Refused("the release is a draft, but the feed address still shows it, or something that is no feed: look at it by hand")
+
+
+def prove_public(app, public_key, github):
+    live = live_version(app, github)
+    need(live, "nothing is public")
+    commit = run("git", "-C", app["dir"], "ls-remote", "origin", f"refs/tags/v{live}").split()[0]
+    trial(app | {"version": live}, commit, public_key, GitHub(KIT_REPO))
+    print(f"The public {live} installs, and an installed app updates to it from github.com.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
     parser.add_argument("dir", nargs="?")
     parser.add_argument("--publish", action="store_true")
+    parser.add_argument("--prove", action="store_true")
+    parser.add_argument("--prove-public", action="store_true")
+    parser.add_argument("--take-back", metavar="VERSION")
     parser.add_argument("--beta", action="store_true")
     parser.add_argument("--check", metavar="REPO")
     parser.add_argument("--verify", metavar="DIR")
@@ -375,7 +454,8 @@ def main():
     key = json.loads(KEY_FILE.read_text())
     public_key = options.test_public_key or key["publicKey"]
     testing = bool(options.test_key or options.test_public_key or options.sample or options.run)
-    need(not (testing and options.publish), "a test cannot publish")
+    need(not (testing and (options.publish or options.prove or options.prove_public or options.take_back)), "a test cannot publish, and is not tried")
+    need(sum(map(bool, (options.publish or options.prove, options.prove_public, options.take_back))) <= 1, "--take-back and --prove-public go alone")
     if options.verify:
         need(options.repo, "--verify needs --repo")
         print(json.dumps(verify(options.verify, options.repo, public_key, options.slug, options.version), indent=2))
@@ -398,6 +478,10 @@ def main():
     except OSError:
         raise Refused("another win-release works on this repo right now")
 
+    if options.take_back:
+        return take_back(app, options.take_back, GitHub(app["repo"]))
+    if options.prove_public:
+        return prove_public(app, public_key, GitHub(app["repo"]))
     notes = changelog(app["dir"], app["version"], dry=not options.publish) if not options.sample else "### Added\n- A made-up release of the sample."
     github = GitHub(app["repo"])
     live = check_newer(app, github)
@@ -407,7 +491,8 @@ def main():
     folder = work / (f"{app['version']}-test" if testing else app["version"])
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir()
-    download(github, options.run or build(app, commit, github), folder)
+    run_id = options.run or build(app, commit, github)
+    download(github, run_id, folder)
     built = check_build(app, commit, folder, public_key)
 
     (folder / FEED).write_text(make_feed(app, built, sign(folder / built["file"], key["account"], options.test_key), notes), encoding="utf-8")
@@ -415,12 +500,24 @@ def main():
     result = verify(folder, app["repo"], public_key, app["slug"], app["version"])
     need(result["sha256"] == built["sha256"], "the signed setup is not the one the build made")
     notes_file = folder / "notes.md"
-    notes_file.write_text(f"SHA-256: {result['sha256']}\n\n{notes}\n", encoding="utf-8")
+    notes_file.write_text(f"SHA-256: {result['sha256']}\n\n{notes}\n{INSTALL.format(file=result['file'])}", encoding="utf-8")
 
     print(f"Ready: {app['name']} {app['version']}{' (Beta)' if options.beta else ''} for {app['repo']} at {commit[:7]}\n"
           f"  live now: {live or 'nothing'}\n  setup: {result['file']}, {built['length'] // 1_000_000} MB, SHA-256 {result['sha256']}\n  files: {folder}")
+    if options.publish or options.prove:
+        # The same bytes need no second try. Anything else, one word in the notes too, is another release.
+        tried, these = work / "tried", digest(folder, result["file"])
+        if not tried.exists() or tried.read_text().split() != these:
+            trial(app, commit, public_key, GitHub(KIT_REPO), folder, run_id)
+            tried.write_text("\n".join(these))
+        print("Tried on Windows: an installed app updates to these files, and refuses changed ones.", flush=True)
     if options.publish:
-        publish(app, commit, folder, notes_file, result, public_key, options.beta, github)
+        publish(app, commit, folder, notes_file, result, public_key, options.beta, github, these)
+        try:
+            prove_public(app, public_key, github)
+        except Refused as reason:
+            raise Refused(f"it is public, but {reason}\nTry that part again: win-release {options.dir} --prove-public\n"
+                          f"Take it back: win-release {options.dir} --take-back {app['version']}")
     else:
         print("Not published" + (" (a test)." if testing else ". Add --publish to do that."))
 
