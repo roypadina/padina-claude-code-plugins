@@ -46,7 +46,8 @@ agents-monitor room --json
 1. Change only what the user asked for. Not sure what a change does: add `--dry-run` first and show the result.
 2. `--yes` stands for the user's yes. Use it for `remove`, `reset --all` and `import` only when the user asked for exactly that.
 3. A change answers with the old and the new value (`changes`). Report those.
-4. Refused as `protected`: alerts off, higher alert limits, where alerts are sent, usage data on, spend rules, removals. Tell the user about
+4. Refused as `protected`: alerts on or off, alert limits, spend rules, where alerts are sent, usage data or
+   automatic installs on, removals. Tell the user about
    Settings › General › "Let commands change protected settings", which only they turn on. Never look for a way round it, and never edit the
    app's files or preferences.
 
