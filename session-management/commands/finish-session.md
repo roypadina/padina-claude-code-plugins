@@ -23,7 +23,7 @@ Arguments: $ARGUMENTS
 files and dirs (`/tmp`, `$TMPDIR`, throwaway research downloads and test fixtures), leftover test
 resources it made, local branches it created that are already merged (`git branch -d`, never `-D`,
 never a remote branch). Never delete on its own: anything under `~/ClaudWork/` (deliverables and
-artifacts stay; its regenerable data is only offered, below), anything needed to resume this session later (notes, handoff files, reports, configs it
+artifacts stay; the one exception is its own build output, below), anything needed to resume this session later (notes, handoff files, reports, configs it
 wrote), worktrees (`autorun` removes merged ones, through its script), other sessions' files, anything outside this machine. Unsure → it is not
 cleanup; list it as an open item.
 
@@ -34,7 +34,11 @@ because they can be rebuilt, re-installed or re-downloaded: build outputs (`bin/
 clones or copies whose work is committed and pushed. Allowed inside the work folder too (e.g.
 `~/ClaudWork/<folder>/`). Never offered: research notes, reports, raw data that can't be fetched
 again, scripts this session wrote, anything uncommitted or unpushed, anything needed to resume.
-Not auto-deleted — always listed with its size and offered (step 3).
+**Own build output** — build outputs and dependency packages inside this session's own work folder,
+made by this session, are deleted in step 2b without asking: every work folder that keeps them adds
+gigabytes. Skip a folder that holds a file tracked by git (`git ls-files <dir>` prints something) or
+that a running process uses. All other regenerable data is not auto-deleted — listed with its size and
+offered (step 3).
 
 **Ignore list** = `~/.claude/session-management/finish-ignore.md`, one line per thing the user
 said never to raise again (`- <what> (<yyyy-mm-dd>)`), shared by every Claude config dir on this
@@ -196,6 +200,14 @@ Only what applies to this session:
   temp dirs it made, download targets, and build / package dirs it created in repos (`du -sh` each).
   Sort every leftover into keep (notes, research data, scripts, deliverables) or regenerable (see
   above). Bounded output only — never an unbounded `du` or `find`.
+  - **Test and build temp folders** — tests and throwaway builds leave folders in `$TMPDIR` and `/tmp`
+    that nothing removes. Find the ones this session's runs made (by the names its commands and tests
+    use, and their time) and clean them up. Other sessions' folders stay.
+  - **Look before deleting "scratch"** — a folder named scratch, temp or data can hold originals
+    (photos, videos, documents the user gave). List it by type and size first; only generated files
+    (thumbnails, temporary output) go.
+  - **Sizes can mislead** — copy-on-write copies make `du` count the same blocks many times, and freed
+    space may not show while a backup snapshot exists. Say so; do not delete more to make up for it.
 - **Memory / config** — any gotcha or durable fact learned that isn't saved yet; skills or commands
   that should be patched with a lesson learned here.
 - **Reuse candidates** — look back over the whole session for a procedure worth turning into a
