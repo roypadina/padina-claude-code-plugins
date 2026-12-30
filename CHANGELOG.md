@@ -12,6 +12,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 - agents-session-hopper 0.6.0: the skill works on Windows too. In PowerShell the agent writes `sessionhopper …`; Bash commands stay as they were. One plugin for both systems.
 
 ### Changed
+- finalize-app-release 0.14.1: `win-release` waits on when the connection to GitHub is lost for a moment.
 - session-management 0.15.0: `finish-session` deletes the build output in the session's own work folder without asking, and its disk check covers test temp folders, scratch folders that may hold originals, and sizes that mislead.
 - padina-qa 0.7.3: isolation rules for command-line programs. A bare command name on the Mac is the installed app; check scripts refuse by themselves without a made-up home.
 

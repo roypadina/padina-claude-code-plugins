@@ -22,7 +22,7 @@ def git(repo, *args):
 class FakeGitHub(wr.GitHub):
     """Keeps releases in a folder, and what was asked for in a list."""
     def __init__(self, slug, root):
-        self.slug, self.root, self.calls, self.releases, self.spoil = slug, root, [], {}, None
+        self.slug, self.root, self.calls, self.releases, self.spoil, self.waited = slug, root, [], {}, None, []
 
     def read(self, *args, **more):
         self.calls.append(args)
@@ -41,9 +41,8 @@ class FakeGitHub(wr.GitHub):
         if args[:2] == ("release", "edit"):
             self.releases[args[2]] = "draft" if "--draft=true" in args else "live"
             return ""
-        if args[:2] in (("workflow", "run"), ("run", "watch")):
-            for r in self.runs: r["status"] = "completed"
-            if args[0] == "workflow" and self.starts: self.runs.insert(0, self.starts)
+        if args[:2] == ("workflow", "run"):
+            if self.starts: self.runs.insert(0, self.starts)
             return ""
         raise AssertionError(args)
 
@@ -55,9 +54,16 @@ class FakeGitHub(wr.GitHub):
                     for t, how in self.releases.items()]
         if path.endswith("/artifacts"):
             return {"artifacts": [{"name": self.artifacts.get(int(path.split("/")[2]), "windows-release"), "expired": int(path.split("/")[2]) in self.expired}]}
+        if path.startswith("actions/runs/"):
+            self.waited.append(int(path.split("/")[-1]))
+            if self.lost:
+                self.lost -= 1
+                raise wr.Refused("read: operation timed out")
+            for r in self.runs: r["status"] = "completed"
+            return {"status": "completed"}
         return {"workflow_runs": [dict(r) for r in self.runs]}
 
-    expired = ()
+    expired, lost = (), 0
 
 
 class WinRelease(unittest.TestCase):
@@ -77,6 +83,7 @@ class WinRelease(unittest.TestCase):
         shutil.rmtree(cls.keys)
 
     def setUp(self):
+        self.addCleanup(lambda real=wr.time.sleep: setattr(wr.time, "sleep", real)); wr.time.sleep = lambda s: None
         self.root = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root)
         self.repo = self.root / "Harbor-Windows"
@@ -216,7 +223,6 @@ class WinRelease(unittest.TestCase):
         self.assertEqual(2, wr.build(app, "c" * 40, self.github))          # 5 failed, 4's setup is gone, 3 was no release build
         self.github.runs = [one(6, status="in_progress")]
         self.assertEqual(6, wr.build(app, "c" * 40, self.github))
-        self.addCleanup(lambda real=wr.time.sleep: setattr(wr.time, "sleep", real)); wr.time.sleep = lambda s: None
         self.github.runs, self.github.starts = [one(4)], one(7)
         self.assertEqual(7, wr.build(app, "c" * 40, self.github))
         self.github.runs, self.github.starts = [one(4)], one(8, "failure")
@@ -321,7 +327,12 @@ class WinRelease(unittest.TestCase):
             started = next(c for c in kit.calls if c[0] == "workflow")
             self.assertIn("build=77", started)
             self.assertIn("feed=" + base64.b64encode((self.folder / wr.FEED).read_bytes()).decode(), started)
-            self.assertIn(3, next(c for c in kit.calls if c[:2] == ("run", "watch")))
+            self.assertEqual([3], kit.waited)
+        kit.lost, kit.waited = 9, []
+        wr.wait_for(kit, 3)
+        self.assertEqual(10, len(kit.waited))
+        kit.lost = 10
+        self.refused("timed out", wr.wait_for, kit, 3)
 
     # ----- the key's backup: a fake bw and a fake Keychain, everything they are told is logged. No real clipboard -----
     def backup_tools(self, spoil="", key="right", breaks=False, login="", before="unauthenticated"):

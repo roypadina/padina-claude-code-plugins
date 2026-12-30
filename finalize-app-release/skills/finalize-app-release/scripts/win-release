@@ -298,13 +298,29 @@ def caller(app):
     raise Refused("no workflow here calls the kit's windows-app.yml")
 
 
+def wait_for(github, run_id):
+    """Up to 50 minutes. A lost connection is no answer: only ten in a row give up."""
+    lost = 0
+    for _ in range(200):
+        try:
+            if github.api(f"actions/runs/{run_id}")["status"] == "completed":
+                return
+            lost = 0
+        except Refused:
+            lost += 1
+            if lost == 10:
+                raise
+        time.sleep(15)
+    raise Refused(f"run {run_id} is not through after 50 minutes")
+
+
 def finished_build(github, workflow, commit):
     """The newest good release build of this commit whose setup is still there, waiting for one that runs. GitHub keeps it 7 days."""
     runs = github.api(f"actions/workflows/{workflow}/runs?event=workflow_dispatch&head_sha={commit}&per_page=20")["workflow_runs"]
     for found in runs:
         if found["status"] != "completed":
             print(f"Build {found['id']}: tests, setup and a real update must pass…", flush=True)
-            github.read("run", "watch", found["id"], "--interval", "15", seconds=3000)
+            wait_for(github, found["id"])
             return finished_build(github, workflow, commit)
         if found["conclusion"] == "success" and found["head_sha"] == commit and artifact(github, found["id"]):
             return found["id"]
@@ -401,7 +417,7 @@ def trial(app, commit, public_key, kit, folder=None, build=None):
         raise Refused(f"the test of the release did not start: look at {TRIAL} in {KIT_REPO}")
     found = run_["id"]
     print(f"Test {found}: an installed app must update to it {'and refuse changed files' if folder else 'from github.com'}…", flush=True)
-    kit.read("run", "watch", found, "--interval", "15", seconds=3000)
+    wait_for(kit, found)
     need(ours()["conclusion"] == "success", f"the test of the release failed: gh run view {found} -R {KIT_REPO} --log-failed")
 
 
