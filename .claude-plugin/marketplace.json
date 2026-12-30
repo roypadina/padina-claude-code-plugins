@@ -202,6 +202,19 @@
       ]
     },
     {
+      "name": "ntfybar",
+      "source": "./ntfybar",
+      "description": "The ntfybar command for agents: is NtfyBar connected, change settings, mute and pause, prepare rules, count messages, and read or send only on the ntfy topics the user opened. Mac and Windows.",
+      "category": "productivity",
+      "keywords": [
+        "ntfy",
+        "notifications",
+        "ntfybar",
+        "macos",
+        "windows"
+      ]
+    },
+    {
       "name": "padina-qa",
       "source": "./padina-qa",
       "description": "QA loop for an app: forensics on real logs and bug reports, a scenario-ID test plan, suites with strict coverage and a runner, then run → fix → review → re-test with regression, an independent blind check of bugs and fixes, and a plain-language HTML report per round — scripts decide pass/fail, your session as QA lead.",

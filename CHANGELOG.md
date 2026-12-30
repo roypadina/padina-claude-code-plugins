@@ -7,13 +7,17 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-30
+
 ### Added
-- finalize-app-release 0.14.0: `win-release --prove` lets an installed Windows app update to the signed release on a CI PC before anything is public, and `--publish` does it before and after. `--prove-public` repeats the last part, `--take-back <version>` makes a release a draft again. The release notes say how to install and how to check the download.
 - agents-monitor 0.1.0 (new): one skill for Agents Monitor's command line on a Mac and on Windows: which account has room, limits, history, accounts, alerts and settings.
+- ntfybar 0.1.0: a new plugin that teaches Claude Code and Codex the `ntfybar` command of NtfyBar, on the Mac and on Windows. Reading and sending only on the topics you open for it.
+- finalize-app-release 0.14.0: `win-release --prove` lets an installed Windows app update to the signed release on a CI PC before anything is public, and `--publish` does it before and after. `--prove-public` repeats the last part, `--take-back <version>` makes a release a draft again. The release notes say how to install and how to check the download.
 - agents-session-hopper 0.6.0: the skill works on Windows too. In PowerShell the agent writes `sessionhopper …`; Bash commands stay as they were. One plugin for both systems.
 - maccyplus-clipboard 0.2.0: works on Windows too, with MaccyPlus for Windows. The skill has the calls for Git Bash and PowerShell. The label also works in Codex sessions.
 
 ### Changed
+- finalize-app-release 0.14.2: a cask that gets its first command-line link needs `brew reinstall` where the app already updated itself.
 - finalize-app-release 0.14.1: `win-release` waits on when the connection to GitHub is lost for a moment.
 - session-management 0.15.0: `finish-session` deletes the build output in the session's own work folder without asking, and its disk check covers test temp folders, scratch folders that may hold originals, and sizes that mislead.
 - padina-qa 0.7.3: isolation rules for command-line programs. A bare command name on the Mac is the installed app; check scripts refuse by themselves without a made-up home.

@@ -35,3 +35,10 @@ jobs:
             jq -e --arg n "$n" '.plugins|any(.name==$n)' "$m" >/dev/null || { echo "::error::$n ($p) not listed in $m"; fail=1; }
           done
           exit $fail
+
+      - name: Claude Code's own check of the marketplace and every plugin
+        run: |
+          set -eu
+          npm install --global --silent @anthropic-ai/claude-code
+          claude plugin validate .
+          for p in */.claude-plugin/plugin.json; do claude plugin validate "${p%%/*}"; done

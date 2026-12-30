@@ -1,0 +1,13 @@
+{
+  "name": "ntfybar",
+  "version": "0.1.0",
+  "description": "Teaches Claude and Codex the ntfybar command: see how NtfyBar is doing, change its settings, mute and pause, prepare rules, and send to the ntfy topics the user opened for it.",
+  "author": {
+    "name": "Roy Padina",
+    "url": "https://github.com/roypadina"
+  },
+  "homepage": "https://github.com/roypadina/NtfyBar",
+  "repository": "https://github.com/roypadina/NtfyBar",
+  "license": "MIT",
+  "keywords": ["ntfy", "notifications", "menu-bar", "windows", "ntfybar"]
+}

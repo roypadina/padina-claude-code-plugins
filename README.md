@@ -23,6 +23,7 @@ Then install whichever you want:
 /plugin install maccyplus-clipboard@padina
 /plugin install mac-design@padina
 /plugin install ghostex-control@padina
+/plugin install ntfybar@padina
 ```
 
 📖 **[Full documentation is in the Wiki](https://github.com/roypadina/padina-claude-code-plugins/wiki)**
@@ -46,6 +47,7 @@ Then install whichever you want:
 | [`mac-design`](mac-design) | Design, build and review native macOS UI (SwiftUI + AppKit) to Apple quality, with a ranked-fix audit mode | nothing (`curl`, `jq`, `rg` for live checks and audits) | macOS 14–27 apps |
 | [`ghostex-control`](ghostex-control) | Teaches Claude the Ghostex CLI: own session, new terminal and agent sessions, send, read, wait, close — safely | macOS, Ghostex, `jq` | Ghostex |
 | [`maccabi-health`](maccabi-health) | Maccabi (Kupat Holim) records, lab results explained, appointments; every change waits for your OK | Node 20+, macOS or Linux | Maccabi Online |
+| [`ntfybar`](ntfybar) | The `ntfybar` command for agents: status, settings, mute, pause, rules, and messages only where you allow it | NtfyBar with the command line | NtfyBar on macOS and Windows |
 | [`padina-qa`](padina-qa) | QA loop for an app: forensics, scenario-ID plan, suites + runner, run → fix → review → re-test with cheap worker agents, HTML report per round | git, python3; the app's test toolchain (Swift/XCTest adapter bundled) | Swift apps (others with an adapter) |
 
 Minimum Claude Code version: not pinned. The plugins use only commands, skills, hooks and agents, so any
@@ -307,6 +309,16 @@ Keychain; a refused sign-in is never retried. Unofficial, not affiliated with Ma
 
 ---
 
+### [`ntfybar`](ntfybar) — your ntfy notifications, in plain words
+
+"Mute the backup topic until six." "Why do I get no notifications?" [NtfyBar](https://github.com/roypadina/NtfyBar) has a command line,
+and this skill teaches it to Claude Code and Codex: status, settings, mute and pause, new topics and servers, and rules that wait
+switched off when they run or send something. An agent reads texts and sends only on the topics you open for it, and no command can open one.
+
+**Requires** a NtfyBar with the command line, on the Mac or on Windows.
+
+→ [Plugin README](ntfybar/README.md)
+
 ### [`padina-qa`](padina-qa) — a QA run that finds real bugs and stays honest about them
 
 Point it at an app. Forensics on its real logs, crash reports and bug reports comes first; then a test plan with
@@ -342,6 +354,7 @@ obsidian-vault-manager/           plugin: scripts/, skills/
 mac-design/                       plugin: skills/ (with references and a HIG fetch script)
 ghostex-control/                  plugin: skills/ (with a CLI reference)
 maccabi-health/                   plugin: scripts/ (Node CLI + vendored sign-in module), skills/
+ntfybar/                          plugin: skills/
 padina-qa/                        plugin: agents/, scripts/ (template self-test), skills/ (with templates, report script)
 ```
 
