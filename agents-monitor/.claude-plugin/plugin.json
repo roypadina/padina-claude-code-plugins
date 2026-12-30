@@ -1,0 +1,13 @@
+{
+  "name": "agents-monitor",
+  "version": "0.1.0",
+  "description": "Teaches Claude and Codex to use Agents Monitor's command line: which account has room left, limits and history, and changes to its accounts, alerts and settings.",
+  "author": {
+    "name": "Roy Padina",
+    "url": "https://github.com/roypadina"
+  },
+  "homepage": "https://github.com/roypadina/AgentsMonitor",
+  "repository": "https://github.com/roypadina/AgentsMonitor",
+  "license": "MIT",
+  "keywords": ["usage-limits", "agents-monitor", "claude", "codex", "macos", "windows"]
+}

@@ -41,6 +41,7 @@ Then install whichever you want:
 | [`recipe-research`](recipe-research) | Restaurant-level recipes from three parallel subagents | nothing (Obsidian optional) | any OS |
 | [`maccyplus-clipboard`](maccyplus-clipboard) | Leaves labelled values in MaccyPlus history | macOS or Windows, MaccyPlus 2.8.0+ | MaccyPlus |
 | [`agents-session-hopper`](agents-session-hopper) | Claude steers AgentsSessionHopper: account, usage, switch, hold, resume after a move | macOS, AgentsSessionHopper 0.1.8+ | AgentsSessionHopper |
+| [`agents-monitor`](agents-monitor) | Which account has room, limits, history, and changes to accounts, alerts and settings | macOS or Windows, Agents Monitor with its command line | Agents Monitor |
 | [`obsidian-vault-manager`](obsidian-vault-manager) | Structure note, index, safe restructuring and reference updates for any Obsidian vault | Python 3 (git optional) | Obsidian |
 | [`mac-design`](mac-design) | Design, build and review native macOS UI (SwiftUI + AppKit) to Apple quality, with a ranked-fix audit mode | nothing (`curl`, `jq`, `rg` for live checks and audits) | macOS 14–27 apps |
 | [`ghostex-control`](ghostex-control) | Teaches Claude the Ghostex CLI: own session, new terminal and agent sessions, send, read, wait, close — safely | macOS, Ghostex, `jq` | Ghostex |
@@ -99,6 +100,18 @@ address (agentctl 0.14.0+), and a skill that teaches Claude the whole toolset.
 offers to install it if it is missing.
 
 → [Plugin README](agentctl-sessions/README.md) · [Wiki page](https://github.com/roypadina/padina-claude-code-plugins/wiki/agentctl-sessions)
+
+### [`agents-monitor`](agents-monitor) — which account has room
+
+[Agents Monitor](https://github.com/roypadina/AgentsMonitor) follows the limits of your Claude, OpenAI and
+Gemini accounts. This skill lets Claude ask it, through the command `agents-monitor`: room left, reset times,
+history and API spend, and change accounts, alerts and settings. Signing in and keys stay in the app.
+
+> "which account has room?" · "how much did I use last week?" · "check every 3 minutes"
+
+**Requires** a version of Agents Monitor with the command line (Settings › General › Command line).
+
+→ [Plugin README](agents-monitor/README.md)
 
 ### [`agents-session-hopper`](agents-session-hopper) — your Claude accounts, one conversation
 
@@ -324,6 +337,7 @@ espanso-control/                  plugin: commands/, scripts/, skills/
 recipe-research/                  plugin: commands/, skills/
 maccyplus-clipboard/              plugin: skills/
 agents-session-hopper/            plugin: skills/
+agents-monitor/                   plugin: skills/
 obsidian-vault-manager/           plugin: scripts/, skills/
 mac-design/                       plugin: skills/ (with references and a HIG fetch script)
 ghostex-control/                  plugin: skills/ (with a CLI reference)
