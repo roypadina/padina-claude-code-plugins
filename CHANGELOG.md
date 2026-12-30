@@ -10,6 +10,9 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ### Added
 - agents-session-hopper 0.6.0: the skill works on Windows too. In PowerShell the agent writes `sessionhopper …`; Bash commands stay as they were. One plugin for both systems.
 
+### Changed
+- padina-qa 0.7.3: isolation rules for command-line programs. A bare command name on the Mac is the installed app; check scripts refuse by themselves without a made-up home.
+
 ## 2026-12-29
 
 ### Added
