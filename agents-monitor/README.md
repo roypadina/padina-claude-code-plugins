@@ -3,7 +3,7 @@
 Your agent can ask [Agents Monitor](https://github.com/roypadina/AgentsMonitor) which account has room left, read limits and history, and
 change accounts, alerts and settings, on a Mac and on Windows.
 
-**Requires** a version of Agents Monitor with the command `agents-monitor` (Settings › General › Command line).
+**Requires** Agents Monitor 1.26.0 on a Mac, 1.25.8 on Windows, or newer: it has the command `agents-monitor` (Settings › General › Command line).
 
 ```
 /plugin marketplace add roypadina/padina-claude-code-plugins

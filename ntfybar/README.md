@@ -23,5 +23,5 @@ No hooks, no MCP server, nothing that runs in the background.
 /plugin install ntfybar@padina
 ```
 
-**Requires** a NtfyBar with the command line. Mac: Settings › General › Command line shows the line that makes `ntfybar` available in your
+**Requires** NtfyBar 1.18.0 on the Mac, 1.17.1 on Windows, or newer. Mac: Settings › General › Command line shows the line that makes `ntfybar` available in your
 terminal. Windows: the installer does it.

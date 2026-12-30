@@ -472,6 +472,9 @@ how-to: its `README.md`, `docs/design.md`, `CLAUDE.md`. Skip when the app has no
       `--greedy`, else brew skips it and keeps recording the old version), then
       `xattr -dr com.apple.quarantine "/Applications/<App>.app"` (self-signed with a stable identity; Gatekeeper may
       otherwise offer to move it to the Trash).
+    - A cask that gets its first `binary` line (NtfyBar 1.18.0, Agents Monitor 1.26.0): an app that already updated itself has no
+      link, and `brew upgrade --cask --greedy` answers "no newer app version was detected". `brew reinstall --cask
+      roypadina/tap/<token>` makes the link and keeps the settings; write that command in the wiki too.
     - Exception: an app whose Accessibility grant belongs to a local signing identity and whose release is
       not signed with it is installed with its dev build script, never `brew upgrade` — the app's memory
       note says which. (SmartHiddenBar no longer: releases share the identity since 1.3.2.)

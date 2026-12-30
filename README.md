@@ -23,6 +23,7 @@ Then install whichever you want:
 /plugin install maccyplus-clipboard@padina
 /plugin install mac-design@padina
 /plugin install ghostex-control@padina
+/plugin install agents-monitor@padina
 /plugin install ntfybar@padina
 ```
 
