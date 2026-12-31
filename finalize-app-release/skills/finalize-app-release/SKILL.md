@@ -166,7 +166,11 @@ Top to bottom. Skip what Step 1 already shows as OK.
    be edited while that run is open (bash reads the file as it goes) — run a copy. A background job dies when the session
    moves to another account (AgentsSessionHopper usage-limit move): after such a resume read its output file before you
    restart it, and start long builds detached (`perl -MPOSIX -e 'fork and exit; POSIX::setsid(); exec @ARGV' <cmd>`).
-   CI may run an older Swift than the Mac: mirror `.github/workflows/*` locally. An app that defines its
+   CI may run an older Swift than the Mac: mirror `.github/workflows/*` locally. Swift 6.3 in Swift 6 mode crashes
+   ("compile command failed due to signal 6") on a method passed straight to a `Binding`: write
+   `set: { model.choose($0) }`, not `set: model.choose` (KeyCut 0.3.0, VaultBar 0.9.0, MaccyPlus 2.15.0: an Xcode
+   project says it as `SWIFT_VERSION = 6.0`). NtfyBar: run `Scripts/l10n.py --check` before the push; CI fails on a text
+   catalog in another order too (1.19.0). An app that defines its
    own `State` (or another SwiftUI name) must qualify `@SwiftUI.State` (OVGW 0.5.0 failed CI on this).
    `gh pr create` ends with a gh notice line, so `| tail -1` hides the PR URL: read it back with
    `gh pr list --repo <r> --head <branch> --json url -q '.[0].url'`. Run `gh pr merge --delete-branch` outside the
