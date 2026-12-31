@@ -126,6 +126,18 @@ final class GuideStateTests: XCTestCase {
         XCTAssertEqual(GuideSchedule.manual(fresh, news: news, current: "0.8.0").pages, [D])
     }
 
+    func test_releasesWithoutPagesAddUp() {
+        for quiet in [true, false] {
+            let s = store(seen: "1.0"), log = changelog(2)
+            XCTAssertEqual(GuideSchedule.plan(s, news: [] as [Page], current: "1.1", existingInstall: true, quietLaunch: quiet, changelog: log), .nothing)
+            XCTAssertEqual(s.newsSeenVersion, "1.0")
+            guard case let .news(batch) = GuideSchedule.plan(s, news: [] as [Page], current: "1.2", existingInstall: true, quietLaunch: false, changelog: log) else {
+                XCTFail("1.1 was lost"); continue
+            }
+            XCTAssertEqual(batch.summary?.sections.map(\.version), ["1.2", "1.1"])
+        }
+    }
+
     private func changelog(_ count: Int) -> Changelog {
         Changelog((1...count).reversed().map { "## [1.\($0)] - 2026-01-01\n\n- Change \($0)." }.joined(separator: "\n\n"))
     }
