@@ -1,0 +1,14 @@
+{
+  "pins" : [
+    {
+      "identity" : "padinadesignsystem",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/roypadina/PadinaDesignSystem",
+      "state" : {
+        "revision" : "c976152edfb2c7cb8cbe44ae4a53858f84cbd69e",
+        "version" : "0.1.9"
+      }
+    }
+  ],
+  "version" : 2
+}
