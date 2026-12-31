@@ -17,27 +17,43 @@ final class UpdateRenderTests: XCTestCase {
         defer { PDApp.name = originalName; PDApp.icon = originalIcon }
         for (look, appearance, scheme) in [("light", NSAppearance.Name.aqua, ColorScheme.light),
                                            ("dark", .darkAqua, .dark)] {
-            for count in [1, 7] {
-                let card = makeUpdateCard(name: "Harbor", icon: nil, version: "2.7.0", count: count,
-                                          showWhatsNew: {}, snooze: { _ in })
+            for (count, automatic) in [(1, false), (7, false), (3, true)] {
+                let card = makeUpdateCard(name: "Harbor", icon: nil, version: "2.7.0", count: count, automaticInstall: automatic,
+                                          showWhatsNew: {}, openReleaseNotes: {}, snooze: { _ in })
                 let view = PDNoticeView(card, style: .island, onDismiss: {})
                 try capture(view, width: PDNoticeStyle.island.windowSize.width, height: 156,
                             appearance: appearance, scheme: scheme,
                             to: directory.appendingPathComponent("popup-\(count)-\(look).png"))
             }
 
-            let choices: [(String, UpdateChoice, Bool, String?)] = [
-                ("right-away", .rightAway, false, nil), ("weekly", .weekly, true, nil),
-                ("quiet", .quiet, false, nil), ("never", .never, false, nil),
-                ("version-ready", .quiet, false, "2.7.0")
+            let settings: [(String, Bool, UpdateChoice, Bool, String?)] = [
+                ("ready", true, .rightAway, false, "2.7.0"), ("weekly", true, .weekly, false, nil),
+                ("never-ready", true, .never, true, "2.7.0"), ("checks-off", false, .rightAway, false, nil)
             ]
-            for (label, choice, automatic, version) in choices {
-                let view = UpdateSettingsRows(choice: .constant(choice), quietPopUp: .constant(false),
-                                              automaticInstall: automatic, version: version, canCheck: true,
-                                              showWhatsNew: {}, check: {}).padding(20)
+            for (label, checks, choice, automatic, version) in settings {
+                let view = UpdateSettingsRows(checks: .constant(checks), choice: .constant(choice), automaticInstall: automatic,
+                                              version: version, canCheck: true, showWhatsNew: {}, openReleaseNotes: {}, check: {})
+                    .padding(20)
                 try capture(view, width: 520, height: nil, appearance: appearance, scheme: scheme,
                             to: directory.appendingPathComponent("settings-\(label)-\(look).png"))
             }
+            let text = try XCTUnwrap(UpdateNotice.releaseNotes("""
+            ## [2.7.0] - 2026-12-31
+            ### Added
+            - **Pop-ups move.** Drag one to where you want it.
+            ### Fixed
+            - A pop-up no longer covers the menu bar.
+
+            ## [2.6.0] - 2026-12-20
+            ### Added
+            - **Snooze.** Send a pop-up away for 10 minutes, an hour or until tomorrow.
+
+            ## [2.5.1] - 2026-12-12
+            ### Fixed
+            - The panel opens on the display you are working on.
+            """, newerThan: "2.5.0", upTo: "2.7.0"))
+            try capture(Text(AttributedString(text)).foregroundStyle(.primary).padding(16), width: 520, height: nil,
+                        appearance: appearance, scheme: scheme, to: directory.appendingPathComponent("notes-\(look).png"))
         }
     }
 

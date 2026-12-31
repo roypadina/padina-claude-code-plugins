@@ -5,7 +5,7 @@ Update scheduling, a small update pop-up, and an Updates settings group for apps
 ## Adopt
 
 1. Copy `Changelog.swift`, `PopupMove.swift`, `UpdateChoice.swift`, `UpdateNotice.swift` and `UpdateNoticePanel.swift` unchanged into the app target. If it uses GuideKit, upgrade to GuideKit 1.2.0 and share the one `Changelog.swift`; `PopupMove.swift` is popup-kit's file, one copy per app. Link the app's existing Sparkle and PadinaDesignSystem dependencies.
-2. Keep one `UpdateNotice` for the life of the app. Supply its name, theme, optional `PDIcon`, and existing busy and presentation hooks. The pop-up can be dragged without any app code.
+2. Keep one `UpdateNotice` for the life of the app. Supply its name, theme, optional `PDIcon`, `releaseNotes` address, and existing busy and presentation hooks. The pop-up can be dragged without any app code.
 3. Bind the controller's updater with `notice.bind(controller.updater)` after configuring Sparkle. Use the kit as the updater and standard user-driver delegate if the app has no delegate logic. Otherwise forward the following callbacks from the existing delegates. The first callback must propagate the thrown error.
 
    | Callback | Forwarding |
@@ -30,10 +30,12 @@ Update scheduling, a small update pop-up, and an Updates settings group for apps
 
 ## Behaviour
 
-- Right away checks daily. Once a week checks every seven days. Quietly checks daily and shows an offer in the menu and Settings. Its optional switch shows the pop-up once per version. Never check switches off scheduled checks and keeps the manual action.
-- Opening Settings only reads Sparkle's settings. Selecting a choice writes the check settings. Selecting Quietly turns off automatic downloads, and later changes made in Sparkle's own window are respected.
-- With automatic installation on, Sparkle handles the download and installation. The kit shows the automatic-install caption while that setting is on and leaves resumed, downloaded updates to Sparkle.
+- Two settings: "Check for new versions every day" (Sparkle's own switch, daily) and "Pop-up about a new version": when it is out, once a week (at most one pop-up in seven days) or never. The second one changes only the pop-up.
+- A found version always shows in Settings and in the app's menu, until it is installed or skipped, whatever the pop-up setting says and also with automatic installation on.
+- Nothing chosen yet: the pop-up comes when a version is out, and never for someone whose updates install automatically. Opening Settings writes nothing.
+- With automatic installation on, the kit records the offer and lets Sparkle download it and install it at quit. The pop-up then says so.
 - With automatic installation off, the kit records a scheduled offer and declines it before Sparkle shows a window. Sparkle ends the session and schedules its next check. What's New starts a user check so it can pick up a newer offer. Sparkle may resume a previously downloaded update.
+- What's New… opens Sparkle's window with the changes of every version newer than the running one. All Notes and All Versions… open `releaseNotes` in the browser: use the repo's CHANGELOG.md on GitHub, which has every version.
 - Tomorrow and In a week keep a separate reminder deadline across quits. A successful check with no update, skipping the version in Sparkle, or running the offered version clears the offer. A network error keeps it.
 
 Run `swift test` and `swift test -Xswiftc -swift-version -Xswiftc 6`. Set `RENDER_KIT=/path/to/renders` to render the pop-up and Settings without showing a window.

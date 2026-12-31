@@ -57,40 +57,39 @@ final class UpdateKitTests: XCTestCase {
 
     func testWakeForEachChoice() {
         var state = UpdateNoticeState(offer: UpdateOffer(version: "2.0", notes: "Notes"))
-        let now = Date(timeIntervalSinceReferenceDate: 0)
-        for choice in UpdateChoice.allCases {
-            let expected: UpdateNoticeState.Wake = choice == .rightAway || choice == .weekly ? .now : .hidden
-            XCTAssertEqual(state.wake(choice: choice, quietPopUp: false, automaticInstall: false, now: now), expected)
-            XCTAssertEqual(state.wake(choice: choice, quietPopUp: true, automaticInstall: true, now: now), .hidden)
-        }
-        XCTAssertEqual(state.wake(choice: .quiet, quietPopUp: true, automaticInstall: false, now: now), .now)
-        state.presented()
-        XCTAssertEqual(state.wake(choice: .quiet, quietPopUp: true, automaticInstall: false, now: now), .hidden)
-        state.offer = UpdateOffer(version: "2.1", notes: "")
-        XCTAssertEqual(state.wake(choice: .quiet, quietPopUp: true, automaticInstall: false, now: now), .now)
+        let now = Date(timeIntervalSinceReferenceDate: 0), day = UpdateChoice.day
+        XCTAssertEqual(UpdateChoice.allCases.map { state.wake(choice: $0, now: now) }, [.now, .now, .hidden])
+        state.presented(at: now)
         state.closeForVersion()
-        XCTAssertEqual(state.wake(choice: .weekly, quietPopUp: false, automaticInstall: false, now: now), .hidden)
-        XCTAssertEqual(state.offer?.version, "2.1")
+        XCTAssertEqual(UpdateChoice.allCases.map { state.wake(choice: $0, now: now) }, [.hidden, .hidden, .hidden])
+        XCTAssertEqual(state.offer?.version, "2.0")  // the menu and Settings keep it
+
+        // The next version two days later: at once, or a week after the last pop-up.
+        state.offer = UpdateOffer(version: "2.1", notes: "")
+        let later = now.addingTimeInterval(2 * day)
+        XCTAssertEqual(UpdateChoice.allCases.map { state.wake(choice: $0, now: later) }, [.now, .at(now.addingTimeInterval(7 * day)), .hidden])
+        XCTAssertEqual(state.wake(choice: .weekly, now: now.addingTimeInterval(7 * day)), .now)
         // What's New… closes the pop-up; Remind Me Later in Sparkle's window then brings it back.
-        state.snooze(until: now)
-        XCTAssertEqual(state.wake(choice: .weekly, quietPopUp: false, automaticInstall: false, now: now), .now)
+        state.closeForVersion()
+        state.snooze(until: later)
+        XCTAssertEqual(state.wake(choice: .weekly, now: later), .now)
     }
 
     func testSnoozeAndOfferSurviveRelaunch() throws {
         let now = Date(timeIntervalSinceReferenceDate: 0)
         let tomorrow = now.addingTimeInterval(UpdateChoice.day)
         var state = UpdateNoticeState(offer: UpdateOffer(version: "2.0", notes: "Notes"))
-        state.presented()
+        state.presented(at: now)
         state.snooze(until: tomorrow)
         let persisted = try JSONEncoder().encode(state)
         var restored = try JSONDecoder().decode(UpdateNoticeState.self, from: persisted)
         XCTAssertEqual(restored.offer, state.offer)
-        for choice in [UpdateChoice.weekly, .quiet] {
-            XCTAssertEqual(restored.wake(choice: choice, quietPopUp: true, automaticInstall: false, now: now), .at(tomorrow))
-            XCTAssertEqual(restored.wake(choice: choice, quietPopUp: true, automaticInstall: false, now: tomorrow), .now)
+        for choice in [UpdateChoice.rightAway, .weekly] {
+            XCTAssertEqual(restored.wake(choice: choice, now: now), .at(tomorrow))
+            XCTAssertEqual(restored.wake(choice: choice, now: tomorrow), .now)
         }
-        restored.presented()
-        XCTAssertEqual(restored.wake(choice: .quiet, quietPopUp: true, automaticInstall: false, now: tomorrow), .hidden)
+        restored.presented(at: tomorrow)
+        XCTAssertEqual(restored.wake(choice: .weekly, now: tomorrow), .at(tomorrow.addingTimeInterval(UpdateChoice.week)))
         restored.removeInstalled(running: "1.9")
         XCTAssertNotNil(restored.offer)
         restored.removeInstalled(running: "2.0.0")
@@ -106,53 +105,36 @@ final class UpdateKitTests: XCTestCase {
 final class UpdatePreferencesTests: XCTestCase {
     private final class Settings: UpdateCheckSettings {
         var automaticallyChecksForUpdates = false
-        var updateCheckInterval: TimeInterval = UpdateChoice.day
-        var automaticallyDownloadsUpdates = true
+        var updateCheckInterval: TimeInterval = UpdateChoice.week
     }
 
-    func testReadAndApplySparkleSettings() {
+    func testChecksAndPopUpAreSeparate() {
         let suite = "update-tests-\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let settings = Settings()
-        func choice() -> UpdateChoice { UpdatePreferences.choice(in: settings, defaults: defaults, bundle: .main) }
-
-        XCTAssertEqual(choice(), .rightAway)
-        XCTAssertTrue(defaults.persistentDomain(forName: suite)?.isEmpty ?? true)
+        UpdatePreferences.setChecks(true, in: settings)
+        XCTAssertTrue(settings.automaticallyChecksForUpdates)
+        XCTAssertEqual(settings.updateCheckInterval, UpdateChoice.day)
+        UpdatePreferences.setChecks(false, in: settings)
         XCTAssertFalse(settings.automaticallyChecksForUpdates)
-        defaults.set(false, forKey: "SUEnableAutomaticChecks")
-        XCTAssertEqual(choice(), .never)
-        settings.updateCheckInterval = 0
-        defaults.removeObject(forKey: "SUEnableAutomaticChecks")
-        XCTAssertEqual(choice(), .never)
-        defaults.set(false, forKey: "SUEnableAutomaticChecks")
 
-        for value in [UpdateChoice.rightAway, .weekly, .quiet, .never] {
-            settings.automaticallyDownloadsUpdates = true
-            value.apply(to: settings, defaults: defaults)
-            XCTAssertEqual(choice(), value)
-            XCTAssertEqual(settings.automaticallyChecksForUpdates, value != .never)
-            XCTAssertEqual(settings.updateCheckInterval, value == .weekly ? UpdateChoice.week : UpdateChoice.day)
-            XCTAssertEqual(settings.automaticallyDownloadsUpdates, value != .quiet)
-        }
-        XCTAssertFalse(defaults.bool(forKey: UpdatePreferences.quietPopUpKey))
-
-        let usage = UserDefaults(suiteName: suite + "-usage")!
-        defer { usage.removePersistentDomain(forName: suite + "-usage") }
-        func value(_ info: [String: Any] = [:]) -> String { UpdatePreferences.usageValue(info: info, defaults: usage) }
+        XCTAssertEqual(UpdatePreferences.choice(in: defaults, automaticInstall: false), .rightAway)
+        XCTAssertEqual(UpdatePreferences.choice(in: defaults, automaticInstall: true), .never)
+        func value(_ info: [String: Any] = [:]) -> String { UpdatePreferences.usageValue(info: info, defaults: defaults) }
         XCTAssertEqual(value(), "unset")
         XCTAssertEqual(value(["SUEnableAutomaticChecks": true]), "rightAway")
-        usage.set(true, forKey: "SUEnableAutomaticChecks")
-        usage.set(UpdateChoice.week, forKey: "SUScheduledCheckInterval")
-        XCTAssertEqual(value(), "weekly")
-        usage.set(true, forKey: UpdatePreferences.quietKey)
-        XCTAssertEqual(value(), "quiet")
-        usage.set(false, forKey: "SUEnableAutomaticChecks")
-        XCTAssertEqual(value(), "never")
+        XCTAssertEqual(value(["SUEnableAutomaticChecks": true, "SUAutomaticallyUpdate": true]), "never")
+        for choice in UpdateChoice.allCases {
+            defaults.set(choice.rawValue, forKey: UpdatePreferences.popUpKey)
+            XCTAssertEqual(UpdatePreferences.choice(in: defaults, automaticInstall: true), choice)
+            XCTAssertEqual(value(["SUEnableAutomaticChecks": true]), choice.rawValue)
+        }
+        XCTAssertEqual(value(["SUEnableAutomaticChecks": false]), "off")
     }
 
     func testSparkleDelegateSelectors() {
-        let notice = UpdateNotice(name: "Example", theme: .init())
+        let notice = UpdateNotice(name: "Example", theme: .init(), releaseNotes: URL(string: "https://example.com")!)
         for selector in [
             "updater:shouldProceedWithUpdate:updateCheck:error:",
             "updaterDidNotFindUpdate:error:",
@@ -170,7 +152,8 @@ final class UpdatePreferencesTests: XCTestCase {
 final class UpdateNoticePanelTests: XCTestCase {
     func testPopUpFollowsADrag() {
         var closed = 0
-        let content = makeUpdateCard(name: "Example", icon: nil, version: "2.0", count: 1, showWhatsNew: {}, snooze: { _ in })
+        let content = makeUpdateCard(name: "Example", icon: nil, version: "2.0", count: 1, automaticInstall: false,
+                                     showWhatsNew: {}, openReleaseNotes: {}, snooze: { _ in })
         let panel = UpdateNoticePanel(content: content, theme: .init(), visibleFrame: NSScreen.main?.visibleFrame ?? .zero, dismiss: { closed += 1 })
         let start = panel.frame.origin
         func send(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) {
