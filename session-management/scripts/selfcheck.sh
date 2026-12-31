@@ -153,13 +153,24 @@ for m in 'close the PR' 'close RD-123' '/finish-session close' 'please close the
     else printf 'ok    trigger ignores "%s"\n' "$m"; fi
 done
 
-# The injected text is the whole command (report format and close steps), with every placeholder filled.
-body=$(jq -nc '{prompt: "close"}' | env -u CLAUDE_PLUGIN_ROOT bash "$here/close-trigger.sh" |
-    jq -r '.hookSpecificOutput.additionalContext')
-if grep -q '^Verdict: close now | close after <x> | keep open because <y>$' <<<"$body" &&
-    grep -q '^After the close:$' <<<"$body" && ! grep -qF -e '${CLAUDE_PLUGIN_ROOT}' -e '$ARGUMENTS' <<<"$body"
-then echo "ok    trigger hands over the report format, no placeholder left"
-else fails=$((fails + 1)); echo "FAIL  trigger text: report format missing or a placeholder left"; fi
+# The injected text: the whole close step and nothing of the others, runnable paths, the path of the full
+# file, and well under the 10,000 characters where Claude Code cuts hook text to a preview.
+ok() { if eval "$2"; then echo "ok    $1"; else fails=$((fails + 1)); echo "FAIL  $1"; fi; }
+text() { jq -nc '{prompt: "close"}' | env -u CLAUDE_PLUGIN_ROOT bash "$1/scripts/close-trigger.sh" |
+    jq -r '.hookSpecificOutput.additionalContext'; }
+root=$(cd "$here/.." && pwd)
+body=$(text "$root")
+step=$(sed -n '/^## 5\. Close/,$p' "$root/commands/finish-session.md" | sed "s|\${CLAUDE_PLUGIN_ROOT}|$root|g")
+ok "trigger text: ends with the whole close step" '[ -n "$step" ] && [ "${body%"$step"}" != "$body" ]'
+ok "trigger text: no other step" '[ "$(grep -c "^## " <<<"$body")" = 1 ]'
+ok "trigger text: names the full command file" 'grep -qF "$root/commands/finish-session.md" <<<"$body"'
+ok "trigger text: ${#body} characters, at most 8000" '[ "${#body}" -le 8000 ]'
+mkdir -p "$tmp/plug/scripts" "$tmp/plug/commands"
+cp "$here/close-trigger.sh" "$tmp/plug/scripts/"
+printf '%s\n' '# x' '## 5. Something else' 'text' >"$tmp/plug/commands/finish-session.md"
+body=$(text "$tmp/plug")
+ok "trigger text, heading gone: says to read the file" \
+    'grep -q "read the whole file" <<<"$body" && grep -qF "plug/commands/finish-session.md" <<<"$body"'
 
 # session-procs.sh against a canned process table: claude is 100, its Bash tool shells are 200-220.
 mkdir "$tmp/procs"

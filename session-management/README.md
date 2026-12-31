@@ -75,7 +75,8 @@ in a permission mode that does not prompt, or a permission prompt will wait for 
 `python3`. `scripts/autorun-selfcheck.py` tests the scripts in throwaway repos.
 
 `close` works even after `/compact`: a `UserPromptSubmit` hook spots a reply that is only a close
-(`close`, `close it`, `1,3 then close` — not `close the PR`) and hands Claude the close steps again.
+(`close`, `close it`, `1,3 then close` — not `close the PR`) and hands Claude the close step again,
+with the path of the command file for the rest (all of it would be over Claude Code's limit for hook text).
 For every other prompt it prints nothing (~7 ms). Both commands list the processes the session
 started that are still running (`scripts/session-procs.sh`) — the close would kill them.
 

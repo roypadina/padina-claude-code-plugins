@@ -403,11 +403,12 @@ counts as the user saying `close`); `Keep open` → end with the one-line result
 **Trigger.** The user's reply, ignoring `ok`/`yes`/`please`/`then`/`and` and punctuation, is
 `close` with at most `it`/`this`/`session`/`pane`/`out` after it, optionally after picks
 (`1,3 then close`, `all, close` → run those items, then close). `close the PR` / `close RD-123`
-is an ordinary request, not this. It counts only while your latest message is this close-out
-report or the result of acting on its picks; otherwise ask one line — `Close this session
-(re-check, mark done, close pane)? yes/no` — and close only on yes. If the report survives
-only in a compact summary, or new work happened since it, re-run steps 2–3 first; never close
-from a summary.
+is an ordinary request, not this. It counts only while your latest message (a compaction since
+then changes nothing) is this close-out report or the result of acting on its picks; otherwise ask
+one line — `Close this session (re-check, mark done, close pane)? yes/no` — and close only on yes.
+If the report survives only in a compact summary, or new work happened since it, re-run steps 2–3
+first, then go on below without waiting for a second answer: a new item the user has not seen is
+named in the reply. Never close from a summary.
 
 1. **Check what's left.** Re-check every item from the latest "Open:" list (or form) with a real check (git,
    gh, the issue tracker, files, processes) — done or not; a ticket item has its comment and state,
