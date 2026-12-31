@@ -77,6 +77,7 @@ reads them from `GuideContent.swift` (example: NtfyBar's `Scripts/l10n.py`).
   first, newest release first, followed by the five newest pictures covered by the summary and any pictures from
   versions absent from the changelog. The summary can stand on its own and counts as one page.
 - With one release, version `0` as the last seen version, or a missing changelog, the picture pages work as before.
+- One release without a page shows nothing and does not count as seen, so the next release lists both.
 - Help › What's New shows pending news or reopens the last batch, up to the running version.
 - Skip, Esc, ✕ or ⌘W mark the displayed news batch as seen. A tour opened by hand and closing at quit leave pending news for later.
 - What's New after updates is always on; there is no Settings switch (removed in 1.1.4; a stored `guide.autoShowNews = false` is ignored).
