@@ -4,9 +4,9 @@ argument-hint: "[autorun | force] [cleanup] [close] [optional focus or extra not
 ---
 
 The user is about to close this session. Before they do, review the ENTIRE session and produce a
-close-out report: what was done, and everything left open, unanswered, un-done, un-cleaned, or
-owed to someone. Nothing should fall through the cracks when this window closes. When the user
-then says `close`, close the session (step 5).
+close-out report: can it close, what was done, everything left open, unanswered, un-done, un-cleaned
+or owed to someone, and what goes on after it. When the user then says `close`, close the session
+(step 5).
 
 Arguments: $ARGUMENTS
 - First word `force` or `-f` → skip steps 1–4 and 5.1: no report, no checks, no questions. Run
@@ -14,9 +14,9 @@ Arguments: $ARGUMENTS
 - First word `autorun` → nobody is there to answer. Follow "Autorun" below; the rest of the
   arguments are notes. (`force` parks a session as it is, to come back to; `autorun` is for work
   that is over.)
-- Contains the word `cleanup` → accepted for old habits; local cleanup now always runs in step 2b.
-- Contains the word `close` → after steps 1–3, close in the same turn (step 5) **only if nothing
-  is left open**. Anything still open → show the report and wait; the user decides.
+- Contains the word `cleanup` → no effect: local cleanup always runs (step 2b).
+- Contains the word `close` → after steps 1–3, close in the same turn (step 5) **only if the
+  verdict is `close now` and nothing is left open**. Else show the report and wait; the user decides.
 - Anything else → extra notes / focus for the report.
 
 **Local cleanup** = only things this session created that nothing needs any more: scratch / temp
@@ -74,8 +74,11 @@ reply. Run from the main session, in this order:
      background agents and shells, only by the ids and PIDs this session started). A job whose
      result is still wanted: let it finish, up to about 10 minutes; then stop it and note how to
      start it again. Never stop a push, deploy or migration half way.
-   - Dismiss this session's own reminders that the work made moot. Give each leftover step its
-     home when that is a reminder, or an entry in the user's own calendar or todo app.
+   - Dismiss this session's own reminders that the work made moot, and fix the kept ones that step 2
+     found wrong. Give each leftover step its home when that is a reminder, or an entry in the
+     user's own calendar or todo app. A cron, loop, wakeup or Monitor still needed becomes a
+     reminder that brings an agent back, made as step 4 says.
+   - Monitoring sessions stay open, also when the watch is over: note which one can be closed.
    - Delete temp files and regenerable data this session made, without offering first, also inside
      the work folder and `~/ClaudWork/`; deliverables there stay. A clone
      goes only when its tree is clean, it has no stash, and every local branch is on its remote.
@@ -92,20 +95,27 @@ reply. Run from the main session, in this order:
    item with a reason of a few words; it changes nothing itself. If it runs in the background, end
    the turn with one line and go on here when its answer arrives. No decision model → decide
    yourself. Still unsure → keep it. A `remove` or `do` never overrides the safety rules below.
-4. **Extreme case?** Stay open only when closing now does real harm:
+4. **Verdict** (step 3), after the items above are settled. `close now` → go on. `close after <x>`
+   → do x if item 2 allows it, or wait up to about 10 minutes; still not settled → note it and go
+   on, unless it is on the list below. A reminder due in the next minutes: move it a little later
+   (`edit <id> --in 15m`), so that it does not fire into a closing session. `keep open` only when
+   closing now does real harm:
    - work that would be lost and has no safe place (first try to save it: a file in the work
-     folder; work left uncommitted in a repo or worktree is already on disk);
-   - a push, deploy or migration in flight that does not finish within about 10 minutes;
+     folder; work left uncommitted in a repo or worktree is already on disk), or a cron or watch
+     that is still needed and that no tool here can take over;
+   - a push, deploy or migration in flight that does not finish within about 10 minutes, unless a
+     monitoring session watches it and the close does not stop it;
    - a decision that cannot be undone and is really the user's: money, production, publishing
      something new, someone else's data.
    Then send one notification saying what is needed, write the same as the final message, and end
    the turn without closing. Everything else is kept, noted and closed.
-5. **Record and notify.** Write the decisions in plain words, one line each, once per run. Use
+5. **Record and notify.** Once per run, in plain words: the `Verdict:` line, the decisions, one line
+   each, and `After the close:` with its lines (step 3); a closed session is hard to look into. Use
    `notify` only when at least one line is a judgement or something open: removed or kept on the
-   decision model's or your own judgement, kept because unsure, left open and where it lives, or
-   why the session stays open. All else is routine (finished work, merged branches and worktrees
-   removed, temp files deleted, another session's things left alone): then use `record`, which takes
-   no title and sends nothing.
+   decision model's or your own judgement, kept because unsure, left open and where it lives
+   (reminders and monitoring sessions too), or why the session stays open. All else is routine
+   (finished work, merged branches and worktrees removed, temp files deleted, another session's
+   things left alone): then use `record`, which takes no title and sends nothing.
    ```
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/autorun-note.py" notify "<what happened, up to 40 characters>" <<'NOTE'
    <the lines>
@@ -116,10 +126,13 @@ reply. Run from the main session, in this order:
    and the final message carry it. Never an urgent priority. A failed notification does not stop
    the close.
 6. **Close** — step 5.2 now, without a reply from the user and without the `Closing
-   kills/orphans` question. The one-line reply becomes the final message: `Done:` lines, the
-   decisions, the `Disk:` total, then `Closing <what the dry run said>.` Where the dry run says
-   this window cannot be closed from here, say that in the final message, run only the `claudwork
-   done` part, and end the turn.
+   kills/orphans` question, in this order:
+   1. the dry run;
+   2. the final message, as text in the same turn, since the next call ends the session: `Verdict:`,
+      `Done:` lines, the decisions, the `Disk:` total, `After the close:`, then `Closing <what the
+      dry run said>.`;
+   3. the closing call. Where the dry run says this window cannot be closed from here: say that in
+      the final message, run only the `claudwork done` part, and end the turn.
 
 **Safety rules — no exception, not even on the decision subagent's word:**
 - Branches and worktrees go ONLY through the script, one item per call, with the literal path or
@@ -184,13 +197,20 @@ Only what applies to this session:
   comment's "what is left" records a leftover but is not its home — the leftover still gets one.
   A leftover already in a home (an existing reminder, event, task or ticket) gets nothing new.
   Best home missing → next best: no calendar or todo tool → a remind-only agent reminder (no
-  `--resume`); only when no tool exists at all does it stay in the report as text. Each is one
-  open item `later: <what> (<when>) → <home>`.
-- **Running things** — background shells, agents, Monitors, CronCreate/loops/ScheduleWakeup,
-  port-forwards, preview/QA environments, local servers started this session. Should any be stopped?
-  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/session-procs.sh"` lists every process this session started
-  that still runs — each is a `!` item. A monitor a plugin starts by itself with every session
-  (PullPing's "new activity on a pull request this session handles") is never an item.
+  `--resume`); only when no tool exists at all does it stay in the report as text, under `After the
+  close:` and without `!` (a cron or watch that must go on keeps its `!`). Each is one open item
+  `later: <what> (<when>) → <home>`.
+- **Running here** — everything that ends without a word when the session closes; each is a `!` item:
+  - background shells, agents, port-forwards, preview/QA environments, local servers:
+    `bash "${CLAUDE_PLUGIN_ROOT}/scripts/session-procs.sh"` lists every process this session started
+    that still runs;
+  - crons and fixed loops: call `CronList` (a deferred tool: load it first). A pending wakeup
+    (`ScheduleWakeup`) shows only in the conversation; a Monitor there and as a process.
+
+  Nothing needs it → `! <what> → stop`. A cron, loop, wakeup or Monitor still needed is a leftover
+  (above): before the close it moves to something that survives it, normally an agent reminder.
+  A monitor a plugin starts by itself with every session (PullPing's "new activity on a pull request
+  this session handles") is never an item: it comes back on resume.
 - **Files** — temp/scratch files, work-folder leftovers, generated artifacts, debug logs.
 - **Disk** — always, even when everything else is clean. Start from the big-files ledger
   `~/.claude/session-management/big-files/$CLAUDE_CODE_SESSION_ID.md` if it exists (one line per
@@ -219,10 +239,25 @@ Only what applies to this session:
   patching or extending it instead. Skip one-offs, trivial one-liners, and routines tied to this
   session's specific data. Never build one in step 2b — each is an open item
   `build <skill|command> <name>: <what it would do, reused where> → create` (at most 3, best first).
-- **Reminders** — if `agent-reminders` is on PATH: `agent-reminders list --session self --json`;
-  a reminder this session left that the work made moot → `dismiss <id>`; one still needed → keep it, say when.
-  Never dismiss one that step 4 just created for a leftover.
-
+- **Reminders** — if `agent-reminders` is on PATH: `agent-reminders list --session self --json`. One
+  whose `session` is another session belongs to that session: never dismiss or change it. Of the rest:
+  - the work made it moot → `dismiss <id>` (never one that step 4 just created);
+  - kept → is the time right? Then `show <id> --plan --json` (it starts nothing; an error is normal
+    for one that only reminds, else its session or folder is gone). Does it run by itself
+    (`automatic` and `automatic_runs_allowed`) or wait for a click, and is that what was meant? Will
+    the folder and files it needs survive the clean-up? Would its prompt make sense to
+    someone who has not read this session: what to check, where, what done looks like? Anything
+    wrong → item `reminder <id>: <what> → fix`.
+- **Monitoring sessions** — separate sessions this one started to watch a deploy, a pull request, an
+  alert or a job. Know them from the conversation and from reminders whose `session` is another one.
+  Never message them or read their screen. For each:
+  - Still there? `ListAgents`, or the session list of the terminal app it runs in. Not listed, but a
+    reminder will resume it → still watching. Neither, and the watch is not over → it died: a
+    leftover. No way to list sessions → `state unknown`, never "over".
+  - Watch over? Check the watched thing itself (PR merged, deploy finished, end time passed).
+    Not over, or not sure → it stays open. Over → item `<name>: watch over → close it`.
+  - Reports to this session by message → a closed session gets none: `!` leftover, a reminder to
+    come back for the result. By a reminder that resumes this session → fine as it is.
 - **App release** — if the `finalize-app-release` skill is installed: for every repo this session
   changed, run its state script (Step 1 of that skill). It prints `SKIP` for repos it doesn't cover —
   drop those silently. For the rest, `STAMP MATCH` or no GAP → nothing to report; otherwise one open
@@ -245,7 +280,14 @@ Only what applies to this session:
 
 ## 3. Report — SHORT
 
-The user will ask for detail if they want it.
+- **Verdict:** always the first line; the first of these that fits, with the reason in a few words:
+  - `keep open because <y>` — a push, deploy or migration is in flight that the close would stop or
+    that nothing else watches, or a cron or watch still needed runs only here and no tool can take
+    it over.
+  - `close after <x>` — a `!` item is open (name what settles it; one that only needs stopping does
+    not count), a job is about to end, or a reminder that resumes this session is due now or within
+    about 30 minutes.
+  - `close now` — the rest. Open items without `!` do not change that: they can wait.
 - **Recap:** a few one-line bullets.
 - **Open items:** one line each — `<what> → <proposed action>` (path/PR/ticket inline, no evidence
   dumps, no explanations). Only items that need action; skip anything clean.
@@ -256,8 +298,9 @@ The user will ask for detail if they want it.
   `<size>  <path>  keep|clean (<why>)`. Anything ≥ 1 GB is marked `⚠`. Every `clean` line also
   becomes an open item `clean <what> (<size>) → delete`; merge them into one item when there are
   several (`clean 4 regenerable dirs (2.3 GB) → delete`).
-- Prefix `!` to an item the close would kill or orphan: something started here that is still
-  running (background shell or agent, port-forward, local server, Monitor, cron, loop), a lesson
+- **After the close:** always shown: what goes on without this session, one line each as in the
+  format. Nothing → `After the close: nothing left.`
+- Prefix `!` to an item the close would kill or orphan: anything "Running here", a lesson
   step 2b could not save, an unsent draft, a leftover with no home yet, uncommitted changes in a
   worktree this session created. Unpushed commits and edits in a shared clone stay on disk — no `!`.
 - No section headers for empty categories, no per-category walkthrough, no draft messages yet —
@@ -268,11 +311,16 @@ The user will ask for detail if they want it.
 Format:
 
 ```
+Verdict: close now | close after <x> | keep open because <y>
 Done:
 - ...
 Disk: <total> left by this session
 - <size>  <path>  keep (<why>)
 - ⚠ <size>  <path>  clean (<why>)
+After the close:
+- reminder <id>, <time>, by itself | with a click: <what it does> → Agent Reminders
+- <session name> watches <what> until <when> → its own session
+- <future work> → <ticket | calendar | todo | file>
 Open:
 1. <item> → <action>
 2. ! <item> → <action>
@@ -282,7 +330,7 @@ Open:
 Run which? (all / 1,3 / none / ignore 2) — or "close" to close the session
 ```
 
-If nothing is open: the `Disk:` lines, one line saying nothing is open + `Say "close" to close the session.`
+If nothing is open: the same without `Open:`, one line saying nothing is open + `Say "close" to close the session.`
 
 ### 3g. In Ghostex — open items as ONE form
 
@@ -291,7 +339,7 @@ Use this instead of the `Open:` list only when all hold: a `GHOSTEX_*` env var i
 the user — not to a parent session (the `/finish-session` request came in a message from another
 agent/session, or this session reports to a parent → keep the text report above, unchanged).
 
-- `Done:` and `Disk:` stay short text above the form, as above. No `Open:` list, no `Run which?` line.
+- Everything above `Open:` stays short text above the form. No `Open:` list, no `Run which?` line.
 - Then ONE ```questions block (one form = one ping, never one block per item), read
   `ghostex visual guide forms` once first:
   - `"title": "Close-out <session name>: open items"`, `"submit": "Run picks"`.
@@ -309,10 +357,10 @@ agent/session, or this session reports to a parent → keep the text report abov
     recommended choice and one other home that fits is the variant (e.g. `Agent reminder` /
     `Todo task`); `detail` says what, when, and why that home.
   - Last question: `Close the <session name> session after running the picks?` — choices
-    `Close after picks` (recommended) and `Keep open`; detail says closing re-checks the items,
-    marks the session done and closes it, and the work folder stays.
-- Write only the fenced block (no `Done:`/`Disk:` text — the check fails on it) to a file and run `ghostex visual check <file>` until clean, then paste the same
-  block and end the turn. If nothing is open, no form: text as above.
+    `Close after picks` and `Keep open` (recommended only when the verdict is `keep open`); detail says closing
+    re-checks the items, marks the session done and closes it, and the work folder stays.
+- Write only the fenced block (no text around it — the check fails on it) to a file and run
+  `ghostex visual check <file>` until clean, then paste the same block and end the turn. If nothing is open, no form: text as above.
 
 ## 4. Act on the user's picks
 
@@ -328,9 +376,13 @@ the link and new state.
 A `later` item creates its home with the tool for it: an agent reminder per the `agent-reminders`
 skill (`add … --resume-self --session-name <session name> --subject <one line> --json`, a
 self-contained prompt, the same series as this session's other reminders; a human action with no
-calendar or todo tool → remind-only, no `--resume`); a calendar event or
-todo task with title, date/time and a line of context; a ticket in the project's tracker. One
-line per item with its id or link and when it fires.
+calendar or todo tool → remind-only, no `--resume`); a calendar event or todo task with title,
+date/time and a line of context; a ticket in the project's tracker. What replaces a cron or loop
+repeats like it and, when the user's rules allow that, runs by itself (`--auto`); delete the old one
+once the new one exists. One line per item with its id or link and when it fires.
+A monitoring session (`close it`): check once more that its watch is over, then close it
+with the close command of the app it runs in and the exact id this session got when it started it,
+never by name or an id from a list. No such id or command → the user closes it.
 A `build` item creates the skill or command the way the user's CLAUDE.md says (location, scope,
 inventory rules; a skill-creation skill if installed), generalised from what this session did —
 no session-specific paths, ids or data — then one line with its name and path.
@@ -359,25 +411,21 @@ from a summary.
 
 1. **Check what's left.** Re-check every item from the latest "Open:" list (or form) with a real check (git,
    gh, the issue tracker, files, processes) — done or not; a ticket item has its comment and state,
-   a `later` item's reminder, event, task or ticket exists. Items the user didn't pick count as
-   skipped: they saw the list and chose to close. Ask only when a `!` item is still open:
+   a `later` item's reminder, event, task or ticket exists. List the crons and reminders again.
+   Items the user didn't pick count as skipped: they saw the list and chose to close. Ask only when
+   a `!` item is still open or the verdict would still be `keep open`:
    `Closing kills/orphans: <a>; <b>. Close anyway? yes/no` — on no, stop. Otherwise ask nothing.
 2. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/close-own-pane.sh" --dry-run` — says what the close
    would close (`Would close surface:N in workspace:M "<title>": …`). If it says
-   `closed nothing`, run only `"$HOME/.claude/bin/claudwork" done` (if that file is executable), relay its first line, and stop.
-   Otherwise reply one line — `Closed: <n> done, <m> skipped. Closing <what the dry run said>.` —
-   then in ONE Bash call, the last tool call of the session, from this main session (never a
-   subagent):
+   `closed nothing` or `close the window yourself`, run only `"$HOME/.claude/bin/claudwork" done` (if
+   that file is executable), reply `After the close:` as it is now and what the dry run said, and stop.
+   Otherwise reply `After the close:` as it is now and `Closed: <n> done, <m> skipped. Closing <what
+   the dry run said>.`, then in ONE Bash call, the last tool call of the session, from this main
+   session (never a subagent):
    `test -x "$HOME/.claude/bin/claudwork" && "$HOME/.claude/bin/claudwork" done; bash "${CLAUDE_PLUGIN_ROOT}/scripts/close-own-pane.sh"`
-   On success the session ends. The script closes only this session's own pane — found by
-   `$CMUX_SURFACE_ID`, confirmed by its tty — and the workspace only when this pane is provably
-   its single surface; a pinned workspace is kept with a fresh shell. In Ghostex it closes this
-   session (`ghostex kill`), found by `$GHOSTEX_SESSION_ID` and confirmed by its `zmx run` process
-   on the session's own process chain, unpinning it first (a closed pinned session stays in the
-   sidebar as a dead row). Elsewhere it prints
-   `Not in cmux or Ghostex — close the window yourself.`
+   On success the session ends. The script closes only what it proves to be this session's own pane
+   or Ghostex session (a pinned cmux workspace is kept with a fresh shell).
 3. If the session is still alive after that, the script printed `… — closed nothing.`: relay that
-   line verbatim and stop. Never close anything yourself — no `ghostex kill`, no `cmux close-surface` /
-   `close-workspace` / unpin by hand (a bare `close-surface` closes the pane the user is looking
-   at), and never use `$CMUX_WORKSPACE_ID` (it goes stale when a pane is moved; a fallback on it
-   once closed the parent session's workspace).
+   line verbatim and stop. Never close a pane or session by hand to make up for it — no `ghostex
+   kill`, no `cmux close-surface` / `close-workspace` / unpin (a bare `close-surface` closes the pane
+   the user is looking at), and never use `$CMUX_WORKSPACE_ID` (it goes stale when a pane is moved).

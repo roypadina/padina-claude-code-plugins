@@ -153,6 +153,29 @@ for m in 'close the PR' 'close RD-123' '/finish-session close' 'please close the
     else printf 'ok    trigger ignores "%s"\n' "$m"; fi
 done
 
+# The injected text is the whole command (report format and close steps), with every placeholder filled.
+body=$(jq -nc '{prompt: "close"}' | env -u CLAUDE_PLUGIN_ROOT bash "$here/close-trigger.sh" |
+    jq -r '.hookSpecificOutput.additionalContext')
+if grep -q '^Verdict: close now | close after <x> | keep open because <y>$' <<<"$body" &&
+    grep -q '^After the close:$' <<<"$body" && ! grep -qF -e '${CLAUDE_PLUGIN_ROOT}' -e '$ARGUMENTS' <<<"$body"
+then echo "ok    trigger hands over the report format, no placeholder left"
+else fails=$((fails + 1)); echo "FAIL  trigger text: report format missing or a placeholder left"; fi
+
+# session-procs.sh against a canned process table: claude is 100, its Bash tool shells are 200-220.
+mkdir "$tmp/procs"
+cat >"$tmp/procs/ps" <<'EOF'
+#!/usr/bin/env bash
+sh='/bin/zsh -c source /x/shell-snapshots/snapshot-zsh-1.sh && eval'
+printf '%s\n' "  100     1 02:00:00 claude" "  200   100    10:00 $sh 'npm run dev'" "  201   200    10:00 node server.js" \
+    "  210   100    10:00 $sh '\"/x/pullping\" live listen'" "  220   100    05:00 node /x/some-mcp-server.js" \
+    "  300     1    05:00 $sh 'sleep 9'"
+EOF
+chmod +x "$tmp/procs/ps"
+got=$(PATH="$tmp/procs:$PATH" CLAUDE_PID=100 bash "$here/session-procs.sh")
+if [ "$got" = $'200 10:00 npm run dev\n201 10:00 node server.js' ]; then
+    echo "ok    session-procs: own shells and children; no plugin monitor, MCP server or other session"
+else fails=$((fails + 1)); printf 'FAIL  session-procs: got\n%s\n' "$got"; fi
+
 # agent-state.sh against canned subagent transcripts
 sa="$tmp/cfg/projects/-x/sid-1/subagents"; mkdir -p "$sa"
 u='{"type":"user","timestamp":"2026-01-01T00:00:00.000Z","message":{"content":"go"}}'
