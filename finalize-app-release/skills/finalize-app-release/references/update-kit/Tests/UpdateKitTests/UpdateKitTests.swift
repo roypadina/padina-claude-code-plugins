@@ -136,6 +136,19 @@ final class UpdatePreferencesTests: XCTestCase {
             XCTAssertEqual(settings.automaticallyDownloadsUpdates, value != .quiet)
         }
         XCTAssertFalse(defaults.bool(forKey: UpdatePreferences.quietPopUpKey))
+
+        let usage = UserDefaults(suiteName: suite + "-usage")!
+        defer { usage.removePersistentDomain(forName: suite + "-usage") }
+        func value(_ info: [String: Any] = [:]) -> String { UpdatePreferences.usageValue(info: info, defaults: usage) }
+        XCTAssertEqual(value(), "unset")
+        XCTAssertEqual(value(["SUEnableAutomaticChecks": true]), "rightAway")
+        usage.set(true, forKey: "SUEnableAutomaticChecks")
+        usage.set(UpdateChoice.week, forKey: "SUScheduledCheckInterval")
+        XCTAssertEqual(value(), "weekly")
+        usage.set(true, forKey: UpdatePreferences.quietKey)
+        XCTAssertEqual(value(), "quiet")
+        usage.set(false, forKey: "SUEnableAutomaticChecks")
+        XCTAssertEqual(value(), "never")
     }
 
     func testSparkleDelegateSelectors() {
@@ -171,6 +184,9 @@ final class UpdateNoticePanelTests: XCTestCase {
         XCTAssertEqual(panel.frame.origin.x, start.x - 60, accuracy: 1)
         XCTAssertEqual(panel.frame.origin.y, start.y - 90, accuracy: 1)
         XCTAssertEqual(closed, 0)
+        let dragged = panel.frame
+        NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        XCTAssertEqual(panel.frame, dragged)
         panel.hide()
     }
 }
