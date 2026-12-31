@@ -36,6 +36,11 @@ Steps 2–3.
   user asked to release, ship or push in this session ("full release", "commit push release",
   "push all + tap"). Otherwise list them as pending and ask once. Net-new things — first public push,
   new repo, new cask, history rewrite, visibility change — always need an explicit OK.
+- **At most one release a week per app** (Roy, 2026-12-31: users asked for fewer updates). Step 1 prints
+  `WARN release rhythm` while the last release is younger than 7 days: stop before the version bump, leave the work on
+  main under `[Unreleased]`, and say when the next release is due. Only an urgent fix goes out at once: a crash or hang,
+  lost or wrong data, security or privacy, a main function that does not work, an update that cannot install. Run Step 1
+  with `FAR_URGENT="<why>"` then and name the reason in the report. A new feature or a cosmetic fix is never urgent.
 - **The app's own notes win.** Read the repo's `CLAUDE.md` and the user's memory note for the app
   before acting; per-app quirks live there. The table at the end is a summary, not the source.
 - **Personal account only.** `gh` as `env -u GITHUB_TOKEN GH_TOKEN="$(command gh auth token -u roypadina)" command gh …`.

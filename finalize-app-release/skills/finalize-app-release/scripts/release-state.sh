@@ -143,6 +143,13 @@ done
 # ---------- open issues: ours are closed once handled (SKILL § G 17b), outside people's are the user's decision ----------
 # Ours = opened by the owner or a bot. A report sent from inside an app also comes from a bot, but from an outside person; the test reports are ours.
 RELAT=$(GH release list -R "$OWNER/$SLUG" --exclude-drafts -L 1 --json tagName,publishedAt -q '.[] | .publishedAt + " " + .tagName' 2>/dev/null)
+# At most one release a week per app (Roy, 2026-12-31). FAR_URGENT="why" = an urgent one. Silent when HEAD is the released commit.
+RELS=$(date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "${RELAT%% *}" +%s 2>/dev/null)
+if [ -n "$RELS" ] && [ "$(git rev-parse -q --verify "refs/tags/${RELAT#* }^{commit}")" != "$(git rev-parse HEAD)" ]; then
+  if [ $(( $(date +%s) - RELS )) -ge 604800 ]; then ok "release rhythm: ${RELAT#* } is 7 days old or more"
+  elif [ -n "${FAR_URGENT:-}" ]; then ok "release rhythm: urgent, $FAR_URGENT"
+  else warn "release rhythm: ${RELAT#* } came out ${RELAT%%T*}, the next release waits until $(date -r $((RELS + 604800)) '+%Y-%m-%d %H:%M') (urgent fix: FAR_URGENT=\"why\")"; fi
+fi
 if ISS=$(GH issue list -R "$OWNER/$SLUG" -s open -L 200 --json number,title,author,createdAt 2>/dev/null); then
   ISS=$(jq -r --arg o "$OWNER" --arg at "${RELAT%% *}" --arg tag "${RELAT#* }" '.[]
     | (if .author.login == "app/roypadina-app-feedback" then (.title | test("^test report"; "i")) else .author.login == $o or .author.is_bot end) as $ours
@@ -617,15 +624,40 @@ else
     fi
   fi
   [ "$NN" -gt 12 ] && warn "guide: $NN news pages — prune the oldest (max 12)"
-  KIT="$SELF_DIR/../references/guide-kit/Sources/GuideKit"
-  for f in GuideState.swift GuideWindow.swift; do
-    af=$(git ls-files 2>/dev/null | grep -E "(^|/)$f\$" | grep -v '/references/guide-kit/' | head -1)
-    if [ -z "$af" ]; then gap "guide: $f missing (vendor it from references/guide-kit)"
-    elif ! cmp -s "$af" "$KIT/$f"; then
-      warn "guide: kit drift in $af — app has $(head -1 "$af" | grep -oE 'GuideKit [0-9.]+' || echo '?'), plugin has $(head -1 "$KIT/$f" | grep -oE 'GuideKit [0-9.]+'); copy the canonical file"
-    fi
-  done
   info "guide $GC: tour $TN, news $NN ($NV stamped $VER, reviewedFor ${RF:-none}) — copy + renders reviewed in C2"
+fi
+
+# ---------- vendored guide and updates ----------
+KIT_SWIFT=$(git ls-files -- '*.swift' | grep -vE '(^|/)references/[^/]+-kit/')
+kit_paths() { printf '%s\n' "$KIT_SWIFT" | awk -F/ -v name="$1" '$NF == name'; }
+kit_drift() {
+  local label=$1 kit=$2 f=$3 required=$4 paths af
+  paths=$(kit_paths "$f")
+  if [ -z "$paths" ]; then
+    [ "$required" = yes ] && gap "$label: $f missing (vendor it from references/$kit-kit)"
+    return
+  fi
+  while IFS= read -r af; do
+    if ! cmp -s "$af" "$SELF_DIR/../references/$kit-kit/Sources/$5/$f"; then
+      warn "$label: kit drift in $af — copy the canonical file from references/$kit-kit"
+    fi
+  done <<<"$paths"
+}
+UPDATE_KIT="$(kit_paths UpdateChoice.swift)$(kit_paths UpdateNotice.swift)$(kit_paths UpdateNoticePanel.swift)"
+if [ -n "$GC" ]; then
+  kit_drift guide guide GuideState.swift yes GuideKit
+  kit_drift guide guide GuideWindow.swift yes GuideKit
+  # Older guides included the comparator in GuideState.swift.
+  GS=$(kit_paths GuideState.swift | head -1)
+  REQUIRED=no
+  if [ -n "$UPDATE_KIT" ] || { [ -n "$GS" ] && ! grep -q 'struct GuideVersion' "$GS"; }; then REQUIRED=yes; fi
+  kit_drift guide guide Changelog.swift "$REQUIRED" GuideKit
+fi
+if [ -n "$UPDATE_KIT" ]; then
+  for f in UpdateChoice.swift UpdateNotice.swift UpdateNoticePanel.swift; do
+    kit_drift updates update "$f" yes UpdateKit
+  done
+  [ -n "$GC" ] || kit_drift updates update Changelog.swift yes UpdateKit
 fi
 
 # ---------- usage settings: the daily usage report's settings snapshot vs the relay's allow-list (SKILL § B6a) ----------

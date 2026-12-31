@@ -1,0 +1,23 @@
+{
+  "pins" : [
+    {
+      "identity" : "padinadesignsystem",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/roypadina/PadinaDesignSystem",
+      "state" : {
+        "revision" : "ac5954e73cabc1fa3e4af26329b8dbf9c22079c1",
+        "version" : "0.2.0"
+      }
+    },
+    {
+      "identity" : "sparkle",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/sparkle-project/Sparkle",
+      "state" : {
+        "revision" : "436ee087635f9632a2337e3f8ad0d91a6daeff65",
+        "version" : "2.11.2"
+      }
+    }
+  ],
+  "version" : 2
+}

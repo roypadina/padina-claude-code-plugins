@@ -36,6 +36,39 @@ wstate() { # version
 }
 has() { if grep -qE "$2" <<<"$out"; then echo "ok   $1"; else echo "FAIL $1"; echo "$out" | sed 's/^/       /'; fail=1; fi; }
 hasnt() { if grep -qiE "$2" <<<"$out"; then echo "FAIL $1"; echo "$out" | sed 's/^/       /'; fail=1; else echo "ok   $1"; fi; }
+# Independent fixtures for legacy guides and for either kit on its own.
+guide="$here/../references/guide-kit/Sources/GuideKit"
+update="$here/../references/update-kit/Sources/UpdateKit"
+demo="$w/apps/demo"
+kitstate() {
+  git -C "$demo" add .
+  PATH="$w/bin:$PATH" APPS_ROOT="$w/apps" TAP_WORK="$w/tap" SITE_WORK="$w/site" FAR_STATE_DIR="$w/state" \
+    bash "$here/release-state.sh" "$demo" 2>&1
+}
+out=$(kitstate); hasnt "no kit: no kit drift check" 'kit drift|Changelog.swift missing'
+cp "$guide"/Guide{State,Window,Content}.swift "$demo/"
+printf '\nstruct GuideVersion {}\n' >> "$demo/GuideState.swift"
+out=$(kitstate); hasnt "legacy guide: no separate changelog required" 'Changelog.swift missing'
+cp "$guide/GuideState.swift" "$demo/"
+out=$(kitstate); has "new guide: missing changelog" '^GAP +guide: Changelog.swift missing'
+cp "$guide/Changelog.swift" "$demo/"
+out=$(kitstate); hasnt "canonical guide: no drift" 'kit drift|Changelog.swift missing'
+printf '\n// drift\n' >> "$demo/Changelog.swift"
+out=$(kitstate); has "guide: changelog drift" '^WARN +guide: kit drift in Changelog.swift'
+
+mkdir -p "$w/apps/Updater"; demo="$w/apps/Updater"
+git init -q "$demo"; touch "$demo/Package.swift"
+git -C "$demo" remote add origin "$w/roypadina/Updater.git"
+cp "$update/UpdateChoice.swift" "$demo/"
+out=$(kitstate); has "updates only: missing notice" '^GAP +updates: UpdateNotice.swift missing'
+has "updates only: missing changelog" '^GAP +updates: Changelog.swift missing'
+cp "$update/"*.swift "$demo/"
+out=$(kitstate); hasnt "updates only: canonical files" 'kit drift|^GAP +updates:'
+printf '\n// drift\n' >> "$demo/UpdateNoticePanel.swift"
+out=$(kitstate); has "updates only: panel drift" '^WARN +updates: kit drift in UpdateNoticePanel.swift'
+printf '\n// drift\n' >> "$demo/Changelog.swift"
+out=$(kitstate); has "updates only: changelog drift" '^WARN +updates: kit drift in Changelog.swift'
+
 git -C "$wa" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m x
 out=$(wstate 1.2.0)
 has   "Windows repo is recognised"      '^OK +repo: Harbor 1\.2\.0 \(harbor-windows\)'
@@ -65,6 +98,14 @@ GH
 T='twin / twin\tUNKNOWN STEP\t2026-12-29T09:00:01.1Z '
 export GH_LOG="${T}HEAD is now at f9\n${T}- not in the list\n${T}Twin check passed.\n"
 export GH_TWIN='success 2026-12-29T09:00:00Z 77' GH_PUSHED='2026-12-29T08:00:00Z' GH_ISSUE='' GH_LIST='| What | Mac | Date | State |\n|---|---|---|---|\n| Quiet hours | `abc1234` | 2026-12-29 | to do |  \r\n| Old | `abc1235` | 2026-12-29 | done `abc1236` |\n'
+GH_REL="$(date -u -v-2d '+%Y-%m-%dT%H:%M:%SZ') v1.1.0"; export GH_REL
+out=$(wstate 1.2.0);                      has "2 days after a release: wait"   '^WARN +release rhythm: v1\.1\.0'
+out=$(FAR_URGENT="it crashes" wstate 1.2.0); has "2 days after, urgent"        '^OK +release rhythm: urgent, it crashes'
+GH_REL="$(date -u -v-8d '+%Y-%m-%dT%H:%M:%SZ') v1.1.0"
+out=$(wstate 1.2.0);                      has "8 days after a release: fine"   '^OK +release rhythm: v1\.1\.0'
+git -C "$wa" tag v1.1.0; GH_REL="$(date -u -v-2d '+%Y-%m-%dT%H:%M:%SZ') v1.1.0"
+out=$(wstate 1.2.0);                      hasnt "HEAD is the release: silent"  'release rhythm'
+git -C "$wa" tag -d v1.1.0 >/dev/null; unset GH_REL
 out=$(wstate 1.2.0)
 has   "answered: nothing open"            '^OK +twin: Harbor-Windows has nothing open'
 has   "to do is a note"                   '^INFO +twin: still to do in Harbor-Windows \(1\)'

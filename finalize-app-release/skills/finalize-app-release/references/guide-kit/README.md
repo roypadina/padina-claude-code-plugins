@@ -1,11 +1,12 @@
-# GuideKit 1.1.6 — Welcome Guide + What's New for menu-bar apps
+# GuideKit 1.2.0 — Welcome Guide + What's New for menu-bar apps
 
 A paged guide for new users (`tour`) and version-stamped What's New pages for upgraders (`news`), vendored into each
-app as plain source. Two kit files are copied byte-for-byte, one content file is the app's own. The window draws in the
+app as plain source. Three kit files are copied byte-for-byte, one content file is the app's own. The window draws in the
 shared look, so the app needs PadinaDesignSystem and gives its theme as `GuideApp.theme` (since 1.1.5).
 
 | File | In the app | Rule |
 |---|---|---|
+| `Sources/GuideKit/Changelog.swift` | app target | identical to UpdateKit's copy; vendor it once |
 | `Sources/GuideKit/GuideState.swift` | app target | identical everywhere (`cmp` drift check), pure Foundation |
 | `Sources/GuideKit/GuideWindow.swift` | app target | identical everywhere; names only kit types, the shared look + the app's `GuideApp`, `GuideArt`, `GuidePicture` |
 | `Sources/GuideKit/GuideContent.swift` | app target | template: copy once, then the app owns it (adapter, pages, pictures) |
@@ -16,9 +17,9 @@ shared look, so the app needs PadinaDesignSystem and gives its theme as `GuideAp
 Builds and tests by itself: `swift test` (Swift 5 mode) and `swift test -Xswiftc -swift-version -Xswiftc 6`.
 Apps without a test target (`swiftc` builds) rely on this run, which is valid because their kit files are identical.
 
-## Adopt in 6 steps
+## Adopt in 7 steps
 
-1. Copy the two kit files into the app target unchanged. Copy `GuideContent.swift` beside them and fill in `GuideApp`
+1. Copy `Changelog.swift`, `GuideState.swift` and `GuideWindow.swift` into the app target unchanged. Copy `GuideContent.swift` beside them and fill in `GuideApp`
    (name, theme, release-notes URL, version, `isBusy`, `present`), the tour pages and their `GuidePicture` views (the app's
    real views with made-up, fixed data). Released apps start `news` with the adoption page
    `GuidePage(news: "guide", …, title: "New: the <App> Guide", …, guide: "<first tour id>")`.
@@ -35,7 +36,9 @@ Apps without a test target (`swiftc` builds) rely on this run, which is valid be
 4. Settings › General: a Guide button (What's New after updates is always on: no switch, since 1.1.4).
 5. SupportPrompt guard: add `!GuideWindow.isShowing, !GuideLauncher.quietForSupport(now: now)` (quiet for a day after
    the guide opened by itself; apps run for weeks and the usual relaunch is the update that opens What's New).
-6. Tests: the three test files; render every tour and news page light + dark into
+6. Include `CHANGELOG.md` in Copy Bundle Resources. For a shell build, copy it to `Contents/Resources/CHANGELOG.md`.
+   Upgrading an existing guide only requires replacing the kit files, adding the changelog source and resource, and updating the kit tests. The app's `GuideContent.swift` stays as it is.
+7. Tests: the three test files; render every tour and news page light + dark into
    `$RENDER_GUIDE` (default `$TMPDIR/guide-renders/<App>`) with the app's offscreen render harness.
 
 ## Content rules (short)
@@ -70,6 +73,13 @@ reads them from `GuideContent.swift` (example: NtfyBar's `Scripts/l10n.py`).
 - Fresh install: the tour once, after Welcome. Existing install adopting the kit: What's New with "New: the <App> Guide".
 - Update with pages: What's New 3 s after a launch the user made; a login-item launch opens nothing and the menus show
   a "New" badge. Waits while Welcome, the Ko-fi card, a Sparkle window or the app's own busy state is up.
-- Skip on every page, Esc, ✕, ⌘W: everything counts as seen. A close at quit does not.
+- Two or more releases since the last version the user saw, with changelog entries: a scrollable summary comes
+  first, newest release first, followed by the five newest pictures covered by the summary and any pictures from
+  versions absent from the changelog. The summary can stand on its own and counts as one page.
+- With one release, version `0` as the last seen version, or a missing changelog, the picture pages work as before.
+- Help › What's New shows pending news or reopens the last batch, up to the running version.
+- Skip, Esc, ✕ or ⌘W mark the displayed news batch as seen. A tour opened by hand and closing at quit leave pending news for later.
 - What's New after updates is always on; there is no Settings switch (removed in 1.1.4; a stored `guide.autoShowNews = false` is ignored).
-- State: five `UserDefaults` keys `guide.*` owned by the kit (`guide.autoOpenedAt` since 1.1.3: the support card's quiet day survives a relaunch).
+- State: six `UserDefaults` keys `guide.*` owned by the kit (`guide.autoOpenedAt` since 1.1.3: the support card's quiet day survives a relaunch).
+
+Run the summary snapshots with `RENDER_KIT=/path/to/renders swift test`. The tests host views offscreen.

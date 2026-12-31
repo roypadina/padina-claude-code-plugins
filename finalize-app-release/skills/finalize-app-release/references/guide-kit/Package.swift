@@ -7,7 +7,7 @@ import PackageDescription
 let package = Package(
     name: "GuideKit",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(url: "https://github.com/roypadina/PadinaDesignSystem", exact: "0.1.9")],
+    dependencies: [.package(url: "https://github.com/roypadina/PadinaDesignSystem", "0.1.6"..<"0.3.0")],
     targets: [
         .target(name: "GuideKit", dependencies: ["PadinaDesignSystem"]),
         .testTarget(name: "GuideKitTests", dependencies: ["GuideKit"])
