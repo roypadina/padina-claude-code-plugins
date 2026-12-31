@@ -65,6 +65,10 @@ forgotten — and a tap push that silently failed still upgrades your own Mac, s
 - **Demo lifecycle** — every public app gets a looping "how it works" GIF (README) and MP4 (site), rendered
   offscreen from the app's real views with a bundled kit (`references/demo.md`, `references/demo-kit/`). A new app gets
   one, a UI change re-renders it for README and site together, a removed feature or replaced clip leaves no orphan files.
+- **Updates and pop-ups** — UpdateKit (`references/update-kit`): a small pop-up about a new version, a setting for when it
+  comes, and a found version that always shows in the menu and Settings. PopupKit (`references/popup-kit`): drag a pop-up
+  from anywhere on its card. Both are plain vendored Swift with tests.
+- **One release a week per app** — Step 1 warns while the last release is younger than 7 days; `FAR_URGENT="<why>"` is for urgent fixes.
 - **Guide + What's New** — the GuideKit kit (`references/guide-kit`, plain vendored Swift, tests in Swift 5 and 6
   mode): a paged in-app tour for new users and version-stamped What's New pages for upgraders, one window, Skip on
   every page, quiet on login launches. The state script GAPs on leftover `NEXT` stamps, stamps above the version,

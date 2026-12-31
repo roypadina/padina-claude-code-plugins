@@ -7,6 +7,11 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2026-12-31
+
+### Added
+- finalize-app-release 0.15.0: two new kits for Mac apps. UpdateKit: a small pop-up about a new version, a setting for when it comes, and a found version that always shows in the menu and Settings, with the changes of every missed version. PopupKit: drag a pop-up from anywhere on its card. GuideKit 1.2.0 puts the news of all missed versions together. The release check warns when an app's last release is less than a week old.
+
 ## 2026-12-30
 
 ### Added
