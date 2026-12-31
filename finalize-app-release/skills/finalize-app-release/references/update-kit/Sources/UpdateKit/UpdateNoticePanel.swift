@@ -24,13 +24,13 @@ func makeUpdateCard(name: String, icon: PDIcon?, version: String, count: Int,
 }
 
 @MainActor
-final class UpdateNoticePanel: NSPanel {
+final class UpdateNoticePanel: PopupMovePanel {
     private let floats: PDFloatPanels
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
     init(content: PDNotice, theme: PDTheme, visibleFrame: NSRect,
-         attachPopupMove: (NSPanel, NSView) -> Void, dismiss: @escaping () -> Void) {
+         dismiss: @escaping () -> Void) {
         let style = PDNoticeStyle.island
         let size = style.windowSize
         let frame = NSRect(x: visibleFrame.maxX - size.width, y: visibleFrame.maxY - size.height - 8,
@@ -53,10 +53,13 @@ final class UpdateNoticePanel: NSPanel {
         host.sizingOptions = []
         contentView = host
         floats.attach(self)
-        attachPopupMove(self, host)
+        let move = PopupMove()
+        popupMove = move
+        move.attach(to: self, card: { _ in PopupMove.Card(width: PDNoticeStyle.width, leftInset: style.inset) })
     }
 
     func hide() {
+        popupMove?.detach()
         floats.detach(self)
         orderOut(nil)
     }

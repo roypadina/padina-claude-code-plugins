@@ -89,7 +89,6 @@ final class UpdateNotice: NSObject, ObservableObject, SPUUpdaterDelegate, SPUSta
     private let isBusy: @MainActor () -> Bool
     private let makeWay: @MainActor () -> Void
     private let present: @MainActor (NSPanel) -> Void
-    private let attachPopupMove: @MainActor (NSPanel, NSView) -> Void
     private let userCheck: @MainActor (SPUUpdater) -> Void
     private weak var sparkle: SPUUpdater?
     private var observations: [NSKeyValueObservation] = []
@@ -100,8 +99,7 @@ final class UpdateNotice: NSObject, ObservableObject, SPUUpdaterDelegate, SPUSta
     init(name: String, theme: PDTheme, icon: PDIcon? = nil, bundle: Bundle = .main,
          defaults: UserDefaults = .standard, isBusy: @escaping @MainActor () -> Bool = { false },
          makeWay: @escaping @MainActor () -> Void = {}, present: @escaping @MainActor (NSPanel) -> Void = { $0.orderFrontRegardless() },
-         userCheck: @escaping @MainActor (SPUUpdater) -> Void = { $0.checkForUpdates() },
-         attachPopupMove: @escaping @MainActor (NSPanel, NSView) -> Void) {
+         userCheck: @escaping @MainActor (SPUUpdater) -> Void = { $0.checkForUpdates() }) {
         self.name = name
         self.theme = theme
         self.icon = icon
@@ -111,7 +109,6 @@ final class UpdateNotice: NSObject, ObservableObject, SPUUpdaterDelegate, SPUSta
         self.isBusy = isBusy
         self.makeWay = makeWay
         self.present = present
-        self.attachPopupMove = attachPopupMove
         self.userCheck = userCheck
         state = defaults.data(forKey: Self.stateKey).flatMap { try? JSONDecoder().decode(UpdateNoticeState.self, from: $0) }
             ?? UpdateNoticeState()
@@ -283,7 +280,7 @@ final class UpdateNotice: NSObject, ObservableObject, SPUUpdaterDelegate, SPUSta
             let content = makeUpdateCard(name: name, icon: icon, version: offer.version, count: offer.releases(since: runningVersion).count,
                                          showWhatsNew: { [weak self] in self?.showWhatsNew() }, snooze: { [weak self] in self?.snooze(for: $0) })
             let panel = UpdateNoticePanel(content: content, theme: theme, visibleFrame: screen.visibleFrame,
-                                          attachPopupMove: attachPopupMove, dismiss: { [weak self] in self?.dismiss() })
+                                          dismiss: { [weak self] in self?.dismiss() })
             self.panel = panel
             makeWay()
             present(panel)

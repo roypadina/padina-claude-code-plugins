@@ -4,8 +4,8 @@ Update scheduling, a small update pop-up, and an Updates settings group for apps
 
 ## Adopt
 
-1. Copy `Changelog.swift`, `UpdateChoice.swift`, `UpdateNotice.swift` and `UpdateNoticePanel.swift` unchanged into the app target. If it uses GuideKit, upgrade to GuideKit 1.2.0 and share the one `Changelog.swift`. Link the app's existing Sparkle and PadinaDesignSystem dependencies.
-2. Keep one `UpdateNotice` for the life of the app. Supply its name, theme, optional `PDIcon`, and existing busy and presentation hooks. At the `attachPopupMove` closure, attach popup-kit's mover to the supplied panel and hosting view. The frame starts at the top-right of the main screen, with the card inset horizontally by `PDNoticeStyle.island.inset` and its top at the hosting view's top. Start a new drag anchor for each panel.
+1. Copy `Changelog.swift`, `PopupMove.swift`, `UpdateChoice.swift`, `UpdateNotice.swift` and `UpdateNoticePanel.swift` unchanged into the app target. If it uses GuideKit, upgrade to GuideKit 1.2.0 and share the one `Changelog.swift`; `PopupMove.swift` is popup-kit's file, one copy per app. Link the app's existing Sparkle and PadinaDesignSystem dependencies.
+2. Keep one `UpdateNotice` for the life of the app. Supply its name, theme, optional `PDIcon`, and existing busy and presentation hooks. The pop-up can be dragged without any app code.
 3. Bind the controller's updater with `notice.bind(controller.updater)` after configuring Sparkle. Use the kit as the updater and standard user-driver delegate if the app has no delegate logic. Otherwise forward the following callbacks from the existing delegates. The first callback must propagate the thrown error.
 
    | Callback | Forwarding |
@@ -26,7 +26,6 @@ Update scheduling, a small update pop-up, and an Updates settings group for apps
 - Creating, starting and retaining the Sparkle controller, the app's delegate, and the kit instance. Keep any feed selection, appcast parameters, version display logic and menu wiring.
 - Supplying the app name, theme, icon, and `isBusy`, `makeWay`, and `present` hooks. The pop-up uses non-activating presentation. Keep any app-specific delayed relaunch behaviour.
 - Keeping the app's existing interaction when Sparkle presents a real window, including closing menu popovers, making way for the update window, and showing and restoring the Dock icon. Use the `userCheck` hook if the app needs an existing entry point for a user-initiated check.
-- Supplying the `PopupMove` attachment for the update pop-up and retaining the mover for that panel's lifetime.
 
 ## Behaviour
 

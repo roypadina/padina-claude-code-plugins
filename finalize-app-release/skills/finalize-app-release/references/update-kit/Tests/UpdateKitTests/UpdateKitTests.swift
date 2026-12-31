@@ -51,6 +51,8 @@ final class UpdateKitTests: XCTestCase {
         let guide = try Data(contentsOf: references.appendingPathComponent("guide-kit/Sources/GuideKit/Changelog.swift"))
         let update = try Data(contentsOf: references.appendingPathComponent("update-kit/Sources/UpdateKit/Changelog.swift"))
         XCTAssertEqual(guide, update)
+        let popup = try Data(contentsOf: references.appendingPathComponent("popup-kit/Sources/PopupKit/PopupMove.swift"))
+        XCTAssertEqual(popup, try Data(contentsOf: references.appendingPathComponent("update-kit/Sources/UpdateKit/PopupMove.swift")))
     }
 
     func testWakeForEachChoice() {
@@ -137,7 +139,7 @@ final class UpdatePreferencesTests: XCTestCase {
     }
 
     func testSparkleDelegateSelectors() {
-        let notice = UpdateNotice(name: "Example", theme: .init(), attachPopupMove: { _, _ in })
+        let notice = UpdateNotice(name: "Example", theme: .init())
         for selector in [
             "updater:shouldProceedWithUpdate:updateCheck:error:",
             "updaterDidNotFindUpdate:error:",
@@ -148,5 +150,27 @@ final class UpdatePreferencesTests: XCTestCase {
         ] {
             XCTAssertTrue(notice.responds(to: NSSelectorFromString(selector)), selector)
         }
+    }
+}
+
+@MainActor
+final class UpdateNoticePanelTests: XCTestCase {
+    func testPopUpFollowsADrag() {
+        var closed = 0
+        let content = makeUpdateCard(name: "Example", icon: nil, version: "2.0", count: 1, showWhatsNew: {}, snooze: { _ in })
+        let panel = UpdateNoticePanel(content: content, theme: .init(), visibleFrame: NSScreen.main?.visibleFrame ?? .zero, dismiss: { closed += 1 })
+        let start = panel.frame.origin
+        func send(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) {
+            panel.sendEvent(NSEvent.mouseEvent(with: type, location: NSPoint(x: x - panel.frame.minX, y: y - panel.frame.minY), modifierFlags: [], timestamp: 0,
+                                               windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
+        }
+        let x = panel.frame.midX, y = panel.frame.maxY - 40
+        send(.leftMouseDown, x, y)
+        send(.leftMouseDragged, x - 60, y - 90)
+        send(.leftMouseUp, x - 60, y - 90)
+        XCTAssertEqual(panel.frame.origin.x, start.x - 60, accuracy: 1)
+        XCTAssertEqual(panel.frame.origin.y, start.y - 90, accuracy: 1)
+        XCTAssertEqual(closed, 0)
+        panel.hide()
     }
 }
