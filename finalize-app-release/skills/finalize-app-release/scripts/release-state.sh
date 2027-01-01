@@ -663,10 +663,11 @@ fi
 # Copy for Agent (references/agent-prompt-kit): only apps that have it.
 [ -z "$(kit_paths AgentPromptText.swift)" ] || kit_drift "Copy for Agent" agent-prompt AgentPromptText.swift yes AgentPromptKit
 
-# Notification history (references/history-kit): either file requires its companion.
-if [ -n "$(kit_paths NoticeHistory.swift)$(kit_paths NoticeHistoryView.swift)" ]; then
+# Notification history (references/history-kit): the page needs all three files, an app with its own list not the page.
+if [ -n "$(kit_paths NoticeHistory.swift)$(kit_paths NoticeTimeline.swift)$(kit_paths NoticeHistoryView.swift)" ]; then
   kit_drift "notification history" history NoticeHistory.swift yes HistoryKit
-  kit_drift "notification history" history NoticeHistoryView.swift yes HistoryKit
+  kit_drift "notification history" history NoticeTimeline.swift yes HistoryKit
+  [ -z "$(kit_paths NoticeHistoryView.swift)" ] || kit_drift "notification history" history NoticeHistoryView.swift yes HistoryKit
 fi
 
 # ---------- usage settings: the daily usage report's settings snapshot vs the relay's allow-list (SKILL § B6a) ----------

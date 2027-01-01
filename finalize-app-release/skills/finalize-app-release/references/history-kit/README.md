@@ -1,15 +1,18 @@
-# HistoryKit 1.1.0
+# HistoryKit 1.2.0
 
-A history of an app's notifications: one entry per notification with every step it went through, and the notification's own buttons, still working. Two files:
+A history of an app's notifications: one entry per notification with every step it went through, and the notification's own buttons, still working. Three files:
 
 | File | Goes into | Needs |
 |---|---|---|
 | [NoticeHistory.swift](Sources/HistoryKit/NoticeHistory.swift) | the target the app and its command line share | Foundation only, macOS 14 and Linux |
-| [NoticeHistoryView.swift](Sources/HistoryKit/NoticeHistoryView.swift) | the app target | the file above, PadinaDesignSystem 0.1.6 or newer |
+| [NoticeTimeline.swift](Sources/HistoryKit/NoticeTimeline.swift) | the app target | the file above, PadinaDesignSystem 0.1.6 or newer |
+| [NoticeHistoryView.swift](Sources/HistoryKit/NoticeHistoryView.swift) | the app target | both files above |
 
-Copy both unchanged; `release-state.sh` warns when a copy differs. When they are in different targets, the app target needs one line of its own in any file: `@_exported import <SharedTarget>`. Worked example: Agent Reminders (`ReminderNotices.swift`, `HistoryPage.swift`).
+An app with its own list of notifications leaves the last one out and puts `NoticeTimeline` into its rows. Copy them unchanged; `release-state.sh` warns when a copy differs. When they are in different targets, the app target needs one line of its own in any file: `@_exported import <SharedTarget>`. Worked example: Agent Reminders (`ReminderNotices.swift`, `HistoryPage.swift`).
 
 An app without a main window keeps one `NoticeHistoryWindow(NoticeHistoryPage(feed: …, app: …, days: …).<its look>)` and shows it the way it shows its other windows (`AccessoryWindows`). It opens from the menu with ⌘Y.
+
+`NoticeHistoryPage(shows:)` shows a part of the history, for an app that lists one account at a time. Setting `NoticeFeed.openID` opens an entry and scrolls to it.
 
 The history **only listens**. Recording never throws, never waits and returns nothing, and no code decides anything from it. Pop-ups stay as they are.
 

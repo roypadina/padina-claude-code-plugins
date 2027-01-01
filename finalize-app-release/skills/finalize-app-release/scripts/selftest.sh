@@ -75,11 +75,14 @@ git init -q "$demo"; touch "$demo/Package.swift"
 git -C "$demo" remote add origin "$w/roypadina/History.git"
 out=$(kitstate); hasnt "no history: no history check" '^GAP +notification history:'
 cp "$history/NoticeHistory.swift" "$demo/"
-out=$(kitstate); has "history core only: missing view" '^GAP +notification history: NoticeHistoryView.swift missing'
+out=$(kitstate); has "history core only: missing timeline" '^GAP +notification history: NoticeTimeline.swift missing'
 git -C "$demo" rm -q -f NoticeHistory.swift
 cp "$history/NoticeHistoryView.swift" "$demo/"
 out=$(kitstate); has "history view only: missing core" '^GAP +notification history: NoticeHistory.swift missing'
-cp "$history/NoticeHistory.swift" "$demo/"
+git -C "$demo" rm -q -f NoticeHistoryView.swift
+cp "$history/NoticeHistory.swift" "$history/NoticeTimeline.swift" "$demo/"
+out=$(kitstate); hasnt "history with the app's own list" 'kit drift|^GAP +notification history:'
+cp "$history/NoticeHistoryView.swift" "$demo/"
 out=$(kitstate); hasnt "history: canonical files" 'kit drift|^GAP +notification history:'
 printf '\n// drift\n' >> "$demo/NoticeHistory.swift"
 printf '\n// drift\n' >> "$demo/NoticeHistoryView.swift"

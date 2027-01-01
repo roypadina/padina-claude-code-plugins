@@ -50,6 +50,36 @@ final class HistoryRenderTests: XCTestCase {
         }
     }
 
+    @MainActor func testPageScrollsToTheEntryOpenedFromElsewhere() async throws {
+        _ = NSApplication.shared
+        let history = NoticeHistory(url: nil)
+        let noon = Calendar.current.startOfDay(for: Date()).addingTimeInterval(12 * 3600)
+        try history.restore((0..<500).map {
+            NoticeEntry(kind: "test", title: "Example \($0)", steps: [NoticeStep(at: noon - Double($0), what: .shown, who: .app)])
+        })
+        let feed = NoticeFeed(history: history)
+        for _ in 0..<2_000 where feed.loading { try await Task.sleep(for: .milliseconds(10)) }
+        var drawn: Set<String> = []
+        let app = NoticeHistoryApp(live: { drawn.insert($0.title); return NoticeLive() })
+        feed.openID = feed.loaded.entries[400].id
+        let window = NoticeHistoryWindow(NoticeHistoryPage(feed: feed, app: app))
+        window.setFrameOrigin(NSPoint(x: -16_000, y: -16_000))
+        window.orderBack(nil)
+        defer { window.close() }
+        func settle(until title: String) async throws {
+            for _ in 0..<100 where !drawn.contains(title) {
+                window.contentView?.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .milliseconds(20))
+            }
+        }
+        try await settle(until: "Example 400")
+        XCTAssertTrue(drawn.contains("Example 400"), "when the page appears")
+        XCTAssertFalse(drawn.contains("Example 200"))
+        feed.openID = feed.loaded.entries[200].id
+        try await settle(until: "Example 200")
+        XCTAssertTrue(drawn.contains("Example 200"), "while the page is there")
+    }
+
     @MainActor func testRenderHistory() async throws {
         guard let dir = ProcessInfo.processInfo.environment["HISTORY_RENDER_DIR"] else {
             throw XCTSkip("Set HISTORY_RENDER_DIR to render the history and its setting")
@@ -93,6 +123,9 @@ final class HistoryRenderTests: XCTestCase {
             }
             try draw("empty", dark: dark, size: NSSize(width: 470, height: 330), into: destination) {
                 NoticeHistoryPage(feed: empty, app: app)
+            }
+            try draw("nothing-here", dark: dark, size: NSSize(width: 470, height: 330), into: destination) {
+                NoticeHistoryPage(feed: feed, app: app, shows: { _ in false })
             }
             try draw("search-counts", dark: dark, size: NSSize(width: 470, height: 330), into: destination) {
                 NoticeHistoryPage(feed: feed, app: app, search: .constant("backup"))
@@ -140,6 +173,14 @@ final class HistoryRenderTests: XCTestCase {
         }
         XCTAssertGreaterThan(liveLookups, 0)
         XCTAssertLessThan(liveLookups, 100, "Offscreen cards should not ask for live actions")
+
+        var drawn: Set<UUID> = []
+        let seen = NoticeHistoryApp(live: { drawn.insert($0.id); return NoticeLive() })
+        drawn = []
+        _ = try snapshot(dark: false, size: NSSize(width: 470, height: 400)) {
+            NoticeHistoryPage(feed: largeFeed, app: seen, shows: { $0.title == "Example 7" })
+        }
+        XCTAssertEqual(drawn.count, 1)
     }
 
     @MainActor private var buttons: [NoticeButton] {

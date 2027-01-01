@@ -138,6 +138,7 @@ public struct NoticeLive {
     private let app: NoticeHistoryApp
     private let days: Int
     private let toolbarSearch: Binding<String>?
+    private let shows: ((NoticeEntry) -> Bool)?
     @State private var localSearch = ""
     @State private var missedOnly = false
     @State private var asksClear = false
@@ -146,12 +147,14 @@ public struct NoticeLive {
     @Environment(\.pdTheme) private var theme
     @Environment(\.calendar) private var calendar
 
+    /// `shows`: only these entries, for an app that lists one account at a time. Clear still deletes them all, and says so.
     public init(feed: NoticeFeed, app: NoticeHistoryApp? = nil, days: Int = 7,
-                search: Binding<String>? = nil) {
+                search: Binding<String>? = nil, shows: ((NoticeEntry) -> Bool)? = nil) {
         self.feed = feed
         self.app = app ?? NoticeHistoryApp()
         self.days = days
         toolbarSearch = search
+        self.shows = shows
     }
 
     private var query: String { (toolbarSearch?.wrappedValue ?? localSearch).trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -186,10 +189,17 @@ public struct NoticeLive {
             Button("Cancel", role: .cancel) {}
             Button("Clear History", role: .destructive, action: clear)
         } message: {
-            Text("This deletes the notification history kept on this Mac.")
+            Text(shows == nil ? "This deletes the notification history kept on this Mac."
+                 : "This deletes the notification history kept on this Mac, also what this list does not show.")
         }
         .onAppear {
             if feed.history.changedOnDisk() { feed.reload() }
+        }
+        .onChange(of: feed.openID, initial: true) { _, id in
+            // Opened from elsewhere in the app: nothing may hide it.
+            guard let id, let entry = feed.loaded.entries.first(where: { $0.id == id }) else { return }
+            if missedOnly, entry.outcome(showing: false) != .missed { missedOnly = false }
+            if !localSearch.isEmpty, filtered([entry]).isEmpty { localSearch = "" }
         }
         .task {
             while !Task.isCancelled {
@@ -199,8 +209,18 @@ public struct NoticeLive {
         }
     }
 
-    private var contents: some View {
-        let entries = filtered(feed.loaded.entries)
+    @ViewBuilder private var contents: some View {
+        let scope = shows.map { feed.loaded.entries.filter($0) } ?? feed.loaded.entries
+        if scope.isEmpty {
+            PDEmpty("No notifications here", text: "The history has other notifications that this list does not show.",
+                    icon: "clock.arrow.circlepath", role: .quiet).frame(maxHeight: .infinity)
+        } else {
+            list(scope)
+        }
+    }
+
+    private func list(_ scope: [NoticeEntry]) -> some View {
+        let entries = filtered(scope)
         let missed = entries.filter { $0.outcome(showing: false) == .missed }
         let matching = missedOnly ? missed : entries
         let groups = grouped(matching)
@@ -337,6 +357,11 @@ private struct NoticeHistoryDay: Identifiable {
                 .padding(.horizontal, PDSpace.card).padding(.bottom, 12)
             }
             .focusable().focusEffectDisabled().focused($listFocused).defaultFocus($listFocused, true)
+            .onChange(of: feed.openID, initial: true) { _, id in
+                guard let id, id != selection else { return }  // a click here has selected it
+                selection = id
+                Task { proxy.scrollTo(id, anchor: .center) }  // after the list has it
+            }
             .onKeyPress(keys: [.upArrow, .downArrow, .home, .end, .space, .return, .escape], phases: [.down, .repeat]) { event in
                 guard listFocused else { return .ignored }
                 let index = matching.firstIndex { $0.id == selection }
@@ -551,70 +576,6 @@ private struct NoticeHistoryDay: Identifiable {
     }
 }
 
-private extension NoticeStep {
-    var historySymbol: String {
-        switch who {
-        case .you: return "person.fill"
-        case .agent: return "sparkles"
-        case .rule: return "gearshape.2.fill"
-        case .phone: return "iphone"
-        case .elsewhere: return "globe"
-        default:
-            switch what {
-            case .closed, .timedOut, .interrupted: return "clock.fill"
-            case .notShown: return "bell.slash"
-            case .joined: return "plus"
-            case .runStarted, .runFailed: return "gearshape.2.fill"
-            case .snoozed: return "moon.zzz"
-            default: return "bell.fill"
-            }
-        }
-    }
-}
-
-private struct NoticeTimeline: View {
-    let entry: NoticeEntry
-    let words: (NoticeStep) -> String?
-    @Environment(\.pdTheme) private var theme
-    @Environment(\.calendar) private var calendar
-
-    var body: some View {
-        let reference = entry.lastShown ?? entry.steps.first?.at
-        let lines = entry.steps.map { step in
-            let anotherDay = reference.map { !calendar.isDate(step.at, inSameDayAs: $0) } ?? false
-            let day = anotherDay ? step.at.formatted(.dateTime.weekday(.abbreviated)) + " " : ""
-            return (day + NoticeWords.time(step.at), NoticeWords.sentence(step, words: words))
-        }
-        let timeWidth: CGFloat = lines.contains { $0.0.count > 8 } ? 86 : 55
-        return VStack(alignment: .leading, spacing: 0) {
-            ForEach(entry.steps.indices, id: \.self) { i in
-                let step = entry.steps[i]
-                let last = i == entry.steps.count - 1
-                let bad = step.what == .runFailed || step.what == .phoneFailed
-                let (time, sentence) = lines[i]
-                let ink = bad ? theme.tone(.fix).ink : step.who == .you ? theme.accent : theme.secondaryInk
-                HStack(alignment: .top, spacing: 9) {
-                    Text(verbatim: time).font(PDType.meta).monospacedDigit().foregroundStyle(theme.secondaryInk)
-                        .frame(width: timeWidth, alignment: .trailing).padding(.top, 2)
-                    VStack(spacing: 0) {
-                        Image(systemName: bad ? "exclamationmark" : step.historySymbol)
-                            .font(.system(size: 9, weight: .bold)).foregroundStyle(ink).frame(width: 20, height: 20)
-                            .background(Circle().fill(bad ? theme.tone(.fix).pill : step.who == .you ? theme.accentPale : theme.surface))
-                            .overlay(Circle().strokeBorder(step.who == .you || bad ? .clear : theme.stroke, lineWidth: 1))
-                        if !last { Rectangle().fill(theme.stroke).frame(width: 1.5).frame(maxHeight: .infinity) }
-                    }
-                    Text(verbatim: sentence).font(PDType.font(12.5, last ? .bold : .medium))
-                        .foregroundStyle(bad ? theme.tone(.fix).ink : theme.ink).fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 2).padding(.bottom, last ? 0 : 8)
-                    Spacer(minLength: 0)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityElement(children: .ignore).accessibilityLabel("\(time). \(sentence)")
-            }
-        }
-    }
-}
-
 /// The history's own window, for an app without a main window. The app keeps one and shows it the way it shows its others
 /// (`AccessoryWindows`); the content is its `NoticeHistoryPage` with its own look.
 public final class NoticeHistoryWindow: NSWindow {
@@ -646,6 +607,7 @@ public final class NoticeHistoryWindow: NSWindow {
 }
 
 @MainActor public struct NoticeDaysSetting: View {
+    private let title: String
     private let days: Int
     private let countOlder: (Int) -> Int?
     private let apply: (Int) -> String?
@@ -654,7 +616,8 @@ public final class NoticeHistoryWindow: NSWindow {
     @State private var problem = ""
     @FocusState private var editing: Bool
 
-    public init(days: Int, countOlder: @escaping (Int) -> Int?, apply: @escaping (Int) -> String?) {
+    public init(title: String = "Keep notification history", days: Int, countOlder: @escaping (Int) -> Int?, apply: @escaping (Int) -> String?) {
+        self.title = title
         self.days = days
         self.countOlder = countOlder
         self.apply = apply
@@ -663,12 +626,12 @@ public final class NoticeHistoryWindow: NSWindow {
 
     public var body: some View {
         Group {
-            PDLine("Keep notification history", problem: problem) {
+            PDLine(title, problem: problem) {
                 HStack(spacing: 6) {
-                    TextField("Days to keep notification history", text: digits)
+                    TextField("\(title), in days", text: digits)
                         .labelsHidden().frame(width: 44).multilineTextAlignment(.trailing).focused($editing)
                         .onSubmit(commit)
-                    Stepper("Days to keep notification history", value: stepper, in: 1...365).labelsHidden()
+                    Stepper("\(title), in days", value: stepper, in: 1...365).labelsHidden()
                     Text(number == 1 ? "day" : "days")
                 }
                 .disabled(pending != nil)
