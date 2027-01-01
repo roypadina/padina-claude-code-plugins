@@ -25,6 +25,7 @@ only the account changes.
 | The user asks | Run |
 |---|---|
 | "which account am I on", "how much is left" | `"${SESSIONHOPPER_BIN:-sessionhopper}" status` (usage is what Claude Code's status line last reported per profile) |
+| "which login / e-mail is <profile>", "which ntfy topic" | `… status --show-private` (also on `profiles list` and `alerts status`; AgentsSessionHopper after 1.36.0, older ones show them always) |
 | "switch account", "move off this one" | `… switch` (moves when this turn ends: finish the step you are on, then end your turn) |
 | "move to <profile>" | `… switch <profile>` |
 | "move right now", even mid-work | `… switch --now` (restarts Claude Code at once; only on an explicit ask) |
@@ -44,6 +45,8 @@ only the account changes.
 
 ## Rules
 
+- **Login e-mails and the ntfy topic are private.** `status`, `profiles list` and `alerts status` leave them out: in `status --json`
+  `emails` is empty and `ntfyTopic` is missing, which does not mean signed out or not set up. Add `--show-private` only when the user asks for them.
 - **A move lands at the turn end.** Once a move is pending (a `[sessionhopper] This conversation moves
   to …` note says so), finish the current step, start no new subagents or background jobs, and end
   your turn. The session continues on the other account by itself.
