@@ -139,10 +139,10 @@ public struct NoticeLive {
     private let days: Int
     private let toolbarSearch: Binding<String>?
     private let shows: ((NoticeEntry) -> Bool)?
-    @State private var localSearch = ""
-    @State private var missedOnly = false
-    @State private var asksClear = false
-    @State private var clearing = false
+    @SwiftUI.State private var localSearch = ""
+    @SwiftUI.State private var missedOnly = false
+    @SwiftUI.State private var asksClear = false
+    @SwiftUI.State private var clearing = false
     @FocusState private var searchFocused: Bool
     @Environment(\.pdTheme) private var theme
     @Environment(\.calendar) private var calendar
@@ -328,7 +328,7 @@ private struct NoticeHistoryDay: Identifiable {
     let app: NoticeHistoryApp
     let groups: [NoticeHistoryDay]
     let matching: [NoticeEntry]
-    @State private var selection: UUID?
+    @SwiftUI.State private var selection: UUID?
     @FocusState private var listFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.calendar) private var calendar
@@ -615,9 +615,9 @@ public final class NoticeHistoryWindow: NSWindow {
     private let days: Int
     private let countOlder: (Int) -> Int?
     private let apply: (Int) -> String?
-    @State private var text: String
-    @State private var pending: NoticeDaysQuestion.Change?
-    @State private var problem = ""
+    @SwiftUI.State private var text: String
+    @SwiftUI.State private var pending: NoticeDaysQuestion.Change?
+    @SwiftUI.State private var problem = ""
     @FocusState private var editing: Bool
 
     public init(title: String = "Keep notification history", days: Int, countOlder: @escaping (Int) -> Int?, apply: @escaping (Int) -> String?) {
@@ -625,7 +625,7 @@ public final class NoticeHistoryWindow: NSWindow {
         self.days = days
         self.countOlder = countOlder
         self.apply = apply
-        _text = State(initialValue: String(days))
+        _text = SwiftUI.State(initialValue: String(days))
     }
 
     public var body: some View {

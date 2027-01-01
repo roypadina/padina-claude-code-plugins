@@ -10,6 +10,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## 2027-01-01
 
 ### Added
+- finalize-app-release 0.15.12: HistoryKit builds in an app that has its own type named State.
 - finalize-app-release 0.15.11: HistoryKit decides the direction of a message text by most of its letters, so a Hebrew message that starts with a Latin name also reads from the right.
 - finalize-app-release 0.15.10: the update feed of a Windows app carries the changes of the older versions too, so an app that missed some shows all of them.
 - finalize-app-release 0.15.9: HistoryKit shows a Hebrew or Arabic message text from the right.
