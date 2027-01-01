@@ -1,4 +1,4 @@
-# HistoryKit 1.2.0
+# HistoryKit 1.2.1
 
 A history of an app's notifications: one entry per notification with every step it went through, and the notification's own buttons, still working. Three files:
 
@@ -52,7 +52,7 @@ A value this version does not know is kept as it is and written back unchanged.
 
 ### How it ended
 
-Computed, never stored. The last step that says something counts; `phoneSent`, `phoneFailed`, `joined` and `interrupted` do not. A `shown` right after a `runFailed` is that failure being shown, so the entry stays failed.
+Computed, never stored. The last step that says something counts; `phoneSent`, `phoneFailed`, `joined` and `interrupted` do not. One exception: `interrupted`/`quit` right after a `snoozed` ends the snooze (the app that would have brought it back was closed), so the line says that and not "Back at …". A `shown` right after a `runFailed` is that failure being shown, so the entry stays failed.
 
 | Outcome | When | Card |
 |---|---|---|

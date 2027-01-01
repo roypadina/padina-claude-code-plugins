@@ -222,6 +222,11 @@ final class HistoryKitTests: XCTestCase {
             XCTAssertEqual(entries.map(\.id), [open.id, kept.id])
             XCTAssertEqual(entries[0].steps.map(\.what), [.shown, .interrupted])
             XCTAssertEqual(entries[1].steps.map(\.what), [.shown, .snoozed])
+            XCTAssertEqual(entries[1].outcome(showing: false), .snoozed(base + 30))
+            history.interruptOpen(where: { $0.id == kept.id }, now: base + 7)
+            let ended = try XCTUnwrap(history.loadNow().entries.last)
+            XCTAssertEqual(ended.outcome(showing: false), .quiet)
+            XCTAssertEqual(NoticeWords.pill(.quiet, step: ended.outcomeStep), "Interrupted: the app was closed")
         }
     }
 
