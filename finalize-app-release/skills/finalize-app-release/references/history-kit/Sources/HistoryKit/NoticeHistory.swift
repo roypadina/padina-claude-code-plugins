@@ -417,6 +417,7 @@ public final class NoticeHistory: @unchecked Sendable {
     private var needsCompaction = false
     private var header: [String: NoticeJSON] = [:]
     private var limited = false
+    private var impatientUntil = DispatchTime(uptimeNanoseconds: 0)
 
     private let clock = ISO8601DateFormatter()
     private let legacyClock = ISO8601DateFormatter()
@@ -437,7 +438,7 @@ public final class NoticeHistory: @unchecked Sendable {
         }
         decoder.dateDecodingStrategy = .custom { [weak self] decoder in
             let value = try decoder.singleValueContainer().decode(String.self)
-            guard let self, let date = self.clock.date(from: value) ?? self.legacyClock.date(from: value) else {
+            guard let self, let date = Self.date(value) ?? self.clock.date(from: value) ?? self.legacyClock.date(from: value) else {
                 throw Problem.read
             }
             return date
@@ -544,9 +545,16 @@ public final class NoticeHistory: @unchecked Sendable {
         }
     }
 
-    public func count(olderThanDays days: Int, now: Date = Date()) -> Int {
+    /// nil: the file could not be read, so nobody knows what a shorter time would delete.
+    public func count(olderThanDays days: Int, now: Date = Date()) -> Int? {
         let cutoff = Self.cutoff(days: days, now: now)
-        return loadNow().entries.lazy.filter { ($0.steps.last?.at ?? $0.orderDate) < cutoff }.count
+        // Not `loadNow`: an open page would take a change it has not shown yet for one it has.
+        return queue.sync {
+            try? locked {
+                try refreshIndex()
+                return entries.values.lazy.filter { ($0.steps.last?.at ?? $0.orderDate) < cutoff }.count
+            }
+        }
     }
 
     public func interruptOpen(where predicate: @escaping @Sendable (NoticeEntry) -> Bool, now: Date = Date()) {
@@ -698,6 +706,28 @@ public final class NoticeHistory: @unchecked Sendable {
         return aDate == bDate ? a.id.uuidString < b.id.uuidString : aDate > bDate
     }
 
+    /// "2027-01-01T15:30:00.123Z", the only form this file writes: ten times as fast as ISO8601DateFormatter, which takes the rest.
+    private static func date(_ text: String) -> Date? {
+        let c = Array(text.utf8)
+        guard c.count == 24, c[4] == 45, c[7] == 45, c[10] == 84, c[13] == 58, c[16] == 58, c[19] == 46, c[23] == 90 else { return nil }
+        func number(_ range: Range<Int>) -> Int? {
+            var n = 0
+            for i in range {
+                guard (48...57).contains(c[i]) else { return nil }
+                n = n * 10 + Int(c[i]) - 48
+            }
+            return n
+        }
+        guard let year = number(0..<4), let month = number(5..<7), let day = number(8..<10), let hour = number(11..<13),
+              let minute = number(14..<16), let second = number(17..<19), let milli = number(20..<23),
+              year > 0, (1...12).contains(month), (1...[31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]).contains(day),  // 29 February goes the slow way
+              hour < 24, minute < 60, second < 60 else { return nil }
+        // Days since 1970-01-01 in the Gregorian calendar, counting the year from March.
+        let y = month > 2 ? year : year - 1, m = (month + 9) % 12
+        let days = 365 * y + y / 4 - y / 100 + y / 400 + (153 * m + 2) / 5 + day - 719_469
+        return Date(timeIntervalSince1970: Double(((days * 24 + hour) * 60 + minute) * 60 + second) + Double(milli) / 1000)
+    }
+
     private static func cutoff(days: Int, now: Date) -> Date {
         now.addingTimeInterval(-Double(min(max(days, 1), 365)) * 86_400)
     }
@@ -732,9 +762,17 @@ public final class NoticeHistory: @unchecked Sendable {
         let fd = open(url.path + ".lock", O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0o600)
         guard fd >= 0 else { throw Problem.write }
         defer { close(fd) }
-        while flock(fd, LOCK_EX) != 0 {
-            guard errno == EINTR else { throw Problem.write }
+        // A stopped process can hold the lock for ever. The app and its command line must go on without it.
+        // After one wait in vain, the ones queued behind it do not wait again for half a minute.
+        let start = DispatchTime.now(), limit = start < impatientUntil ? start : start + .seconds(2)
+        while flock(fd, LOCK_EX | LOCK_NB) != 0 {
+            guard errno == EINTR || errno == EWOULDBLOCK, DispatchTime.now() < limit else {
+                if start >= impatientUntil { impatientUntil = .now() + .seconds(30) }
+                throw Problem.write
+            }
+            usleep(5_000)
         }
+        impatientUntil = DispatchTime(uptimeNanoseconds: 0)
         defer { flock(fd, LOCK_UN) }
         return try body()
     }

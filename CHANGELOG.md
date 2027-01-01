@@ -10,6 +10,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## 2027-01-01
 
 ### Added
+- finalize-app-release 0.15.5: HistoryKit reads nine times faster, never waits long for another process, and names the day of a longer snooze. UpdateKit can tell an app what happened to its update pop-up (`UpdateNotice.observer`), for the history.
 - finalize-app-release 0.15.4: Agent Reminders has a Windows version in the making, in the list of app pairs.
 - finalize-app-release 0.15.3: HistoryKit, two files for a Mac app that shows notifications: a history with every step of each notification, its own buttons still working, and a setting for how many days it is kept. The release check warns when an app's copy differs.
 - finalize-app-release 0.15.2: AgentPromptKit, one small file for apps with **Copy for Agent**, for Swift and C#. It keeps text from outside inside its quotes, takes secrets out and recognises sign-in codes. The release check warns when an app's copy differs.

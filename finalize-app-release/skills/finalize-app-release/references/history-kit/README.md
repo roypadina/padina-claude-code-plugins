@@ -77,7 +77,7 @@ By the last time it was shown or held back, newest first. Acting from the histor
 
 `notices.jsonl` in the app's support folder, mode 0600. First line `{"notices":1}` (with `"limited":true` once the number limit has removed entries), then one JSON object per line: `{"entry":{…}}` starts an entry (its first step inside), `{"id":"…","step":{…}}` adds one. Dates are ISO 8601 in UTC with milliseconds.
 
-- One lock file beside it (`notices.jsonl.lock`, `flock`), taken before the data file is opened, for every read that leads to a write and by every process. Without the lock nothing is written.
+- One lock file beside it (`notices.jsonl.lock`, `flock`), taken before the data file is opened, for every read that leads to a write and by every process. Waiting for it ends after two seconds (and for the next half minute nobody waits), and without the lock nothing is written.
 - Order between processes is the order they get the lock. Each app queues its own writes in order, so a Clear removes everything recorded before it. A step for an entry that is not in the file is dropped, so nothing comes back after a Clear or delete.
 - Clear, delete and trimming read the file under the lock and replace it by a temporary file (0600) in the same folder. They report failure; the user is told.
 - A line that cannot be read is skipped, a half last line is closed off before the next write. A newer first line: the file is left alone and the history says so. No first line at all: moved to `notices.broken.jsonl`, which Clear and the age limit remove too.

@@ -133,6 +133,36 @@ final class UpdatePreferencesTests: XCTestCase {
         XCTAssertEqual(value(["SUEnableAutomaticChecks": false]), "off")
     }
 
+    func testObserverReportsTheStoredVersionAndLaterDate() throws {
+        let suite = "update-observer-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let state = UpdateNoticeState(offer: UpdateOffer(version: "3.1", notes: "Example"))
+        defaults.set(try JSONEncoder().encode(state), forKey: "updates.notice")
+        let notice = UpdateNotice(name: "Example", theme: .init(),
+                                  releaseNotes: URL(string: "https://example.com")!, defaults: defaults)
+        var versions: [String] = []
+        var events: [UpdateNotice.Event] = []
+        notice.observer = { version, event in
+            versions.append(version)
+            events.append(event)
+        }
+        let earliest = Date().addingTimeInterval(UpdateChoice.day)
+        notice.snooze(for: UpdateChoice.day)
+        let latest = Date().addingTimeInterval(UpdateChoice.day)
+        notice.dismiss()
+        notice.showWhatsNew()  // Without an updater, nothing opened.
+        XCTAssertEqual(versions, ["3.1", "3.1"])
+        XCTAssertEqual(events.count, 2)
+        guard case .later(let until) = events.first else { return XCTFail("Expected Later") }
+        XCTAssertGreaterThanOrEqual(until, earliest)
+        XCTAssertLessThanOrEqual(until, latest)
+        XCTAssertEqual(events.last, .closed)
+        notice.observer = nil
+        notice.dismiss()
+        XCTAssertEqual(events.count, 2)
+    }
+
     func testSparkleDelegateSelectors() {
         let notice = UpdateNotice(name: "Example", theme: .init(), releaseNotes: URL(string: "https://example.com")!)
         for selector in [

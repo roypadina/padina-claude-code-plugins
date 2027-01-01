@@ -225,6 +225,44 @@ final class HistoryKitTests: XCTestCase {
         }
     }
 
+    func testAHeldLockEndsTheWait() throws {
+        try inFolder { url in
+            let history = NoticeHistory(url: url)
+            let entry = notice("Kept")
+            history.beginNow(entry)
+            let fd = open(url.path + ".lock", O_RDWR)
+            XCTAssertEqual(flock(fd, LOCK_EX), 0)
+            let start = Date()
+            for _ in 0..<20 { history.stepNow(entry.id, NoticeStep(what: .acted, who: .you)) }
+            XCTAssertNil(history.count(olderThanDays: 1))
+            XCTAssertLessThan(Date().timeIntervalSince(start), 10)
+            close(fd)
+            XCTAssertEqual(history.loadNow().entries, [entry])
+        }
+    }
+
+    func testCountingLeavesAnUnseenChangeUnseen() throws {
+        try inFolder { url in
+            let page = NoticeHistory(url: url), other = NoticeHistory(url: url)
+            page.beginNow(notice("First"))
+            _ = page.loadNow()
+            other.beginNow(notice("Second"))
+            XCTAssertEqual(page.count(olderThanDays: 1, now: base + 2 * 86_400), 2)
+            XCTAssertTrue(page.changedOnDisk())
+        }
+    }
+
+    func testTimesSurviveEveryDayOfALeapYear() throws {
+        try inFolder { url in
+            let entries = (0..<1_500).map { notice("\($0)", at: base + Double($0) * 86_400 + Double($0 * 37 % 86_400) + Double($0 % 1_000) / 1_000) }
+            try NoticeHistory(url: url).restore(entries)
+            let loaded = Dictionary(uniqueKeysWithValues: NoticeHistory(url: url).loadNow().entries.map { ($0.id, $0.steps[0].at) })
+            for entry in entries {
+                XCTAssertEqual(loaded[entry.id]?.timeIntervalSince(entry.steps[0].at) ?? 1, 0, accuracy: 0.0005, entry.title)
+            }
+        }
+    }
+
     func testPermissionFailureIsReportedByEdits() throws {
         guard geteuid() != 0 else { throw XCTSkip("Requires a user subject to directory permissions") }
         try inFolder { url in

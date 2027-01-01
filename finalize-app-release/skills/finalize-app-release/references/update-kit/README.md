@@ -22,6 +22,8 @@ Update scheduling, a small update pop-up, and an Updates settings group for apps
 5. Report the choice in the anonymous usage settings, if the app has them: `"updateChecks": UpdatePreferences.usageValue(info:defaults:)`.
 6. Embed Markdown in the appcast description (`sparkle:format="markdown"`), starting with the offered version's `## [X.Y.Z]` heading and including all older version sections. The notes in Sparkle's window show the versions newer than the running version, through the offered version. Legacy descriptions are read in full. Include the changelog in the app bundle if it also uses GuideKit.
 
+An app with a notification history (`references/history-kit`) sets `notice.observer` before the updater starts: it gets the version and what happened to the pop-up (`shown`, `later(until:)`, `closed`, `openedWhatsNew`). Without it nothing changes.
+
 ## What stays in the app's Updates.swift
 
 - Creating, starting and retaining the Sparkle controller, the app's delegate, and the kit instance. Keep any feed selection, appcast parameters, version display logic and menu wiring.
