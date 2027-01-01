@@ -10,6 +10,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## 2027-01-01
 
 ### Added
+- finalize-app-release 0.15.9: HistoryKit shows a Hebrew or Arabic message text from the right.
 - finalize-app-release 0.15.8: HistoryKit no longer says "Back at …" for a snoozed notification when the app was closed meanwhile.
 - finalize-app-release 0.15.7: HistoryKit's timeline is a file of its own, for an app that has its own list of notifications. Its page can show a part of the history and scrolls to an entry opened from elsewhere.
 - finalize-app-release 0.15.6: HistoryKit has its own small window for apps without a main window, its counts follow the search, and its buttons stay true while the window is open.

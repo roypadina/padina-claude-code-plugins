@@ -486,6 +486,8 @@ private struct NoticeHistoryDay: Identifiable {
             if let text = entry.text {
                 Text(verbatim: text).font(PDType.font(13)).foregroundStyle(theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .environment(\.layoutDirection, NoticeWords.isRightToLeft(text) ? .rightToLeft : .leftToRight)
             }
             if !live.buttons.isEmpty || live.why != nil {
                 buttons(live, outcome: outcome)
