@@ -142,6 +142,18 @@ def changelog(repo, version, dry=False):
     return notes
 
 
+def history(repo, version, limit=30_000):
+    """CHANGELOG.md from this version on. An app that missed some versions shows the news of all of them.
+    Whole versions only, and no more than fits: the proof run gets the feed as a workflow input, and GitHub allows 65,535 characters there."""
+    found = re.search(rf"^## \[?v?{re.escape(version)}\]?(?=[ \n]).*", (repo / "CHANGELOG.md").read_text(), re.MULTILINE | re.DOTALL)
+    text = ""
+    for section in re.split(r"(?=^## )", found[0], flags=re.MULTILINE) if found else []:
+        if len(escape(text + section).encode()) > limit:
+            break
+        text += section
+    return text.strip()
+
+
 def plain(notes):
     """The update window shows plain text."""
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", notes)
@@ -189,11 +201,13 @@ def is_signed(path, signature, public_key):
 
 # ---------- the feed ----------
 
-def make_feed(app, build, signature, notes):
+def make_feed(app, build, signature, notes, history=""):
     address = f"https://github.com/{app['repo']}/releases/download/v{app['version']}/{build['file']}"
     return (f'<?xml version="1.0" encoding="utf-8"?>\n<rss version="2.0" xmlns:sparkle="{SPARKLE}" xmlns:kit="{KIT}">\n  <channel>\n'
             f'    <title>{escape(app["name"])}</title>\n    <item kit:app={quoteattr(app["slug"])}>\n      <title>{app["version"]}</title>\n'
             f'      <description><![CDATA[{plain(notes)}]]></description>\n'
+            # Apps from before this element read only the description.
+            + (f'      <kit:changelog>{escape(history)}</kit:changelog>\n' if history else '') +
             f'      <enclosure url={quoteattr(address)} length="{build["length"]}" type="application/octet-stream"\n'
             f'                 sparkle:version="{app["version"]}" sparkle:edSignature="{signature}" />\n    </item>\n  </channel>\n</rss>\n')
 
@@ -511,7 +525,8 @@ def main():
     download(github, run_id, folder)
     built = check_build(app, commit, folder, public_key)
 
-    (folder / FEED).write_text(make_feed(app, built, sign(folder / built["file"], key["account"], options.test_key), notes), encoding="utf-8")
+    (folder / FEED).write_text(make_feed(app, built, sign(folder / built["file"], key["account"], options.test_key), notes,
+                                          "" if options.sample else history(app["dir"], app["version"])), encoding="utf-8")
     (folder / SIGNATURE).write_text(sign(folder / FEED, key["account"], options.test_key))
     result = verify(folder, app["repo"], public_key, app["slug"], app["version"])
     need(result["sha256"] == built["sha256"], "the signed setup is not the one the build made")

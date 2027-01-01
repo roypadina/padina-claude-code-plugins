@@ -128,7 +128,7 @@ class WinRelease(unittest.TestCase):
         wr.check_build(app, "c" * 40, self.folder, self.public["right"])
         notes = wr.changelog(self.repo, "1.2.0")
         signature = wr.sign(self.folder / SETUP, None, self.keys / key)
-        (self.folder / wr.FEED).write_text(wr.make_feed(app, built, signature, notes))
+        (self.folder / wr.FEED).write_text(wr.make_feed(app, built, signature, notes, wr.history(self.repo, "1.2.0")))
         (self.folder / wr.SIGNATURE).write_text(wr.sign(self.folder / wr.FEED, None, self.keys / key))
         return app
 
@@ -162,6 +162,17 @@ class WinRelease(unittest.TestCase):
         for bad in "1.2.0-beta", "1.2", "v1.2.0", "1.2.0+4":
             self.version(bad)
             self.refused("could never update again", self.app)
+
+    def test_the_feed_has_the_news_of_every_version(self):
+        self.release()
+        item = wr.ET.parse(self.folder / wr.FEED).find("channel/item")
+        words = item.find(f"{{{wr.KIT}}}changelog").text
+        self.assertTrue(words.startswith("## [1.2.0] - 2026-12-28") and words.endswith("## [1.1.0]\n- Old."), words)
+        self.assertIn("(https://example.com) & <name>", words)
+        self.assertNotIn("Old", item.find("description").text)
+        self.assertEqual("", wr.history(self.repo, "1.3.0"))
+        self.assertNotIn("1.1.0", wr.history(self.repo, "1.2.0", limit=len(words.encode())))
+        self.assertNotIn("changelog", wr.make_feed(self.app(), {"file": SETUP, "length": 1}, "x", "- a"))
 
     def test_the_support_card_is_never_announced(self):
         self.write("CHANGELOG.md", "## [1.2.0]\n- The support card waits.\n")

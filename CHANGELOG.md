@@ -10,6 +10,7 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 ## 2027-01-01
 
 ### Added
+- finalize-app-release 0.15.10: the update feed of a Windows app carries the changes of the older versions too, so an app that missed some shows all of them.
 - finalize-app-release 0.15.9: HistoryKit shows a Hebrew or Arabic message text from the right.
 - finalize-app-release 0.15.8: HistoryKit no longer says "Back at …" for a snoozed notification when the app was closed meanwhile.
 - finalize-app-release 0.15.7: HistoryKit's timeline is a file of its own, for an app that has its own list of notifications. Its page can show a part of the history and scrolls to an entry opened from elsewhere.
