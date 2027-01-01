@@ -664,6 +664,15 @@
       "step": {
         "at": "2027-01-01T10:00:00.000Z",
         "what": "interrupted",
+        "who": "you",
+        "code": "refused"
+      },
+      "sentence": "Your click did nothing: it had changed"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "interrupted",
         "who": "app",
         "code": "future"
       },

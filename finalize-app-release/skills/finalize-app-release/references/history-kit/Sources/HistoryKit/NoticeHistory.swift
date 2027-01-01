@@ -264,7 +264,12 @@ public enum NoticeWords {
         case .phoneSent: return "Sent to your phone"
         case .phoneFailed: return "Could not send to your phone"
         case .phoneAnswered: return "Answered on your phone"
-        case .interrupted: return step.code == "quit" ? "Interrupted: the app was closed" : "Interrupted"
+        case .interrupted:
+            switch step.code {
+            case "quit": return "Interrupted: the app was closed"
+            case "refused": return "Your click did nothing: it had changed"
+            default: return "Interrupted"
+            }
         default: return "Notification updated"
         }
     }

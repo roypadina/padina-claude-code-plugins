@@ -1,4 +1,4 @@
-# HistoryKit 1.0.0
+# HistoryKit 1.1.0
 
 A history of an app's notifications: one entry per notification with every step it went through, and the notification's own buttons, still working. Two files:
 
@@ -8,6 +8,8 @@ A history of an app's notifications: one entry per notification with every step 
 | [NoticeHistoryView.swift](Sources/HistoryKit/NoticeHistoryView.swift) | the app target | the file above, PadinaDesignSystem 0.1.6 or newer |
 
 Copy both unchanged; `release-state.sh` warns when a copy differs. When they are in different targets, the app target needs one line of its own in any file: `@_exported import <SharedTarget>`. Worked example: Agent Reminders (`ReminderNotices.swift`, `HistoryPage.swift`).
+
+An app without a main window keeps one `NoticeHistoryWindow(NoticeHistoryPage(feed: …, app: …, days: …).<its look>)` and shows it the way it shows its other windows (`AccessoryWindows`). It opens from the menu with ⌘Y.
 
 The history **only listens**. Recording never throws, never waits and returns nothing, and no code decides anything from it. Pop-ups stay as they are.
 
@@ -41,7 +43,7 @@ One notification, from the first time it is shown, held back or run by itself un
 
 A step says what the app saw and no more: `phoneSent` is not "received", `runStarted` is not "finished". A closed notification is not "read".
 
-Codes the kit has sentences for: `notShown`: `paused`, `muted`, `off`, `expired`, `snoozed`. `acted`: `opened`, `done`, `copied`, `reopened`, `undone`. `runStarted`: `resume`, `new`, `command`. `runFailed`: `folder`, `session`, `launcher`, `exit`. `agentMark`: `seen`, `done`. `replaced`: `newer`, `nextTime`. `resolved`: `elsewhere`, `merged`, `rescheduled`. `interrupted`: `quit`. Everything else is the app's: it gives the sentence (`NoticeHistoryApp.words`), and without one the kit falls back to the sentence for the `what` alone.
+Codes the kit has sentences for: `notShown`: `paused`, `muted`, `off`, `expired`, `snoozed`. `acted`: `opened`, `done`, `copied`, `reopened`, `undone`. `runStarted`: `resume`, `new`, `command`. `runFailed`: `folder`, `session`, `launcher`, `exit`. `agentMark`: `seen`, `done`. `replaced`: `newer`, `nextTime`. `resolved`: `elsewhere`, `merged`, `rescheduled`. `interrupted`: `quit`, `refused` (a click that did nothing, because the thing had changed). Everything else is the app's: it gives the sentence (`NoticeHistoryApp.words`), and without one the kit falls back to the sentence for the `what` alone.
 
 A value this version does not know is kept as it is and written back unchanged.
 

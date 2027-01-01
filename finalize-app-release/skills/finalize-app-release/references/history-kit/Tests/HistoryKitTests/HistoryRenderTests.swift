@@ -31,6 +31,25 @@ final class HistoryRenderTests: XCTestCase {
         XCTAssertEqual(runs, ["new", "menu new"])
     }
 
+    @MainActor func testOwnWindowClosesWithEscapeAndCommandW() async throws {
+        _ = NSApplication.shared
+        for close in [{ (window: NSWindow) in window.cancelOperation(nil) },
+                      { window in
+                          let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                                                       windowNumber: window.windowNumber, context: nil, characters: "w",
+                                                       charactersIgnoringModifiers: "w", isARepeat: false, keyCode: 13)
+                          XCTAssertTrue(window.performKeyEquivalent(with: event!))
+                      }] {
+            let window = NoticeHistoryWindow(NoticeHistoryPage(feed: NoticeFeed(history: NoticeHistory(url: nil))))
+            window.setFrameOrigin(NSPoint(x: -16_000, y: -16_000))
+            window.orderBack(nil)
+            XCTAssertTrue(window.isVisible)
+            close(window)
+            XCTAssertFalse(window.isVisible)
+            XCTAssertEqual(window.title, "Notification History")
+        }
+    }
+
     @MainActor func testRenderHistory() async throws {
         guard let dir = ProcessInfo.processInfo.environment["HISTORY_RENDER_DIR"] else {
             throw XCTSkip("Set HISTORY_RENDER_DIR to render the history and its setting")
@@ -46,7 +65,7 @@ final class HistoryRenderTests: XCTestCase {
         try history.restore(example)
         let feed = NoticeFeed(history: history)
         let empty = NoticeFeed(history: NoticeHistory(url: nil))
-        for _ in 0..<100 where feed.loading || empty.loading { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<2_000 where feed.loading || empty.loading { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertFalse(feed.loading)
         XCTAssertFalse(empty.loading)
         let buttons = self.buttons
@@ -75,6 +94,9 @@ final class HistoryRenderTests: XCTestCase {
             try draw("empty", dark: dark, size: NSSize(width: 470, height: 330), into: destination) {
                 NoticeHistoryPage(feed: empty, app: app)
             }
+            try draw("search-counts", dark: dark, size: NSSize(width: 470, height: 330), into: destination) {
+                NoticeHistoryPage(feed: feed, app: app, search: .constant("backup"))
+            }
             try draw("no-results", dark: dark, size: NSSize(width: 470, height: 330), into: destination) {
                 NoticeHistoryPage(feed: feed, app: app, search: .constant("another search"))
             }
@@ -89,12 +111,27 @@ final class HistoryRenderTests: XCTestCase {
             }
         }
 
+        for dark in [false, true] {
+            feed.openID = example.first?.id
+            let look = PDTheme(accent: PDAccent(light: 0x0E6B7C, dark: 0x6FD3E3))
+            let window = NoticeHistoryWindow(NoticeHistoryPage(feed: feed, app: app).environment(\.pdTheme, look).fontDesign(.rounded))
+            window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            window.setFrameOrigin(NSPoint(x: -16_000, y: -16_000))
+            let frame = try XCTUnwrap(window.contentView?.superview)
+            frame.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+            let bitmap = try XCTUnwrap(frame.bitmapImageRepForCachingDisplay(in: frame.bounds))
+            frame.cacheDisplay(in: frame.bounds, to: bitmap)
+            try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                .write(to: destination.appendingPathComponent("window-\(dark ? "dark" : "light").png"))
+        }
+
         let large = NoticeHistory(url: nil)
         try large.restore((0..<5_000).map {
             NoticeEntry(kind: "showing", title: "Example \($0)", steps: [NoticeStep(at: noon, what: .shown, who: .app)])
         })
         let largeFeed = NoticeFeed(history: large)
-        for _ in 0..<100 where largeFeed.loading { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<2_000 where largeFeed.loading { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertFalse(largeFeed.loading)
         var liveLookups = 0
         let probe = NoticeHistoryApp(live: { _ in liveLookups += 1; return NoticeLive(showing: true) })

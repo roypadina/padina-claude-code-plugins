@@ -117,6 +117,9 @@ public struct NoticeLive {
         }
     }
 
+    /// Time alone can take a button away (a meeting ends).
+    fileprivate func refreshLive() { revision &+= 1 }
+
     public func clear() async {
         clearProblem = nil
         do {
@@ -188,12 +191,18 @@ public struct NoticeLive {
         .onAppear {
             if feed.history.changedOnDisk() { feed.reload() }
         }
+        .task {
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(30)) } catch { return }
+                feed.refreshLive()
+            }
+        }
     }
 
     private var contents: some View {
-        let entries = feed.loaded.entries
+        let entries = filtered(feed.loaded.entries)
         let missed = entries.filter { $0.outcome(showing: false) == .missed }
-        let matching = filtered(missedOnly ? missed : entries)
+        let matching = missedOnly ? missed : entries
         let groups = grouped(matching)
         return VStack(spacing: 0) {
             filters(all: entries.count, missed: missed.count)
@@ -209,8 +218,7 @@ public struct NoticeLive {
                         .frame(maxHeight: .infinity)
                 }
             } else {
-                NoticeHistoryList(feed: feed, app: app, groups: groups, matching: matching,
-                                  search: toolbarSearch == nil ? { searchFocused = true } : nil)
+                NoticeHistoryList(feed: feed, app: app, groups: groups, matching: matching)
             }
             if !matching.isEmpty { footer }
         }
@@ -252,6 +260,9 @@ public struct NoticeLive {
                 }
                 .padding(.horizontal, 10).frame(height: 27).background(shape.fill(theme.soft))
                 .overlay(shape.strokeBorder(theme.stroke, lineWidth: 1).allowsHitTesting(false))
+                .background {  // Command-F wherever the focus is
+                    Button("Search history") { searchFocused = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true)
+                }
             }
             HStack(spacing: PDSpace.gap) {
                 Button { missedOnly = false } label: { PDChip("All", count: all, chosen: !missedOnly) }.buttonStyle(.plain)
@@ -297,7 +308,6 @@ private struct NoticeHistoryDay: Identifiable {
     let app: NoticeHistoryApp
     let groups: [NoticeHistoryDay]
     let matching: [NoticeEntry]
-    let search: (() -> Void)?
     @State private var selection: UUID?
     @FocusState private var listFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -327,12 +337,7 @@ private struct NoticeHistoryDay: Identifiable {
                 .padding(.horizontal, PDSpace.card).padding(.bottom, 12)
             }
             .focusable().focusEffectDisabled().focused($listFocused).defaultFocus($listFocused, true)
-            .onKeyPress(keys: [.upArrow, .downArrow, .home, .end, .space, .return, .escape, "f"], phases: [.down, .repeat]) { event in
-                if event.key == "f" {
-                    guard event.modifiers.contains(.command), let search else { return .ignored }
-                    search()
-                    return .handled
-                }
+            .onKeyPress(keys: [.upArrow, .downArrow, .home, .end, .space, .return, .escape], phases: [.down, .repeat]) { event in
                 guard listFocused else { return .ignored }
                 let index = matching.firstIndex { $0.id == selection }
                 switch event.key {
@@ -607,6 +612,36 @@ private struct NoticeTimeline: View {
                 .accessibilityElement(children: .ignore).accessibilityLabel("\(time). \(sentence)")
             }
         }
+    }
+}
+
+/// The history's own window, for an app without a main window. The app keeps one and shows it the way it shows its others
+/// (`AccessoryWindows`); the content is its `NoticeHistoryPage` with its own look.
+public final class NoticeHistoryWindow: NSWindow {
+    public convenience init(title: String = "Notification History", _ content: some View) {
+        let size = NSSize(width: 510, height: 680)
+        self.init(contentRect: NSRect(origin: .zero, size: size),
+                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        self.title = title
+        titlebarAppearsTransparent = true  // the page's own colour, up to the top
+        isReleasedWhenClosed = false
+        contentViewController = NSHostingController(rootView: content)
+        setContentSize(size)
+        contentMinSize = NSSize(width: 400, height: 320)
+        center()
+        setFrameAutosaveName("NotificationHistory")
+    }
+
+    /// Esc, when the page has no open card to close.
+    public override func cancelOperation(_ sender: Any?) { performClose(sender) }
+
+    /// A menu-bar app has often no Close command.
+    public override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if super.performKeyEquivalent(with: event) { return true }
+        guard event.modifierFlags.intersection([.command, .shift, .control, .option]) == .command,
+              event.characters?.lowercased() == "w" else { return false }
+        performClose(nil)
+        return true
     }
 }
 
