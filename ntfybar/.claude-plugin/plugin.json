@@ -1,6 +1,6 @@
 {
   "name": "ntfybar",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Teaches Claude and Codex the ntfybar command: see how NtfyBar is doing, change its settings, mute and pause, prepare rules, and send to the ntfy topics the user opened for it.",
   "author": {
     "name": "Roy Padina",

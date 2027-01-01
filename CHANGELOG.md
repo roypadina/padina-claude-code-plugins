@@ -7,6 +7,12 @@ version is in its `.claude-plugin/plugin.json`). Format follows
 
 ## [Unreleased]
 
+## 2027-01-01
+
+### Added
+- finalize-app-release 0.15.2: AgentPromptKit, one small file for apps with **Copy for Agent**, for Swift and C#. It keeps text from outside inside its quotes, takes secrets out and recognises sign-in codes. The release check warns when an app's copy differs.
+- ntfybar 0.1.1, agents-monitor 0.1.1, agents-session-hopper 0.6.1: what to do when the user pastes a text from the app's **Copy for Agent** button.
+
 ## 2026-12-31
 
 ### Added

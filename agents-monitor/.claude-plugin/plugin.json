@@ -1,6 +1,6 @@
 {
   "name": "agents-monitor",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Teaches Claude and Codex to use Agents Monitor's command line: which account has room left, limits and history, and changes to its accounts, alerts and settings.",
   "author": {
     "name": "Roy Padina",

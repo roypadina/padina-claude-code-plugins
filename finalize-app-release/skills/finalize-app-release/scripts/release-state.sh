@@ -660,6 +660,9 @@ if [ -n "$UPDATE_KIT" ]; then
   [ -n "$GC" ] || kit_drift updates update Changelog.swift yes UpdateKit
 fi
 
+# Copy for Agent (references/agent-prompt-kit): only apps that have it.
+[ -z "$(kit_paths AgentPromptText.swift)" ] || kit_drift "Copy for Agent" agent-prompt AgentPromptText.swift yes AgentPromptKit
+
 # ---------- usage settings: the daily usage report's settings snapshot vs the relay's allow-list (SKILL § B6a) ----------
 # Apps with the feedback kit send `usageSettings()` / `UsageSettings.snapshot` once a day. The relay (app-feedback-relay,
 # KV app:<slug>) rejects the WHOLE report when one key is not on its list, so a key shipped before `bin/add-app` loses
