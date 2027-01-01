@@ -6,3 +6,4 @@ PullPing PullPing-Windows
 agents-messager agents-messager-windows
 NtfyBar NtfyBar-Windows
 maccyplus MaccyPlus-Windows
+AgentReminders AgentReminders-Windows
