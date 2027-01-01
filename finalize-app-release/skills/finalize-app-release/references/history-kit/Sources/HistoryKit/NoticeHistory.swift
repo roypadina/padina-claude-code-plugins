@@ -292,10 +292,15 @@ public enum NoticeWords {
         }
     }
 
-    /// By the first letter, as a message view does it: Hebrew and Arabic start at the right.
+    /// By most of the letters, not the first one: a Hebrew message often starts with a Latin name ("HOT: החשבונית…").
     public static func isRightToLeft(_ text: String) -> Bool {
-        guard let first = text.unicodeScalars.first(where: { $0.properties.isAlphabetic }) else { return false }
-        return (0x0590...0x08FF).contains(first.value) || (0xFB1D...0xFDFF).contains(first.value) || (0xFE70...0xFEFF).contains(first.value)
+        var balance = 0, first = 0   // one step right or left for each letter
+        for scalar in text.unicodeScalars where scalar.properties.isAlphabetic {
+            let right = (0x0590...0x08FF).contains(scalar.value) || (0xFB1D...0xFDFF).contains(scalar.value) || (0xFE70...0xFEFF).contains(scalar.value)
+            balance += right ? 1 : -1
+            if first == 0 { first = balance }
+        }
+        return balance == 0 ? first > 0 : balance > 0
     }
 
     public static func time(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {

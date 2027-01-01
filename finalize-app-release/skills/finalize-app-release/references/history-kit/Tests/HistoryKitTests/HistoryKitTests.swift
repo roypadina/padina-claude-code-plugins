@@ -231,8 +231,8 @@ final class HistoryKitTests: XCTestCase {
     }
 
     func testHebrewAndArabicTextStartsAtTheRight() {
-        XCTAssertEqual(["שלום Dana", "12:30 פגישה", "مرحبا", "Hello שלום", "123", ""].map(NoticeWords.isRightToLeft),
-                       [true, true, true, false, false, false])
+        XCTAssertEqual(["שלום Dana", "12:30 פגישה", "مرحبا", "Hello שלום", "HOT: החשבונית", "123", ""].map(NoticeWords.isRightToLeft),
+                       [true, true, true, false, true, false, false])
     }
 
     func testAHeldLockEndsTheWait() throws {

@@ -1,4 +1,4 @@
-# HistoryKit 1.2.2
+# HistoryKit 1.2.3
 
 A history of an app's notifications: one entry per notification with every step it went through, and the notification's own buttons, still working. Three files:
 
