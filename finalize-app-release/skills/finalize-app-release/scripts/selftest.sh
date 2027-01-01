@@ -69,6 +69,23 @@ out=$(kitstate); has "updates only: panel drift" '^WARN +updates: kit drift in U
 printf '\n// drift\n' >> "$demo/Changelog.swift"
 out=$(kitstate); has "updates only: changelog drift" '^WARN +updates: kit drift in Changelog.swift'
 
+history="$here/../references/history-kit/Sources/HistoryKit"
+mkdir -p "$w/apps/History"; demo="$w/apps/History"
+git init -q "$demo"; touch "$demo/Package.swift"
+git -C "$demo" remote add origin "$w/roypadina/History.git"
+out=$(kitstate); hasnt "no history: no history check" '^GAP +notification history:'
+cp "$history/NoticeHistory.swift" "$demo/"
+out=$(kitstate); has "history core only: missing view" '^GAP +notification history: NoticeHistoryView.swift missing'
+git -C "$demo" rm -q -f NoticeHistory.swift
+cp "$history/NoticeHistoryView.swift" "$demo/"
+out=$(kitstate); has "history view only: missing core" '^GAP +notification history: NoticeHistory.swift missing'
+cp "$history/NoticeHistory.swift" "$demo/"
+out=$(kitstate); hasnt "history: canonical files" 'kit drift|^GAP +notification history:'
+printf '\n// drift\n' >> "$demo/NoticeHistory.swift"
+printf '\n// drift\n' >> "$demo/NoticeHistoryView.swift"
+out=$(kitstate); has "history: core drift" '^WARN +notification history: kit drift in NoticeHistory.swift'
+has "history: view drift" '^WARN +notification history: kit drift in NoticeHistoryView.swift'
+
 git -C "$wa" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m x
 out=$(wstate 1.2.0)
 has   "Windows repo is recognised"      '^OK +repo: Harbor 1\.2\.0 \(harbor-windows\)'

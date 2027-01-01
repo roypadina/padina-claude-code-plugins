@@ -1,0 +1,181 @@
+#if os(macOS)
+import AppKit
+import PadinaDesignSystem
+import SwiftUI
+import XCTest
+@testable import HistoryKit
+
+final class HistoryRenderTests: XCTestCase {
+    @MainActor func testLiveActionsAreRevalidated() async {
+        let entry = NoticeEntry(kind: "review", title: "Fictional review")
+        var state = "old"
+        var runs: [String] = []
+        let app = NoticeHistoryApp(live: { _ in
+            guard state != "removed" else { return NoticeLive(why: "The request moved on.") }
+            return NoticeLive(buttons: [
+                NoticeButton(id: "open", title: "Open", disabled: state == "disabled") { runs.append(state) },
+                NoticeButton(id: "snooze", title: "Snooze", menu: [
+                    .init(id: state, title: "An hour") { runs.append("menu \(state)") }
+                ])
+            ])
+        })
+        let previous = app.live(entry).buttons
+        state = "new"
+        XCTAssertTrue(app.invoke(previous[0].id, for: entry))
+        XCTAssertFalse(app.invoke(previous[1].id, item: "old", for: entry))
+        XCTAssertTrue(app.invoke(previous[1].id, item: "new", for: entry))
+        state = "disabled"
+        XCTAssertFalse(app.invoke(previous[0].id, for: entry))
+        state = "removed"
+        XCTAssertFalse(app.invoke(previous[0].id, for: entry))
+        XCTAssertEqual(runs, ["new", "menu new"])
+    }
+
+    @MainActor func testRenderHistory() async throws {
+        guard let dir = ProcessInfo.processInfo.environment["HISTORY_RENDER_DIR"] else {
+            throw XCTSkip("Set HISTORY_RENDER_DIR to render the history and its setting")
+        }
+        let destination = URL(fileURLWithPath: dir, isDirectory: true)
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        _ = NSApplication.shared
+        NSApp.setActivationPolicy(.prohibited)
+        let calendar = Calendar.current
+        let noon = calendar.startOfDay(for: Date()).addingTimeInterval(12 * 3600)
+        let example = examples(noon: noon)
+        let history = NoticeHistory(url: nil)
+        try history.restore(example)
+        let feed = NoticeFeed(history: history)
+        let empty = NoticeFeed(history: NoticeHistory(url: nil))
+        for _ in 0..<100 where feed.loading || empty.loading { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertFalse(feed.loading)
+        XCTAssertFalse(empty.loading)
+        let buttons = self.buttons
+        let app = NoticeHistoryApp(live: { entry in
+            switch entry.kind {
+            case "showing": return NoticeLive(buttons: buttons, showing: true)
+            case "missed": return NoticeLive(buttons: buttons)
+            case "failed": return NoticeLive(buttons: Array(buttons.prefix(1)), why: "The original session is still available.", currentFailure: true)
+            default: return NoticeLive()
+            }
+        }, icon: { ["failed": "exclamationmark", "snoozed": "moon.zzz", "handled": "checkmark"][$0].map { PDIcon($0) } ?? "bell" })
+
+        for dark in [false, true] {
+            feed.openID = nil
+            try draw("all-outcomes", dark: dark, size: NSSize(width: 550, height: 730), into: destination) {
+                NoticeHistoryPage(feed: feed, app: app)
+            }
+            feed.openID = example.first?.id
+            try draw("open-card", dark: dark, size: NSSize(width: 550, height: 830), into: destination) {
+                NoticeHistoryPage(feed: feed, app: app)
+            }
+            feed.openID = example.first { $0.kind == "failed" }?.id
+            try draw("failed-card", dark: dark, size: NSSize(width: 550, height: 830), into: destination) {
+                NoticeHistoryPage(feed: feed, app: app)
+            }
+            try draw("empty", dark: dark, size: NSSize(width: 470, height: 330), into: destination) {
+                NoticeHistoryPage(feed: empty, app: app)
+            }
+            try draw("no-results", dark: dark, size: NSSize(width: 470, height: 330), into: destination) {
+                NoticeHistoryPage(feed: feed, app: app, search: .constant("another search"))
+            }
+            try draw("days-question", dark: dark, size: NSSize(width: 630, height: 155), into: destination) {
+                PDPane(scrolls: false) {
+                    PDGroup("Notification History") {
+                        NoticeDaysSetting(days: 7, countOlder: { _ in 3 }, apply: { _ in nil })
+                        NoticeDaysQuestion(change: .init(days: 3, count: 3), cancel: {}, confirm: {})
+                    }
+                    .padding(.top, 12)
+                }
+            }
+        }
+
+        let large = NoticeHistory(url: nil)
+        try large.restore((0..<5_000).map {
+            NoticeEntry(kind: "showing", title: "Example \($0)", steps: [NoticeStep(at: noon, what: .shown, who: .app)])
+        })
+        let largeFeed = NoticeFeed(history: large)
+        for _ in 0..<100 where largeFeed.loading { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertFalse(largeFeed.loading)
+        var liveLookups = 0
+        let probe = NoticeHistoryApp(live: { _ in liveLookups += 1; return NoticeLive(showing: true) })
+        _ = try snapshot(dark: false, size: NSSize(width: 470, height: 400)) {
+            NoticeHistoryPage(feed: largeFeed, app: probe)
+        }
+        XCTAssertGreaterThan(liveLookups, 0)
+        XCTAssertLessThan(liveLookups, 100, "Offscreen cards should not ask for live actions")
+    }
+
+    @MainActor private var buttons: [NoticeButton] {
+        [
+            NoticeButton(id: "resume", title: "Resume Session", symbol: "play.fill", prominent: true, run: {}),
+            NoticeButton(id: "open", title: "Open", symbol: "arrow.up.right.square", run: {}),
+            NoticeButton(id: "snooze", title: "Snooze", symbol: "moon.zzz", menu: [.init(id: "hour", title: "1 hour", run: {})]),
+            NoticeButton(id: "copy", title: "Copy for Agent", symbol: "doc.on.doc", run: {})
+        ]
+    }
+
+    private func examples(noon: Date) -> [NoticeEntry] {
+        func step(_ offset: TimeInterval, _ what: NoticeStep.What, _ who: NoticeStep.Who = .app,
+                  code: String? = nil, name: String? = nil, until: Date? = nil) -> NoticeStep {
+            NoticeStep(at: noon + offset, what: what, who: who, code: code, name: name, until: until)
+        }
+        func card(_ kind: String, _ title: String, _ place: String, _ steps: [NoticeStep]) -> NoticeEntry {
+            NoticeEntry(kind: kind, title: title, place: place, steps: steps)
+        }
+        return [
+            card("showing", "Review the export soak results", "Remind me · deploy-soak",
+                 [step(-86_400, .shown), step(3600, .snoozed, .you, until: noon + 7200), step(7200, .shownAgain)]),
+            card("missed", "Check the backup report", "Weekend checks", [step(5400, .shown), step(5420, .timedOut)]),
+            card("snoozed", "Check drawings before sending", "Design draft",
+                 [step(3600, .shown), step(3900, .snoozed, .you, until: noon + 7500)]),
+            card("failed", "Resume the release notes session", "Remind me · draft-release",
+                 [step(1800, .shown), step(1900, .runFailed, .rule, code: "session"), step(1901, .shown)]),
+            card("handled", "Confirm the build status", "Sample build", [step(0, .shown), step(60, .agentMark, .agent, code: "done", name: "Claude")]),
+            card("quiet", "Review the placeholder handoff", "Example topic", [step(-86_400, .notShown, code: "muted")])
+        ]
+    }
+
+    @MainActor private func draw(_ name: String, dark: Bool, size: NSSize, into directory: URL,
+                                 @ViewBuilder content: () -> some View) throws {
+        let png = try snapshot(dark: dark, size: size, content: content)
+        try png.write(to: directory.appendingPathComponent("\(name)-\(dark ? "dark" : "light").png"))
+    }
+
+    @MainActor private func snapshot(dark: Bool, size: NSSize, @ViewBuilder content: () -> some View) throws -> Data {
+        let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        NSApp.appearance = appearance
+        let root = content().frame(width: size.width, height: size.height, alignment: .top).ignoresSafeArea()
+            .environment(\.pdTheme, PDTheme(accent: PDAccent(light: 0x9E1A7C, dark: 0xFF8AD4)))
+            .environment(\.controlActiveState, .key)
+            .fontDesign(.rounded)
+        let host = NSHostingView(rootView: root)
+        host.sizingOptions = []
+        host.safeAreaRegions = []
+        host.frame = NSRect(origin: .zero, size: size)
+        let window = RenderWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = appearance
+        window.contentView = host
+        window.setContentSize(size)
+        host.layoutSubtreeIfNeeded()
+        // Keep the window offscreen while SwiftUI resolves its layout and appearance.
+        RunLoop.main.run(until: Date().addingTimeInterval(0.35))
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2),
+                                                     pixelsHigh: Int(size.height * 2), bitsPerSample: 8,
+                                                     samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                                     colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        bitmap.size = size
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        return try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+    }
+}
+
+private final class RenderWindow: NSWindow {
+    override var isKeyWindow: Bool { true }
+    override var isMainWindow: Bool { true }
+    @objc func _hasActiveAppearance() -> Bool { true }
+    @objc func _hasKeyAppearance() -> Bool { true }
+    @objc func hasKeyAppearance() -> Bool { true }
+    override var backingScaleFactor: CGFloat { 2 }
+}
+#endif

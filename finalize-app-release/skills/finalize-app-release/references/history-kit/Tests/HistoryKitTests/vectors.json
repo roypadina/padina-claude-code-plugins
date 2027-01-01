@@ -1,0 +1,704 @@
+{
+  "files": [
+    {
+      "name": "mixed history",
+      "lines": [
+        "{\"notices\":1}",
+        "{\"entry\": {\"id\": \"B3899BBF-47D4-8308-BC00-4C24061477B3\", \"kind\": \"future\", \"title\": \"Future\", \"place\": \"Example\", \"refs\": {}, \"steps\": [{\"at\": \"2027-01-01T11:00:00.000Z\", \"what\": \"futureStep\", \"who\": \"futureActor\", \"future\": {\"value\": [true, 54, \"New\", null]}}]}}",
+        "{\"entry\": {\"id\": \"9783C0C5-04F1-80F6-93F4-B1B72F67DD83\", \"kind\": \"muted\", \"title\": \"Muted\", \"place\": \"Example\", \"refs\": {}, \"steps\": [{\"at\": \"2027-01-01T08:00:00.000Z\", \"what\": \"notShown\", \"who\": \"app\", \"code\": \"muted\"}]}}",
+        "{\"entry\": {\"id\": \"4A4E88F2-D87B-85E4-9E3B-3D0C519F936F\", \"kind\": \"resume\", \"title\": \"Resume\", \"place\": \"Example\", \"refs\": {}, \"steps\": [{\"at\": \"2027-01-01T09:15:00.000Z\", \"what\": \"runFailed\", \"who\": \"rule\", \"code\": \"session\"}]}}",
+        "{\"entry\": {\"id\": \"0B71194F-774B-8041-901E-806D8AC6ECA6\", \"kind\": \"paused\", \"title\": \"Paused\", \"place\": \"Example\", \"refs\": {}, \"steps\": [{\"at\": \"2027-01-01T10:00:00.000Z\", \"what\": \"notShown\", \"who\": \"app\", \"code\": \"paused\"}]}}",
+        "{\"entry\": {\"id\": \"B31974B0-FE55-876F-A5F6-4C3BA44350F2\", \"kind\": \"handled\", \"title\": \"Handled\", \"place\": \"Example\", \"refs\": {}, \"steps\": [{\"at\": \"2027-01-01T09:00:00.000Z\", \"what\": \"shown\", \"who\": \"app\"}]}}",
+        "{\"entry\": {\"id\": \"C4EF8A7B-7E46-858E-AE27-0A5AE94FEC3B\", \"kind\": \"showing\", \"title\": \"Showing\", \"place\": \"Example\", \"refs\": {}, \"steps\": [{\"at\": \"2027-01-01T15:00:00.000Z\", \"what\": \"shown\", \"who\": \"app\"}]}}",
+        "{\"entry\": {\"id\": \"237B833F-CCD2-80EB-BA57-2E8CDE15B816\", \"kind\": \"snoozed\", \"title\": \"Snoozed\", \"place\": \"Example\", \"refs\": {}, \"steps\": [{\"at\": \"2027-01-01T14:00:00.000Z\", \"what\": \"shown\", \"who\": \"app\"}]}}",
+        "bad line",
+        "{\"id\": \"237B833F-CCD2-80EB-BA57-2E8CDE15B816\", \"step\": {\"at\": \"2027-01-01T14:13:00.000Z\", \"what\": \"snoozed\", \"who\": \"you\", \"until\": \"2027-01-01T15:13:00.000Z\"}}",
+        "{\"id\": \"C4EF8A7B-7E46-858E-AE27-0A5AE94FEC3B\", \"step\": {\"at\": \"2027-01-01T15:15:00.000Z\", \"what\": \"shownAgain\", \"who\": \"app\"}}",
+        "{\"id\": \"C4EF8A7B-7E46-858E-AE27-0A5AE94FEC3B\", \"step\": {\"at\": \"2027-01-01T15:16:00.000Z\", \"what\": \"joined\", \"who\": \"app\"}}",
+        "{\"id\": \"B31974B0-FE55-876F-A5F6-4C3BA44350F2\", \"step\": {\"at\": \"2027-01-01T18:15:00.000Z\", \"what\": \"agentMark\", \"who\": \"agent\", \"code\": \"done\", \"name\": \"Claude\"}}",
+        "{\"id\": \"0B71194F-774B-8041-901E-806D8AC6ECA6\", \"step\": {\"at\": \"2027-01-01T10:30:00.000Z\", \"what\": \"phoneSent\", \"who\": \"phone\"}}",
+        "{\"id\": \"4A4E88F2-D87B-85E4-9E3B-3D0C519F936F\", \"step\": {\"at\": \"2027-01-01T09:16:00.000Z\", \"what\": \"shown\", \"who\": \"app\"}}"
+      ],
+      "expected": [
+        {
+          "entry": {
+            "id": "C4EF8A7B-7E46-858E-AE27-0A5AE94FEC3B",
+            "kind": "showing",
+            "title": "Showing",
+            "place": "Example",
+            "refs": {},
+            "steps": [
+              {
+                "at": "2027-01-01T15:00:00.000Z",
+                "what": "shown",
+                "who": "app"
+              },
+              {
+                "at": "2027-01-01T15:15:00.000Z",
+                "what": "shownAgain",
+                "who": "app"
+              },
+              {
+                "at": "2027-01-01T15:16:00.000Z",
+                "what": "joined",
+                "who": "app"
+              }
+            ]
+          },
+          "outcome": "showing",
+          "pill": "Showing",
+          "showing": true
+        },
+        {
+          "entry": {
+            "id": "237B833F-CCD2-80EB-BA57-2E8CDE15B816",
+            "kind": "snoozed",
+            "title": "Snoozed",
+            "place": "Example",
+            "refs": {},
+            "steps": [
+              {
+                "at": "2027-01-01T14:00:00.000Z",
+                "what": "shown",
+                "who": "app"
+              },
+              {
+                "at": "2027-01-01T14:13:00.000Z",
+                "what": "snoozed",
+                "who": "you",
+                "until": "2027-01-01T15:13:00.000Z"
+              }
+            ]
+          },
+          "outcome": "snoozed",
+          "pill": "Back at 15:13",
+          "showing": false
+        },
+        {
+          "entry": {
+            "id": "B3899BBF-47D4-8308-BC00-4C24061477B3",
+            "kind": "future",
+            "title": "Future",
+            "place": "Example",
+            "refs": {},
+            "steps": [
+              {
+                "at": "2027-01-01T11:00:00.000Z",
+                "what": "futureStep",
+                "who": "futureActor",
+                "future": {
+                  "value": [
+                    true,
+                    54,
+                    "New",
+                    null
+                  ]
+                }
+              }
+            ]
+          },
+          "outcome": "quiet",
+          "pill": "Notification updated",
+          "showing": false
+        },
+        {
+          "entry": {
+            "id": "0B71194F-774B-8041-901E-806D8AC6ECA6",
+            "kind": "paused",
+            "title": "Paused",
+            "place": "Example",
+            "refs": {},
+            "steps": [
+              {
+                "at": "2027-01-01T10:00:00.000Z",
+                "what": "notShown",
+                "who": "app",
+                "code": "paused"
+              },
+              {
+                "at": "2027-01-01T10:30:00.000Z",
+                "what": "phoneSent",
+                "who": "phone"
+              }
+            ]
+          },
+          "outcome": "missed",
+          "pill": "Missed: alerts were paused",
+          "showing": false
+        },
+        {
+          "entry": {
+            "id": "4A4E88F2-D87B-85E4-9E3B-3D0C519F936F",
+            "kind": "resume",
+            "title": "Resume",
+            "place": "Example",
+            "refs": {},
+            "steps": [
+              {
+                "at": "2027-01-01T09:15:00.000Z",
+                "what": "runFailed",
+                "who": "rule",
+                "code": "session"
+              },
+              {
+                "at": "2027-01-01T09:16:00.000Z",
+                "what": "shown",
+                "who": "app"
+              }
+            ]
+          },
+          "outcome": "failed",
+          "pill": "Session did not start",
+          "showing": true
+        },
+        {
+          "entry": {
+            "id": "B31974B0-FE55-876F-A5F6-4C3BA44350F2",
+            "kind": "handled",
+            "title": "Handled",
+            "place": "Example",
+            "refs": {},
+            "steps": [
+              {
+                "at": "2027-01-01T09:00:00.000Z",
+                "what": "shown",
+                "who": "app"
+              },
+              {
+                "at": "2027-01-01T18:15:00.000Z",
+                "what": "agentMark",
+                "who": "agent",
+                "code": "done",
+                "name": "Claude"
+              }
+            ]
+          },
+          "outcome": "handled",
+          "pill": "Claude marked it done",
+          "showing": false
+        },
+        {
+          "entry": {
+            "id": "9783C0C5-04F1-80F6-93F4-B1B72F67DD83",
+            "kind": "muted",
+            "title": "Muted",
+            "place": "Example",
+            "refs": {},
+            "steps": [
+              {
+                "at": "2027-01-01T08:00:00.000Z",
+                "what": "notShown",
+                "who": "app",
+                "code": "muted"
+              }
+            ]
+          },
+          "outcome": "quiet",
+          "pill": "Not shown: muted",
+          "showing": false
+        }
+      ]
+    },
+    {
+      "name": "newer history",
+      "lines": [
+        "{\"notices\":2}"
+      ],
+      "expected": [],
+      "problem": "This history was written by a newer version of the app."
+    },
+    {
+      "name": "broken header",
+      "lines": [
+        "bad header",
+        "{\"entry\": {\"id\": \"B3899BBF-47D4-8308-BC00-4C24061477B3\", \"kind\": \"future\", \"title\": \"Future\", \"place\": \"Example\", \"refs\": {}, \"steps\": [{\"at\": \"2027-01-01T11:00:00.000Z\", \"what\": \"futureStep\", \"who\": \"futureActor\", \"future\": {\"value\": [true, 54, \"New\", null]}}]}}"
+      ],
+      "expected": []
+    }
+  ],
+  "sentences": [
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "shown",
+        "who": "app"
+      },
+      "sentence": "Shown"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "shownAgain",
+        "who": "app"
+      },
+      "sentence": "Shown again"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "joined",
+        "who": "app"
+      },
+      "sentence": "More news joined it"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "notShown",
+        "who": "app",
+        "code": "paused"
+      },
+      "sentence": "Not shown: alerts were paused"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "notShown",
+        "who": "app",
+        "code": "muted"
+      },
+      "sentence": "Not shown: muted"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "notShown",
+        "who": "app",
+        "code": "off"
+      },
+      "sentence": "Not shown: alerts were off"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "notShown",
+        "who": "app",
+        "code": "expired"
+      },
+      "sentence": "Not shown: expired"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "notShown",
+        "who": "app",
+        "code": "snoozed"
+      },
+      "sentence": "Not shown: snoozed"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "notShown",
+        "who": "app",
+        "code": "future"
+      },
+      "sentence": "Not shown"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "snoozed",
+        "who": "you",
+        "until": "2027-01-01T11:00:00.000Z"
+      },
+      "sentence": "You snoozed it for 1 hour"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "snoozed",
+        "who": "you",
+        "until": "2027-01-01T10:01:00.000Z"
+      },
+      "sentence": "You snoozed it for 1 minute"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "snoozed",
+        "who": "you",
+        "until": "2027-01-01T10:15:00.000Z"
+      },
+      "sentence": "You snoozed it for 15 minutes"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "snoozed",
+        "who": "you",
+        "until": "2027-01-01T15:30:30.000Z"
+      },
+      "sentence": "You snoozed it until 15:30"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "snoozed",
+        "who": "app"
+      },
+      "sentence": "Snoozed"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "snoozed",
+        "who": "you",
+        "until": "2027-01-02T09:00:00.000Z"
+      },
+      "sentence": "You snoozed it for 23 hours"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "snoozed",
+        "who": "you",
+        "until": "2027-01-02T10:00:00.000Z"
+      },
+      "sentence": "You snoozed it until Sat 10:00"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "snoozed",
+        "who": "you",
+        "until": "2027-01-16T09:00:00.000Z"
+      },
+      "sentence": "You snoozed it until Sat 16 Jan 09:00"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "acted",
+        "who": "you",
+        "code": "opened"
+      },
+      "sentence": "You opened it"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "acted",
+        "who": "you",
+        "code": "done"
+      },
+      "sentence": "You marked it done"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "acted",
+        "who": "you",
+        "code": "copied"
+      },
+      "sentence": "You copied it"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "acted",
+        "who": "you",
+        "code": "reopened"
+      },
+      "sentence": "You reopened it"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "acted",
+        "who": "you",
+        "code": "undone"
+      },
+      "sentence": "You undid it"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "acted",
+        "who": "agent",
+        "code": "opened"
+      },
+      "sentence": "Opened"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "acted",
+        "who": "rule",
+        "code": "future"
+      },
+      "sentence": "Action taken"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "dismissed",
+        "who": "you"
+      },
+      "sentence": "You dismissed it"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "closed",
+        "who": "app"
+      },
+      "sentence": "Closed by itself"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "timedOut",
+        "who": "app"
+      },
+      "sentence": "Closed by itself"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "replaced",
+        "who": "app",
+        "code": "newer"
+      },
+      "sentence": "Replaced by newer news"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "replaced",
+        "who": "app",
+        "code": "nextTime"
+      },
+      "sentence": "Replaced by the next alert"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "replaced",
+        "who": "app",
+        "code": "future"
+      },
+      "sentence": "Replaced"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "resolved",
+        "who": "elsewhere",
+        "code": "elsewhere"
+      },
+      "sentence": "Resolved elsewhere"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "resolved",
+        "who": "elsewhere",
+        "code": "merged"
+      },
+      "sentence": "Merged"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "resolved",
+        "who": "app",
+        "code": "rescheduled"
+      },
+      "sentence": "Rescheduled"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "resolved",
+        "who": "app",
+        "code": "future"
+      },
+      "sentence": "Resolved"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "runStarted",
+        "who": "rule",
+        "code": "resume",
+        "name": "Y"
+      },
+      "sentence": "Your rule resumed the session “Y”"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "runStarted",
+        "who": "you",
+        "code": "new"
+      },
+      "sentence": "You started a session"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "runStarted",
+        "who": "rule",
+        "code": "command"
+      },
+      "sentence": "Your rule started the command"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "runStarted",
+        "who": "app",
+        "code": "future"
+      },
+      "sentence": "Run started"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "runFailed",
+        "who": "app",
+        "code": "folder"
+      },
+      "sentence": "The folder could not be found"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "runFailed",
+        "who": "app",
+        "code": "session"
+      },
+      "sentence": "Session did not start"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "runFailed",
+        "who": "app",
+        "code": "launcher"
+      },
+      "sentence": "The launcher could not start"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "runFailed",
+        "who": "app",
+        "code": "exit"
+      },
+      "sentence": "The command ended with an error"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "runFailed",
+        "who": "app",
+        "code": "future"
+      },
+      "sentence": "Run failed"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "agentMark",
+        "who": "agent",
+        "code": "seen",
+        "name": "Claude"
+      },
+      "sentence": "Claude marked it seen"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "agentMark",
+        "who": "agent",
+        "code": "done",
+        "name": "Claude"
+      },
+      "sentence": "Claude marked it done"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "agentMark",
+        "who": "agent",
+        "code": "future"
+      },
+      "sentence": "An agent updated it"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "phoneSent",
+        "who": "phone"
+      },
+      "sentence": "Sent to your phone"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "phoneFailed",
+        "who": "phone"
+      },
+      "sentence": "Could not send to your phone"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "phoneAnswered",
+        "who": "phone"
+      },
+      "sentence": "Answered on your phone"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "interrupted",
+        "who": "app",
+        "code": "quit"
+      },
+      "sentence": "Interrupted: the app was closed"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "interrupted",
+        "who": "app",
+        "code": "future"
+      },
+      "sentence": "Interrupted"
+    },
+    {
+      "step": {
+        "at": "2027-01-01T10:00:00.000Z",
+        "what": "future",
+        "who": "future",
+        "code": "future"
+      },
+      "sentence": "Notification updated"
+    }
+  ],
+  "ids": [
+    {
+      "input": "",
+      "id": "AF63BD4C-8601-87DF-AF63-BC4C8601B62C"
+    },
+    {
+      "input": "reminder:example:1798790400",
+      "id": "6A2E3E47-9F4E-8A14-BE78-39BA6328C6F5"
+    },
+    {
+      "input": "Café ☕",
+      "id": "35AF4F84-AB8C-882A-9ECC-96C9C510FE3B"
+    },
+    {
+      "input": "Café ☕",
+      "id": "30FC7655-9F47-8A34-ADA7-FBB4F00BB113"
+    },
+    {
+      "input": "🙂",
+      "id": "ABD0091A-E97C-817D-B345-CB674DFF4E0E"
+    }
+  ]
+}

@@ -663,6 +663,12 @@ fi
 # Copy for Agent (references/agent-prompt-kit): only apps that have it.
 [ -z "$(kit_paths AgentPromptText.swift)" ] || kit_drift "Copy for Agent" agent-prompt AgentPromptText.swift yes AgentPromptKit
 
+# Notification history (references/history-kit): either file requires its companion.
+if [ -n "$(kit_paths NoticeHistory.swift)$(kit_paths NoticeHistoryView.swift)" ]; then
+  kit_drift "notification history" history NoticeHistory.swift yes HistoryKit
+  kit_drift "notification history" history NoticeHistoryView.swift yes HistoryKit
+fi
+
 # ---------- usage settings: the daily usage report's settings snapshot vs the relay's allow-list (SKILL § B6a) ----------
 # Apps with the feedback kit send `usageSettings()` / `UsageSettings.snapshot` once a day. The relay (app-feedback-relay,
 # KV app:<slug>) rejects the WHOLE report when one key is not on its list, so a key shipped before `bin/add-app` loses

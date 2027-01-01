@@ -68,6 +68,8 @@ forgotten — and a tap push that silently failed still upgrades your own Mac, s
 - **Updates and pop-ups** — UpdateKit (`references/update-kit`): a small pop-up about a new version, a setting for when it
   comes, and a found version that always shows in the menu and Settings. PopupKit (`references/popup-kit`): drag a pop-up
   from anywhere on its card. Both are plain vendored Swift with tests.
+- **Notification history** — HistoryKit (`references/history-kit`): every step of each notification, its own buttons still
+  working, kept for the number of days the user picks. The state script WARNs on kit drift.
 - **One release a week per app** — Step 1 warns while the last release is younger than 7 days; `FAR_URGENT="<why>"` is for urgent fixes.
 - **Guide + What's New** — the GuideKit kit (`references/guide-kit`, plain vendored Swift, tests in Swift 5 and 6
   mode): a paged in-app tour for new users and version-stamped What's New pages for upgraders, one window, Skip on
